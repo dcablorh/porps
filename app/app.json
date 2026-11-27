@@ -1,15 +1,15 @@
 {
   "expo": {
-    "scheme": "expo-kit-anchor",
+    "scheme": "app",
     "userInterfaceStyle": "automatic",
     "orientation": "default",
     "web": {
       "output": "static"
     },
-    "name": "expo-kit-anchor",
-    "slug": "expo-kit-anchor",
+    "name": "app",
+    "slug": "app",
     "android": {
-      "package": "com.anonymous.expo_kit_anchor"
+      "package": "com.anonymous.app"
     },
     "plugins": [
       [

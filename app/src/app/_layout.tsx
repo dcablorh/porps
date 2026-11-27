@@ -12,7 +12,7 @@ import { NetworkProvider } from '../features/network/network-provider'
 
 // Localnet: run `npx solana-mobile@latest localnet` to start it and forward it to the device.
 const networks = [createSolanaDevnet(), createSolanaLocalnet({ url: 'http://localhost:8899' })]
-export const identity: AppIdentity = { name: 'Expo Kit Anchor' }
+export const identity: AppIdentity = { name: 'App' }
 const queryClient = new QueryClient()
 
 export default function Layout() {
