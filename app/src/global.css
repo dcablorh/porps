@@ -1,2 +1,23 @@
 @import 'tailwindcss';
 @import 'uniwind';
+
+/*
+ * PIPS-style blue theme.
+ * Brand scale replaces the PIPS yellow with blues; canvas stays near-black.
+ */
+:root {
+  --color-brand-300: #7db4ff;
+  --color-brand-500: #2f7bff;
+  --color-brand-700: #1449b8;
+  --color-canvas: #05070d;
+  --color-panel: #0b1020;
+  --color-line: #1b2440;
+}
+
+/* Console-style neo panels */
+.card-neo {
+  border-radius: 16px;
+  background-color: var(--color-panel);
+  border-width: 1px;
+  border-color: var(--color-line);
+}
