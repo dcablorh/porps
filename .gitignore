@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+web-build/
+android/.gradle/
+android/app/build/
+android/build/
+ios/Pods/
+target/
+.anchor/
+program/target/
+*.log
+.DS_Store
+.env
+.env.*
+app/android/app/.cxx/
+.agents/
