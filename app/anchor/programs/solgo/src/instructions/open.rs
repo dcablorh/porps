@@ -4,7 +4,7 @@ use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 
 use crate::{
     constants::*,
-    error::PipsError,
+    error::SolgoError,
     events::*,
     state::*,
 };
@@ -46,19 +46,19 @@ pub fn handle_open_position(
     _nonce: u64,
 ) -> Result<()> {
     let config = &ctx.accounts.config;
-    require!(!config.paused, PipsError::Paused);
-    require!(stake >= config.min_stake && stake <= config.max_stake, PipsError::BadStake);
-    require!(duration_secs > 0 && duration_secs <= MAX_DURATION_SECS, PipsError::BadDuration);
+    require!(!config.paused, SolgoError::Paused);
+    require!(stake >= config.min_stake && stake <= config.max_stake, SolgoError::BadStake);
+    require!(duration_secs > 0 && duration_secs <= MAX_DURATION_SECS, SolgoError::BadDuration);
     require!(
         multiplier >= 10_000 && multiplier <= config.max_multiplier,
-        PipsError::BadMultiplier
+        SolgoError::BadMultiplier
     );
 
     let asset = config
         .assets
         .get(asset_index as usize)
-        .ok_or(PipsError::UnknownAsset)?;
-    require!(asset.enabled, PipsError::AssetDisabled);
+        .ok_or(SolgoError::UnknownAsset)?;
+    require!(asset.enabled, SolgoError::AssetDisabled);
 
     // The client passes a fresh price update for this feed at open time so we
     // can anchor the strike/bounds to the live price and record it.
@@ -66,25 +66,25 @@ pub fn handle_open_position(
     let price_update = &ctx.accounts.price_update;
     require_keys!(
         price_update.price_message.feed_id == asset.feed_id,
-        PipsError::FeedMismatch
+        SolgoError::FeedMismatch
     );
     let price =
         price_update.get_price_no_older_than(&clock, asset.max_staleness_secs, &asset.feed_id)?;
     // Reject updates whose confidence interval is >10% of the price.
     require!(
         price.conf as u128 * 10 <= price.price.unsigned_abs() as u128,
-        PipsError::PriceTooVague
+        SolgoError::PriceTooVague
     );
 
     match mode {
         MODE_UPDOWN => {
-            require!(direction <= 1, PipsError::BadDirection);
-            require!(strike > 0, PipsError::BadBounds);
+            require!(direction <= 1, SolgoError::BadDirection);
+            require!(strike > 0, SolgoError::BadBounds);
         }
         MODE_RANGE => {
-            require!(lower > 0 && upper > lower, PipsError::BadBounds);
+            require!(lower > 0 && upper > lower, SolgoError::BadBounds);
         }
-        _ => return err!(PipsError::BadMode),
+        _ => return err!(SolgoError::BadMode),
     }
 
     let now = clock.unix_timestamp;
@@ -100,7 +100,7 @@ pub fn handle_open_position(
     position.multiplier = multiplier;
     position.open_price = price.price;
     position.opened_at = now;
-    position.expiry = now.checked_add(duration_secs).ok_or(PipsError::Overflow)?;
+    position.expiry = now.checked_add(duration_secs).ok_or(SolgoError::Overflow)?;
     position.status = STATUS_OPEN;
     position.payout = 0;
     position.bump = ctx.bumps.position;

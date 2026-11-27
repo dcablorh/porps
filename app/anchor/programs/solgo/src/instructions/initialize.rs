@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::{error::PipsError, events::*, state::*};
+use crate::{error::SolgoError, events::*, state::*};
 
 #[derive(Accounts)]
 pub struct Initialize<'info> {
@@ -15,7 +15,7 @@ pub struct Initialize<'info> {
 }
 
 pub fn handle_initialize(ctx: Context<Initialize>, fee_bps: u64) -> Result<()> {
-    require!(fee_bps <= 2_000, PipsError::FeeTooHigh);
+    require!(fee_bps <= 2_000, SolgoError::FeeTooHigh);
     let config = &mut ctx.accounts.config;
     config.admin = ctx.accounts.admin.key();
     config.treasury_bump = ctx.bumps.treasury;

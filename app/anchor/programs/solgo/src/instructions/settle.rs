@@ -4,7 +4,7 @@ use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 
 use crate::{
     constants::*,
-    error::PipsError,
+    error::SolgoError,
     events::*,
     state::*,
 };
@@ -13,7 +13,7 @@ use crate::{
 #[instruction(nonce: u64)]
 pub struct SettlePosition<'info> {
     /// The original bettor; receives any payout/refund.
-    #[account(mut, constraint = user.key() == position.user @ PipsError::Unauthorized)]
+    #[account(mut, constraint = user.key() == position.user @ SolgoError::Unauthorized)]
     pub user: AccountInfo<'info>,
     #[account(seeds = [CONFIG_SEED], bump)]
     pub config: Account<'info, Config>,
@@ -33,20 +33,20 @@ pub struct SettlePosition<'info> {
 pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Result<()> {
     let config = &ctx.accounts.config;
     let position = &mut ctx.accounts.position;
-    require!(position.status == STATUS_OPEN, PipsError::AlreadySettled);
+    require!(position.status == STATUS_OPEN, SolgoError::AlreadySettled);
 
     let clock = Clock::get()?;
     let now = clock.unix_timestamp;
-    require!(now >= position.expiry, PipsError::NotYetExpired);
+    require!(now >= position.expiry, SolgoError::NotYetExpired);
 
     let asset = config
         .assets
         .get(position.asset_index as usize)
-        .ok_or(PipsError::UnknownAsset)?;
+        .ok_or(SolgoError::UnknownAsset)?;
     let price_update = &ctx.accounts.price_update;
     require_keys!(
         price_update.price_message.feed_id == asset.feed_id,
-        PipsError::FeedMismatch
+        SolgoError::FeedMismatch
     );
 
     // Grace: if we cannot get a fresh-enough price within the grace window
@@ -59,7 +59,7 @@ pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Resu
     let price = price?;
     require!(
         price.publish_time >= position.expiry - asset.max_staleness_secs as i64,
-        PipsError::StalePrice
+        SolgoError::StalePrice
     );
 
     let won = match position.mode {
@@ -71,13 +71,13 @@ pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Resu
             }
         }
         MODE_RANGE => price.price >= position.lower && price.price <= position.upper,
-        _ => return err!(PipsError::BadMode),
+        _ => return err!(SolgoError::BadMode),
     };
 
     if won {
         let gross = (position.stake as u128)
             .checked_mul(position.multiplier as u128)
-            .ok_or(PipsError::Overflow)?
+            .ok_or(SolgoError::Overflow)?
             / 10_000;
         let fee = (gross * config.fee_bps as u128 / 10_000) as u64;
         let payout = (gross - fee as u128) as u64;
@@ -95,21 +95,21 @@ pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Resu
 
 pub fn handle_refund_expired(ctx: Context<SettlePosition>, _nonce: u64) -> Result<()> {
     let position = &mut ctx.accounts.position;
-    require!(position.status == STATUS_OPEN, PipsError::AlreadySettled);
+    require!(position.status == STATUS_OPEN, SolgoError::AlreadySettled);
     let now = Clock::get()?.unix_timestamp;
-    require!(now >= position.expiry + REFUND_GRACE_SECS, PipsError::GraceNotOver);
+    require!(now >= position.expiry + REFUND_GRACE_SECS, SolgoError::GraceNotOver);
     let config = &ctx.accounts.config;
     let asset = config
         .assets
         .get(position.asset_index as usize)
-        .ok_or(PipsError::UnknownAsset)?;
+        .ok_or(SolgoError::UnknownAsset)?;
     // Only refundable if the oracle genuinely cannot serve a price.
     let price_ok = ctx
         .accounts
         .price_update
         .get_price_no_older_than(&Clock::get()?, asset.max_staleness_secs, &asset.feed_id)
         .is_ok();
-    require!(!price_ok, PipsError::OracleAlive);
+    require!(!price_ok, SolgoError::OracleAlive);
     refund(&ctx.accounts, position)
 }
 

@@ -1,5 +1,5 @@
 [package]
-name = "pips"
+name = "solgo"
 version = "0.1.0"
 description = "Gamified price betting console on Solana"
 edition.workspace = true
@@ -7,7 +7,7 @@ rust-version.workspace = true
 
 [lib]
 crate-type = ["cdylib", "lib"]
-name = "pips"
+name = "solgo"
 
 [features]
 default = []

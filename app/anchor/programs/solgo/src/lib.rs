@@ -22,10 +22,10 @@ pub use events::*;
 pub use instructions::*;
 pub use state::*;
 
-declare_id!("PipsSo1ana11111111111111111111111111111111");
+declare_id!("B73Z2DXkfPxW8L9hpJwV6oMLUjWA1KhL3xYmCZsGk5H5");
 
 #[program]
-pub mod pips {
+pub mod solgo {
     use super::*;
 
     /// One-time setup: config + treasury PDA.

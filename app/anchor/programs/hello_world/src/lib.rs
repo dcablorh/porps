@@ -9,7 +9,7 @@ pub use constants::*;
 pub use instructions::*;
 pub use state::*;
 
-declare_id!("BneHHhN7nSXgjZytQWLsi1TRY7xMz83FxpkKgoCb1n2d");
+declare_id!("2dBY5JFnCpieggGjXRzxxcwpvD3qGXutt2yxmMw1iX7t");
 
 #[program]
 pub mod hello_world {

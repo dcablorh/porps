@@ -2,7 +2,6 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type { Address } from '@solana/kit'
 import {
   fetchConfig,
-  fetchPosition,
   findConfigPda,
   findPositionPda,
   findTreasuryPda,
@@ -10,22 +9,24 @@ import {
   getSettlePositionInstructionAsync,
   getRefundExpiredInstructionAsync,
   getInitializeInstructionAsync,
-  PIPS_PROGRAM_ADDRESS,
+  SOLGO_PROGRAM_ADDRESS,
 } from '@project/anchor'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { SOL_USD_FEED_ID } from './use-pyth-price'
 
 export const MODE_UPDOWN = 0
 export const MODE_RANGE = 1
 
-/** Well-known devnet price update account for SOL/USD, posted by the Pyth receiver pusher. */
+/**
+ * Devnet price update account for SOL/USD, posted by the Pyth receiver pusher.
+ * The relayer will own update-posting later; this unblocks the client MVP.
+ */
 export const DEVNET_SOL_USD_PRICE_UPDATE = new Address('8HFt5THLBdqs2SqFyBAtFeUpKftLPchdtsswdJSDvex4')
 
-export function usePipsProgram() {
+export function useSolgoProgram() {
   const { client, chain, sendTransactions, account } = useMobileWallet()
 
   const configQuery = useQuery({
-    queryKey: ['pips-config', chain],
+    queryKey: ['solgo-config', chain],
     queryFn: async () => {
       const rpc = client.rpc
       const [configPda] = await findConfigPda()
@@ -35,7 +36,7 @@ export function usePipsProgram() {
   })
 
   const initializeMutation = useMutation({
-    mutationKey: ['pips-initialize', chain],
+    mutationKey: ['solgo-initialize', chain],
     mutationFn: async () => {
       const ix = await getInitializeInstructionAsync({ feeBps: 200, admin: account!.address })
       return sendTransactions([ix])
@@ -43,7 +44,7 @@ export function usePipsProgram() {
   })
 
   const openPositionMutation = useMutation({
-    mutationKey: ['pips-open', chain],
+    mutationKey: ['solgo-open', chain],
     mutationFn: async (params: {
       mode: number
       direction: number
@@ -81,7 +82,7 @@ export function usePipsProgram() {
   })
 
   const settleMutation = useMutation({
-    mutationKey: ['pips-settle', chain],
+    mutationKey: ['solgo-settle', chain],
     mutationFn: async (params: { user: Address; nonce: number }) => {
       const [configPda] = await findConfigPda()
       const [treasuryPda] = await findTreasuryPda()
@@ -99,7 +100,7 @@ export function usePipsProgram() {
   })
 
   const refundMutation = useMutation({
-    mutationKey: ['pips-refund', chain],
+    mutationKey: ['solgo-refund', chain],
     mutationFn: async (params: { user: Address; nonce: number }) => {
       const [configPda] = await findConfigPda()
       const [treasuryPda] = await findTreasuryPda()
@@ -117,7 +118,7 @@ export function usePipsProgram() {
   })
 
   return {
-    programAddress: PIPS_PROGRAM_ADDRESS,
+    programAddress: SOLGO_PROGRAM_ADDRESS,
     account,
     configQuery,
     initializeMutation,

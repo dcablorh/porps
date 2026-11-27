@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 #[error_code]
-pub enum PipsError {
+pub enum SolgoError {
     #[msg("unauthorized")]
     Unauthorized,
     #[msg("platform is paused")]

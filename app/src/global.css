@@ -2,22 +2,31 @@
 @import 'uniwind';
 
 /*
- * PIPS-style blue theme.
- * Brand scale replaces the PIPS yellow with blues; canvas stays near-black.
+ * SOLGO — "Saturday morning cartoon confessional" riso system.
+ * Flat paint, no shadows. Dusk Violet stage, Bone White cards,
+ * Hi-Vis Yellow outlined actions. Cards 6px, buttons 100px pills.
  */
-:root {
-  --color-brand-300: #7db4ff;
-  --color-brand-500: #2f7bff;
-  --color-brand-700: #1449b8;
-  --color-canvas: #05070d;
-  --color-panel: #0b1020;
-  --color-line: #1b2440;
-}
+@theme {
+  /* Colors */
+  --color-dusk-violet: #8584bd;
+  --color-hi-vis-yellow: #f4ed36;
+  --color-buttery-yellow: #f9cc73;
+  --color-lilac-shadow: #61609a;
+  --color-bubblegum-pink: #f8c1ba;
+  --color-matcha-cream: #b5c995;
+  --color-magenta-punch: #ac4f98;
+  --color-firecracker-red: #c94245;
+  --color-bone-white: #f9f5f2;
+  --color-ink-black: #1a1a1a;
+  --color-pure-black: #000000;
 
-/* Console-style neo panels */
-.card-neo {
-  border-radius: 16px;
-  background-color: var(--color-panel);
-  border-width: 1px;
-  border-color: var(--color-line);
+  /* Typography */
+  --font-display: 'ObviouslyVariable', 'Founders Grotesk Condensed', ui-sans-serif, system-ui, sans-serif;
+  --font-ui: 'DegularVariable', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'bergen_monoregular', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-cta: 'DegularDisplay-Bold', 'Söhne Bold', ui-sans-serif, system-ui, sans-serif;
+
+  /* Border Radius */
+  --radius-md: 6px;
+  --radius-full: 100px;
 }
