@@ -1,4 +1,4 @@
-# app
+# expo-kit-anchor
 
 This is an [Expo](https://expo.dev) project pre-configured with an [Anchor](https://www.anchor-lang.com/) program, [Uniwind](https://uniwind.dev/) for styling, and Solana libraries.
 

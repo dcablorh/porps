@@ -1,5 +1,50 @@
 {
-  "name": "app",
+  "name": "expo-kit-anchor",
+  "displayName": "Expo Kit Anchor example",
+  "description": "A template for building a Solana mobile app with Expo, React Native, Solana Kit, Anchor, and Uniwind.",
+  "usecase": "Mobile",
+  "keywords": [
+    "anchor",
+    "expo",
+    "mobile-wallet-adapter",
+    "react-native",
+    "solana-kit",
+    "tailwind",
+    "uniwind"
+  ],
+  "create-solana-dapp": {
+    "instructions": [
+      "Verify your Android development environment:",
+      "+npx -y solana-mobile@latest doctor",
+      "Build the Android app locally:",
+      "+{pm} run android",
+      "To configure the Anchor deployment keypair and generate the program client (requires the Rust, Solana, and Anchor toolchains):",
+      "+{pm} run anchor:setup",
+      "Run Anchor commands:",
+      "+{pm} run anchor:build | anchor:test | anchor:localnet",
+      "Deploy the program to a cluster:",
+      "+{pm} run anchor:deploy:localnet | anchor:deploy:devnet"
+    ],
+    "rename": {
+      "Expo Kit Anchor": {
+        "paths": [
+          "src/app"
+        ],
+        "to": "{{name}}"
+      }
+    },
+    "skills": [
+      "https://github.com/solana-foundation/solana-dev-skill",
+      "https://github.com/solana-mobile/solana-mobile-dev-skill"
+    ],
+    "versions": {
+      "adb": "33.0.0",
+      "anchor": "1.1.2",
+      "solana": "3.1.10"
+    }
+  },
+  "main": "./index.js",
+  "version": "1.0.0",
   "scripts": {
     "anchor": "cd anchor && anchor",
     "anchor:build": "cd anchor && anchor build",
@@ -23,20 +68,6 @@
     "start": "expo start",
     "web": "expo start --web"
   },
-  "displayName": "Expo Kit Anchor example",
-  "description": "A template for building a Solana mobile app with Expo, React Native, Solana Kit, Anchor, and Uniwind.",
-  "usecase": "Mobile",
-  "keywords": [
-    "anchor",
-    "expo",
-    "mobile-wallet-adapter",
-    "react-native",
-    "solana-kit",
-    "tailwind",
-    "uniwind"
-  ],
-  "main": "./index.js",
-  "version": "1.0.0",
   "dependencies": {
     "@expo/metro-runtime": "~58.0.15",
     "@solana/kit": "^8.4.0",
