@@ -111,7 +111,7 @@ pub fn handle_open_position(
             require!(lower <= open_price && open_price <= upper, SolgoError::BadBounds);
             let half_width_bps = bps_of(upper.abs_diff(lower) / 2, open_price)?;
             require!(
-                multiplier <= range_max_multiplier(half_width_bps),
+                multiplier <= range_max_multiplier(half_width_bps, duration_secs as u64),
                 SolgoError::BadMultiplier
             );
         }
@@ -170,10 +170,26 @@ fn bps_of(part: u64, whole: i64) -> Result<u64> {
     u64::try_from(v).map_err(|_| error!(SolgoError::Overflow))
 }
 
-/// Range pricing cap, mirroring the app: win probability p ~= 0.055 per 1% of
-/// half-width (5.5 bps of p per bps of width), clamped to [8%, 90%];
-/// max multiplier = (1 - house edge) / p, in 1e4 units.
-pub fn range_max_multiplier(half_width_bps: u64) -> u64 {
-    let p_bps = (half_width_bps.saturating_mul(11) / 2).clamp(RANGE_MIN_P_BPS, RANGE_MAX_P_BPS);
+/// Range pricing cap. Expected move over the window is approximated as
+/// sqrt(2 * duration_secs) bps (~80% annualised vol); win probability
+/// p ~= 0.8 * half_width / expected_move, clamped to [8%, 90%];
+/// max multiplier = RTP / p, in 1e4 units. Tighter band or longer window pays more.
+pub fn range_max_multiplier(half_width_bps: u64, duration_secs: u64) -> u64 {
+    let expected_move_bps = isqrt(duration_secs.saturating_mul(2)).max(1);
+    let p_bps = (half_width_bps.saturating_mul(8_000) / expected_move_bps)
+        .clamp(RANGE_MIN_P_BPS, RANGE_MAX_P_BPS);
     RANGE_RTP_BPS * 10_000 / p_bps
+}
+
+fn isqrt(n: u64) -> u64 {
+    if n < 2 {
+        return n;
+    }
+    let mut x = n;
+    let mut y = (x + 1) / 2;
+    while y < x {
+        x = y;
+        y = (x + n / x) / 2;
+    }
+    x
 }
