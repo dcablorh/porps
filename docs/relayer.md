@@ -120,3 +120,13 @@ Extra endpoint: `GET /v1/leaderboard?since=<unix>` (net PLAY per wallet from the
   endpoint's history plus stake still at risk. It is a player-protection feature, not a security boundary.
 * The app reads the live price from the on-chain Pyth push feed. `hermes.pyth.network` has required an API key since
   2026-08-26, and keys cannot ship in an app bundle.
+
+## Vercel deployment (serverless relayer + static web)
+
+* Relayer: project `solgo-relayer`, https://solgo-relayer.vercel.app. Built with `services/relayer/vercel/build.sh`
+  (esbuild bundle of `src/vercel.ts` into one Node function, deployed from local files). Env: `FEE_PAYER_SECRET_KEY`
+  (Sensitive), `RPC_URL`, rate limits, `CORS_ORIGINS` (the web domains; native apps send no Origin), `RUN_KEEPER=false`.
+* Web: project `solgo`, https://solgo-app.vercel.app (built with `app/scripts/build-web.sh https://solgo-relayer.vercel.app`).
+* The keeper is NOT on Vercel: it runs on the box (`run-relayer.sh`) with the same fee payer. History and leaderboard on
+  Vercel are rebuilt from program events per warm instance (10s cache, nothing persisted). The first request on a cold
+  instance takes several seconds. Rate limits are per instance.
