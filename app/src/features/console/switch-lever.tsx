@@ -5,14 +5,19 @@
  * stretches. Latched modes keep the detent (Up/Down, Moonshot); momentary modes fire and spring
  * back (Range nudges, Lucky spin, Arcade tap). Past ±46 the ball rubber-bands.
  */
-import { useEffect, useRef } from 'react'
-import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg'
 import { hHeavy, hLight, hMedium, hSelect, hWarn } from '../solgo/modes/haptic'
 import { sfx } from '../solgo/modes/sfx'
 import { LEVER_TRAVEL } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { Grain } from './grain'
+
+/** Opt-in Three.js lever (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
+const LEVER_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Lever3D: typeof import('./lever-3d').Lever3D | null = LEVER_3D ? require('./lever-3d').Lever3D : null
 import { useReduceMotion } from './motion'
 
 export type LeverPos = 'up' | 'neutral' | 'down'
@@ -49,6 +54,8 @@ const STEM_L = 2 * (TRAVEL + OVER)
 
 export function SwitchLever(props: SwitchLeverProps) {
   const th = useConsoleTheme()
+  const [failed3d, setFailed3d] = useState(false)
+  const use3d = !!Lever3D && !failed3d && !props.lowData
   const p = useRef(props)
   p.current = props
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -218,10 +225,17 @@ export function SwitchLever(props: SwitchLeverProps) {
         testID="console-lever"
       >
         {/* pivot shadow, stem, ball: all anchored at the slot centre */}
-        <View pointerEvents="none" style={s.pivotShadow} />
-        <Animated.View pointerEvents="none" style={[s.stem, stem]}>
-          <View style={s.stemHi} />
-        </Animated.View>
+        {use3d && Lever3D ? (
+          <Lever3D y={y} grab={grab} ball={tone.top} travel={TRAVEL} width={64} height={148} onFail={() => setFailed3d(true)} />
+        ) : (
+          <>
+            <View pointerEvents="none" style={s.pivotShadow} />
+            <Animated.View pointerEvents="none" style={[s.stem, stem]}>
+              <View style={s.stemHi} />
+            </Animated.View>
+          </>
+        )}
+        {use3d ? null : (
         <Animated.View pointerEvents="none" style={[s.ball, ball]}>
           <Svg width={50} height={50} viewBox="-25 -25 50 50">
             <Ellipse cx={3} cy={6} rx={19} ry={17} fill={INK} fillOpacity={0.3} />
@@ -241,6 +255,7 @@ export function SwitchLever(props: SwitchLeverProps) {
             </View>
           ) : null}
         </Animated.View>
+        )}
       </View>
       <Pressable accessibilityLabel="Lever up" onPress={() => tapSet('up')} hitSlop={4} style={[s.label, { left: g.cx + 24, top: g.up - 22 }]} />
       <Pressable accessibilityLabel="Lever down" onPress={() => tapSet('down')} hitSlop={4} style={[s.label, { left: g.cx + 24, top: g.down - 22 }]} />
