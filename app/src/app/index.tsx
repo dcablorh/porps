@@ -1,12 +1,14 @@
 import { StatusBar } from 'expo-status-bar'
-import { View } from 'react-native'
+import { Platform, View } from 'react-native'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useOnboarding } from '../features/solgo/data-access/use-onboarding'
 import { SolgoFeature } from '../features/solgo/solgo-feature'
+import { SolgoWebHome } from '../features/solgo/web/solgo-web-home'
 import { OnboardingView } from '../features/solgo/ui/solgo-ui-onboarding'
 
 // Safe-area insets (spec §30) are applied inside each screen's ScrollView.
 export default function App() {
+  if (Platform.OS === 'web') return <SolgoWebHome />
   const onboarding = useOnboarding()
   const { account, connect } = useMobileWallet()
   return (

@@ -24,7 +24,9 @@
       "bundleIdentifier": "xyz.solgo.app"
     },
     "web": {
-      "output": "static"
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/brand/icon-1024.png"
     },
     "plugins": [
       [

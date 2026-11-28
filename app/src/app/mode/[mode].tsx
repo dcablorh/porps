@@ -1,15 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isEnabled } from '../../config/features'
 import { isSolgoMode, MODE_LIST, ModeRouter } from '../../features/solgo/modes'
+import { SolgoWebHome } from '../../features/solgo/web/solgo-web-home'
 import { ComingSoonCard } from '../../features/solgo/ui/solgo-ui-coming-soon'
 
 /** /mode/lucky · /mode/moonshot · /mode/arcade · /mode/ranks */
 export default function ModeRoute() {
   const { mode } = useLocalSearchParams<{ mode: string }>()
   const insets = useSafeAreaInsets()
+  if (Platform.OS === 'web') return <SolgoWebHome /> // wallet modes need Android; see the web landing
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'))
   return (
     <View className="flex-1 bg-dusk-violet" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
