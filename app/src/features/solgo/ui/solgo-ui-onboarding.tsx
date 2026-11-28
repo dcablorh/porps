@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { PlayerPrefs } from '../data-access/use-onboarding'
 import { Plate } from './solgo-ui-primitives'
 
-function Toggle({
+export function Toggle({
   label,
   sub,
   value,

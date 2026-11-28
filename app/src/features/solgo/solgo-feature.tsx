@@ -8,6 +8,9 @@ import { errorReason } from './data-access/error-reason'
 import { SolgoCurrentRound, type RoundTicket } from './solgo-current-round'
 import { Banner, Skeleton, TxFailedSheet, WalletRejectedSheet } from './ui/solgo-ui-states'
 import { DigitRoll } from './ui/solgo-ui-motion'
+import { PlaySettingsCard } from './ui/solgo-ui-limit'
+import { useLossLimit } from './data-access/loss-limit'
+import { setLossLimit, updatePrefs, usePrefsState } from './data-access/player-prefs'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { usePythPrice } from './data-access/use-pyth-price'
@@ -44,6 +47,8 @@ export function SolgoFeature() {
   const [walletSheet, setWalletSheet] = useState(false)
   const [failSheet, setFailSheet] = useState(false)
   const insets = useSafeAreaInsets()
+  const limit = useLossLimit()
+  const prefs = usePrefsState().prefs
   const paused = !!(configQuery.data?.exists && configQuery.data.data.paused)
   const feeBps = configQuery.data?.exists ? Number(configQuery.data.data.feeBps) : 200
   const offline = priceQuery.isError
@@ -62,7 +67,7 @@ export function SolgoFeature() {
   const isBusy = openPositionMutation.isPending || settleMutation.isPending || initializeMutation.isPending
   const fail = openPositionMutation.error ? errorReason(openPositionMutation.error) : null
   const connected = !!account
-  const canBet = connected && !!price && !offline && !paused && !isBusy
+  const canBet = connected && !!price && !offline && !paused && !isBusy && !limit.locked
 
   async function connectWallet() {
     try {
@@ -139,6 +144,9 @@ export function SolgoFeature() {
             action="RETRY"
             onAction={() => priceQuery.refetch()}
           />
+        ) : null}
+        {limit.locked ? (
+          <Banner tone="ink" text="Daily limit reached · games unlock at 00:00 Accra · Arcade stays open" />
         ) : null}
         {paused ? <Banner tone="ink" text="New calls paused by the house · open calls still settle" /> : null}
       </View>
@@ -364,6 +372,16 @@ export function SolgoFeature() {
 
       {/* My Bets (mockup 13): live from chain, settled from the relayer's event index */}
       <SolgoPositions />
+
+      <PlaySettingsCard
+        used={limit.usedPlay}
+        limit={limit.limitPlay}
+        locked={limit.locked}
+        pendingRaise={limit.pendingRaise}
+        haptics={prefs.haptics}
+        onLimit={setLossLimit}
+        onHaptics={(v) => updatePrefs({ haptics: v })}
+      />
 
       {/* Responsible play: play money only */}
       <View className="mt-8 w-full max-w-sm rounded-md bg-pure-black p-[17px]">

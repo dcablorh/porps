@@ -1,11 +1,18 @@
 import { formatError } from '../../../utils/format-error'
 
-export type FailKind = 'rejected' | 'funds' | 'moved' | 'paused' | 'rate' | 'network' | 'other'
+export type FailKind = 'rejected' | 'funds' | 'moved' | 'paused' | 'limit' | 'rate' | 'network' | 'other'
 
 /** Map a send/open error to the short human reason used by the Tx-failed sheet (spec §25 S4). */
 export function errorReason(e: unknown): { kind: FailKind; title: string; detail: string; raw: string } {
   const raw = formatError(e)
   const m = raw.toLowerCase()
+  if (/daily loss limit/i.test(m))
+    return {
+      kind: 'limit',
+      title: 'Daily limit reached',
+      detail: 'Games unlock at 00:00 Accra. Arcade stays open.',
+      raw,
+    }
   if (/cancel|declin|reject|user denied|authoriz/.test(m))
     return { kind: 'rejected', title: 'You cancelled in the wallet', detail: 'Nothing was signed.', raw }
   if (/insufficient|lamports|0x1\b|debit an account|not enough/.test(m))

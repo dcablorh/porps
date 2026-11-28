@@ -24,6 +24,7 @@ import {
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useCallback } from 'react'
 import { AppState } from 'react-native'
+import { assertWithinLossLimit, LossLimitReached } from './loss-limit'
 import { fetchRelayerConfig, RELAYER_URL, RelayerRejected, submitSponsored } from './relayer'
 
 export type SendInstructions = (
@@ -72,6 +73,7 @@ export function useSendInstructions(): SendInstructions {
           const { value: blockhash } = await client.rpc.getLatestBlockhash().send()
           const user = createNoopSigner(account.address)
           const instructions = await build(user)
+          assertWithinLossLimit(instructions)
           const message = pipe(
             createTransactionMessage({ version: 0 }),
             (m) => setTransactionMessageFeePayer(feePayer, m),
@@ -84,7 +86,7 @@ export function useSendInstructions(): SendInstructions {
           lastRoute = 'relayer'
           return sig // the relayer only answers after the tx is confirmed
         } catch (e) {
-          if (e instanceof RelayerRejected) throw e
+          if (e instanceof RelayerRejected || e instanceof LossLimitReached) throw e
           if (e instanceof Error && /cancel|declin|reject/i.test(e.message)) throw e // user said no in the wallet
           console.warn('[solgo] relayer unavailable, sending directly', e)
         }
@@ -95,6 +97,7 @@ export function useSendInstructions(): SendInstructions {
       } = await client.rpc.getLatestBlockhash().send()
       const signer = getTransactionSigner(account.address, minContextSlot)
       const instructions = await build(signer)
+      assertWithinLossLimit(instructions)
       const message = pipe(
         createTransactionMessage({ version: 0 }),
         (m) => setTransactionMessageFeePayerSigner(signer, m),
