@@ -47,7 +47,8 @@
           "enableBackgroundRecording": false
         }
       ],
-      "./plugins/with-mwa-queries.js"
+      "./plugins/with-mwa-queries.js",
+      "expo-asset"
     ]
   }
 }
