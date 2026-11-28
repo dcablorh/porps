@@ -127,7 +127,7 @@ export function ArcadeScreen({ onBack }: { onBack?: () => void }) {
 
           <View style={{ backgroundColor: C.nightPlate2, borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, padding: 14 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={[mono, { color: C.hiVisYellow }]}>TODAY'S LADDER</Text>
+              <Text style={[mono, { color: C.hiVisYellow }]}>TODAY&apos;S LADDER</Text>
               <Text style={[mono, { color: C.boneWhite, opacity: 0.7 }]}>SCORE → SEASON PTS</Text>
             </View>
             {(['tick', 'candle'] as GameId[]).map((g) => (

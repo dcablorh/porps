@@ -94,7 +94,7 @@ export function SolgoCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; fee
     return (
       <View className="w-full rounded-md border-2 border-ink-black bg-bone-white p-[14px]">
         <Text className="font-ui text-[16px] font-extrabold text-ink-black">
-          Time's up. Tap SETTLE in My Bets to ink the result.
+          Time&apos;s up. Tap SETTLE in My Bets to ink the result.
         </Text>
       </View>
     )
