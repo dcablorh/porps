@@ -205,10 +205,15 @@ export class History {
     const sigs = await rpc.getSignaturesForAddress(SOLGO_PROGRAM_ADDRESS, { limit, commitment: 'confirmed' }).send()
     for (const s of [...sigs].reverse()) {
       if (s.err) continue
-      try {
-        await this.ingestSignature(rpc, s.signature)
-      } catch (e) {
-        log('debug', 'backfill tx failed', { sig: s.signature, error: String(e) })
+      // Public RPCs rate-limit bursts (429); retry a few times so a cold serverless instance converges in one pass.
+      for (let attempt = 1; attempt <= 4; attempt++) {
+        try {
+          await this.ingestSignature(rpc, s.signature)
+          break
+        } catch (e) {
+          log('debug', 'backfill tx failed', { sig: s.signature, attempt, error: String(e) })
+          await new Promise((r) => setTimeout(r, 300 * attempt))
+        }
       }
     }
     log('info', 'history backfilled', { signatures: sigs.length, entries: this.entries.size })
