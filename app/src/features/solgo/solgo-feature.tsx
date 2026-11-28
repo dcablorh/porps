@@ -1,19 +1,11 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { useBalanceQuery } from '../../account/data-access/use-balance-query'
+import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { formatError } from '../../utils/format-error'
 import { usePythPrice } from './data-access/use-pyth-price'
 import { MODE_RANGE, MODE_UPDOWN, useSolgoProgram } from './data-access/use-solgo-program'
-
-/** v1 pricing: house edge 5%, multiplier = 0.95 / implied probability (1e4 units). */
-function upDownMultiplier(): number {
-  return 19_000 // ~1.9x at-market bet
-}
-function rangeMultiplier(price: number, bandPct: number): number {
-  const p = Math.min(0.9, Math.max(0.08, bandPct * 0.055))
-  return Math.round((0.95 / p) * 10_000)
-}
+import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from './data-access/pricing'
 
 const DURATIONS = [
   { label: '1M', secs: 60 },
@@ -48,7 +40,8 @@ export function SolgoFeature() {
   const [lastSig, setLastSig] = useState<string | null>(null)
 
   const price = priceQuery.data?.price ?? 0
-  const multiplier = mode === MODE_UPDOWN ? upDownMultiplier() : rangeMultiplier(price, bandPct)
+  const halfWidthBps = Math.round(bandPct * 100)
+  const multiplier = mode === MODE_UPDOWN ? UPDOWN_MULTIPLIER : rangeMultiplier(halfWidthBps)
   const stakeLamports = Math.round(stakeSol * 1_000_000_000)
   const potentialPayout = (stakeLamports * multiplier) / 10_000 / 1_000_000_000
 
@@ -58,20 +51,24 @@ export function SolgoFeature() {
 
   function placeBet() {
     if (!account || !price) return
-    const nonce = Math.floor(Date.now() / 1000)
-    const strike = Math.round(direction === 0 ? price * 1.001 : price * 0.999) // ±0.1% threshold
-    const band = (price * bandPct) / 100
+    const betMode = mode
+    const betDirection = direction
     openPositionMutation.mutate(
       {
-        mode,
-        direction,
-        strike,
-        lower: Math.round(price - band),
-        upper: Math.round(price + band),
-        multiplier,
+        mode: betMode,
+        direction: betDirection,
+        // Strike and bounds are anchored to the same on-chain Pyth price the program checks.
+        build: (onChainPrice) => {
+          if (betMode === MODE_UPDOWN) {
+            const strike = upDownStrike(onChainPrice, betDirection)
+            return { strike, lower: 0n, upper: 0n, multiplier: UPDOWN_MULTIPLIER }
+          }
+          const { lower, upper } = rangeBounds(onChainPrice, halfWidthBps)
+          return { strike: 0n, lower, upper, multiplier: rangeMultiplier(halfWidthBps) }
+        },
         durationSecs: duration.secs,
-        stake: stakeLamports,
-        nonce,
+        stakeLamports: BigInt(stakeLamports),
+        nonce: BigInt(Date.now()),
       },
       { onSuccess: (sig) => setLastSig(sig) },
     )
@@ -269,7 +266,7 @@ export function SolgoFeature() {
 
         {lastSig ? <Text className="mt-3 text-center font-mono text-[12px] text-ink-black/60">sent {lastSig.slice(0, 16)}…</Text> : null}
         {error ? <Text className="mt-3 text-center font-mono text-[12px] text-firecracker-red">{formatError(error)}</Text> : null}
-        {configQuery.data?.data.paused ? (
+        {configQuery.data?.exists && configQuery.data.data.paused ? (
           <Text className="mt-3 text-center font-mono text-[12px] text-firecracker-red">PLATFORM PAUSED</Text>
         ) : null}
       </View>
