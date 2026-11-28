@@ -9,6 +9,7 @@ import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from '.
 import { formatPlay, playToLamports } from './data-access/play-units'
 import { RELAYER_URL } from './data-access/relayer'
 import { SolgoPositions } from './solgo-positions'
+import { ModeGrid } from './ui/solgo-ui-mode-grid'
 import { Tag } from './ui/solgo-ui-primitives'
 
 const DURATIONS = [
@@ -115,6 +116,9 @@ export function SolgoFeature() {
           </Text>
         </Pressable>
       </View>
+
+      {/* More modes: Lucky, Moonshot, Arcade, Ranks (routes in src/app/mode/[mode].tsx) */}
+      <ModeGrid />
 
       {/* Mode tags */}
       <View className="w-full max-w-sm flex-row gap-3 mb-6">
