@@ -41,7 +41,9 @@ const FUNDER = env.FUNDER_KEYPAIR ?? FEE_PAYER
 const STAKE = BigInt(env.STAKE_LAMPORTS ?? 5_000_000)
 const DURATION = BigInt(env.DURATION_SECS ?? 30)
 const PORT = 8789
-const RELAYER = `http://127.0.0.1:${PORT}`
+// RELAYER_URL=https://… tests an already-running relayer + keeper (e.g. through the public tunnel); otherwise one is spawned.
+const EXTERNAL = process.env.RELAYER_URL?.replace(/\/$/, '')
+const RELAYER = EXTERNAL ?? `http://127.0.0.1:${PORT}`
 const FEED = address('7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE')
 const tx = (s: string) => `https://explorer.solana.com/tx/${s}?cluster=devnet`
 const sol = (l: bigint) => `${(Number(l) / 1e9).toFixed(9)} SOL`
@@ -61,14 +63,16 @@ async function main() {
     const sig = await sendIxs(funder, [getTransferSolInstruction(funder, player.address, need - have)])
     console.log(`funded player +${sol(need - have)} (stakes + rent only): ${tx(sig)}`)
   }
-  const svc = spawn('npx', ['tsx', 'src/index.ts'], {
+  const svc = EXTERNAL
+    ? null
+    : spawn('npx', ['tsx', 'src/index.ts'], {
     cwd: resolve(__dirname, '..'),
     env: { ...env, PORT: String(PORT), FEE_PAYER_KEYPAIR: FEE_PAYER, KEEPER_INTERVAL_MS: '3000', MIN_FEE_PAYER_LAMPORTS: '50000000' },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const svcLog: string[] = []
-  svc.stdout.on('data', (d) => svcLog.push(String(d)))
-  svc.stderr.on('data', (d) => svcLog.push(String(d)))
+  svc?.stdout.on('data', (d) => svcLog.push(String(d)))
+  svc?.stderr.on('data', (d) => svcLog.push(String(d)))
   for (let i = 0; i < 60; i++) {
     try {
       if ((await fetch(`${RELAYER}/v1/config`)).ok) break
@@ -122,7 +126,7 @@ async function main() {
   console.log(`settled ${done.size}/2 within ${Math.round((Date.now() - t0) / 1000)}s of the last open`)
   console.log(`player ${sol(p0)} -> ${sol(pEnd)}; expected ${sol(p0 - 2n * STAKE + payouts)} (zero fees: ${pEnd === p0 - 2n * STAKE + payouts})`)
   console.log(`relayer now ${sol(await balance(relayer.address))}`)
-  svc.kill('SIGTERM')
+  svc?.kill('SIGTERM')
   console.log('--- service log tail ---\n' + svcLog.join('').split('\n').slice(-12).join('\n'))
   process.exit(done.size === 2 ? 0 : 1)
 }

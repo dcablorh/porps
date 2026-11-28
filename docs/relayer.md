@@ -98,3 +98,25 @@ and a BTC Range on a feed that goes stale. The script never calls settle. It che
 - the outcomes appear in `/v1/history`;
 - the player's final balance equals funding − stakes + payouts, so zero fees;
 - abusive transactions get 400 and the rate limit gets 429.
+
+## Running it persistently (devnet demo box)
+
+`services/relayer/scripts/run-supervised.sh` restarts the relayer + keeper on crash (logs in `~/solgo-run/logs/relayer.log`,
+history index in `~/solgo-run/history.json`, no key material in the script; the fee-payer path is passed by env).
+`run-tunnel.sh` does the same for a cloudflared quick tunnel (`--protocol http2`; the URL changes on every restart and is
+written to `~/solgo-run/tunnel-url.txt`).
+
+```bash
+setsid nohup ~/solgo-keys/run-relayer.sh >/dev/null 2>&1 </dev/null &   # copies of the scripts above
+setsid nohup ~/solgo-keys/run-tunnel.sh  >/dev/null 2>&1 </dev/null &
+RELAYER_URL=https://<tunnel>.trycloudflare.com pnpm devnet:check          # end-to-end through the public URL
+```
+
+Extra endpoint: `GET /v1/leaderboard?since=<unix>` (net PLAY per wallet from the event index, used by the web landing).
+
+## Daily loss limit and prices
+
+* The limit is enforced client-side in the single send path (`loss-limit.ts`): net loss since 00:00 Accra from this
+  endpoint's history plus stake still at risk. It is a player-protection feature, not a security boundary.
+* The app reads the live price from the on-chain Pyth push feed. `hermes.pyth.network` has required an API key since
+  2026-08-26, and keys cannot ship in an app bundle.
