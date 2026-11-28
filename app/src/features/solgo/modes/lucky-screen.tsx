@@ -8,7 +8,7 @@ import {
   getRevealLuckyInstruction,
   type Position,
 } from '@project/anchor'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet as useMobileWallet } from '../../session/use-player-wallet'
 import { useQueryClient } from '@tanstack/react-query'
 import { useBalanceQuery } from '../../account/data-access/use-balance-query'
 import {

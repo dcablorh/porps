@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { findPositionPda } from '@project/anchor'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet as useMobileWallet } from '../../session/use-player-wallet'
 import type { RoundTicket } from '../solgo-current-round'
 import { errorReason } from './error-reason'
 import { useLossLimit } from './loss-limit'

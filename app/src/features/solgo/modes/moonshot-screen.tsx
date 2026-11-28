@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Address } from '@solana/kit'
 import { fetchMaybePosition, findPositionPda, getOpenMoonshotInstructionAsync } from '@project/anchor'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet as useMobileWallet } from '../../session/use-player-wallet'
 import { useQueryClient } from '@tanstack/react-query'
 import { useBalanceQuery } from '../../account/data-access/use-balance-query'
 import {
