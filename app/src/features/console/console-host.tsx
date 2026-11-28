@@ -20,6 +20,7 @@ import { preloadSfx, sfx } from '../solgo/modes/sfx'
 import { C, F, R } from '../solgo/modes/tokens'
 import { BalanceChip } from '../solgo/modes/ui'
 import { SessionPill } from '../session/session-ui'
+import { UpdateBanner } from '../update/update-ui'
 import { useFeeBps, useOnChainPrice } from '../solgo/modes/use-mode-chain'
 import { ComingSoonCard } from '../solgo/ui/solgo-ui-coming-soon'
 import { ConsoleProvider, rememberMode, useConsoleProviderState } from './console-context'
@@ -218,6 +219,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
                 </View>
               </View>
             </View>
+            <UpdateBanner />
             <ConsoleProvider value={ctx}>
               <Animated.View style={{ flex: 1, opacity: fade }}>
                 <ScreenBody>

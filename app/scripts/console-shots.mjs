@@ -189,5 +189,20 @@ if (!process.env.SKIP_INTERACT) {
     await shotTo(`${name}-360x800.png`)
   }
 }
+// In-app update banner + Settings row (preview hook window.__solgoUpdate fakes a newer version).
+{
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 3, mobile: false })
+  const evalJs = (expression) => send('Runtime.evaluate', { expression })
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(5000)
+  await evalJs(`window.__solgoUpdate({ versionCode: 99, versionName: '9.9.9', apk: 'https://solgo-web.vercel.app/solgo.apk', notes: 'Test update' })`)
+  await sleep(500)
+  await shotTo('update-banner-360x800.png')
+  await send('Page.navigate', { url: `${base}/settings` })
+  await sleep(4000)
+  await evalJs(`window.__solgoUpdate({ versionCode: 99, versionName: '9.9.9', apk: 'https://solgo-web.vercel.app/solgo.apk', notes: 'Test update' })`)
+  await sleep(500)
+  await shotTo('update-settings-360x800.png')
+}
 ws.close()
 chrome.kill()

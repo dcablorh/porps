@@ -13,6 +13,7 @@ import { SolgoPositions } from '../solgo/solgo-positions'
 import { PlaySettingsCard } from '../solgo/ui/solgo-ui-limit'
 import { reportWalletError } from '../solgo/data-access/wallet-errors'
 import { SessionCard } from '../session/session-ui'
+import { UpdateSettingsRow } from '../update/update-ui'
 
 const backToPlay = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -51,6 +52,7 @@ export function SettingsScreen() {
         </View>
       </Card>
       <SessionCard />
+      <UpdateSettingsRow />
       <View style={{ alignItems: 'center' }}>
         <PlaySettingsCard
           used={limit.usedPlay}
