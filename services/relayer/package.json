@@ -10,6 +10,7 @@
     "keeper": "RUN_RELAYER=0 tsx src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "devnet:check": "RPC_URL=${RPC_URL:-https://api.devnet.solana.com} tsx scripts/devnet-check.ts",
     "e2e:local": "RPC_URL=${RPC_URL:-http://127.0.0.1:8999} WS_URL=${WS_URL:-ws://127.0.0.1:9000} tsx scripts/e2e-local.ts"
   },
   "dependencies": {

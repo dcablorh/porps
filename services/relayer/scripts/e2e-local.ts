@@ -258,13 +258,14 @@ async function main() {
   const payouts = [...done.values()].reduce((a, d) => a + d.payout, 0n)
   const expected = p0 - bets * STAKE + payouts
   check(pEnd === expected, `player final ${sol(pEnd)} == funding - stakes + payouts (${sol(expected)}): rent returned, zero fees`)
-  // Rate limit: the player has used 7 of 8 per-minute slots; hammer until refused.
+  // Rate limit (8/min in this run): hammer with unaffordable 1 SOL stakes (each is refused by
+  // simulation, 422, but still counts) until the relayer answers 429.
   let limited = 0
-  for (let i = 0; i < 4 && !limited; i++) {
+  for (let i = 0; i < 10 && !limited; i++) {
     const r = await sponsor(await buildWalletFirst(relayer.address, [
       await getOpenPositionInstructionAsync({
         user: player, priceUpdate: SOL_FEED, assetIndex: 0, mode: 0, direction: 0, strike: upDownStrike(solPrice, 0),
-        lower: 0n, upper: 0n, multiplier: UPDOWN_MULTIPLIER, durationSecs: 20n, stake: STAKE, nonce: base + 100n + BigInt(i),
+        lower: 0n, upper: 0n, multiplier: UPDOWN_MULTIPLIER, durationSecs: 20n, stake: 1_000_000_000n, nonce: base + 100n + BigInt(i),
       }),
     ]))
     if (r.status === 429) limited = i + 1
