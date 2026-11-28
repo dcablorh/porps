@@ -92,7 +92,7 @@ export function SolgoWebHome() {
             market and the ranks, but placing a call needs the app on a Seeker or any Android phone with a Solana wallet
             set to Devnet. Network fees are sponsored.
           </Text>
-          {APK_URL ? <Press label="Get the Android build" onPress={() => Linking.openURL(APK_URL)} /> : null}
+          {APK_URL ? <Press label="Download APK" onPress={() => Linking.openURL(APK_URL)} /> : null}
           {REPO_URL ? (
             <Pressable onPress={() => Linking.openURL(REPO_URL)} accessibilityRole="link" className="mt-3 items-center">
               <Text className="font-mono text-[12px] text-ink-black underline">View the source</Text>
