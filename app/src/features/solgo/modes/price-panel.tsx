@@ -1,20 +1,38 @@
 /** Night-plate chart panel for the console screens: header row, big price, sparkline that fills the rest. */
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Text, View } from 'react-native'
 import { Sparkline, type SparkLine } from './sparkline'
 import { C, F, R } from './tokens'
 import { Display } from './ui'
 
-/** Keeps the last `n` prices whenever `value` changes. */
+/**
+ * Rolling SOL/USD samples, kept at module level so the line survives mode switches (the console unmounts a
+ * mode's screen on every knob turn; a per-screen ring restarted empty each time, which read as a blank chart).
+ * The devnet push feed only republishes about every 30s, so repeated polls usually return the same value:
+ * every poll still adds a sample (the line stays flat and alive instead of empty).
+ */
+const RING: number[] = []
+const RING_LISTENERS = new Set<() => void>()
+let ringStamp = 0
+
 export function usePriceRing(value: number | undefined, stamp: number, n = 90) {
-  const ring = useRef<number[]>([])
   const [, bump] = useState(0)
   useEffect(() => {
-    if (!value) return
-    ring.current = [...ring.current, value].slice(-n)
-    bump((x) => x + 1)
+    const l = () => bump((x) => x + 1)
+    RING_LISTENERS.add(l)
+    return () => {
+      RING_LISTENERS.delete(l)
+    }
+  }, [])
+  useEffect(() => {
+    if (!value || stamp === ringStamp) return
+    ringStamp = stamp
+    RING.push(value)
+    if (RING.length > n) RING.splice(0, RING.length - n)
+    RING_LISTENERS.forEach((l) => l())
   }, [stamp, value, n])
-  return ring.current
+  // One sample is enough to draw: duplicate it so the sparkline shows a flat line at the live price at once.
+  return RING.length === 1 ? [RING[0], RING[0]] : RING.slice()
 }
 
 export function PricePanel({ title, price, points, lines, ribbon, minHeight = 200 }: { title: string; price: string; points: number[]; lines?: SparkLine[]; ribbon?: ReactNode; minHeight?: number }) {
