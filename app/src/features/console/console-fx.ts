@@ -1,0 +1,28 @@
+/**
+ * Result effects (console-spec §8 rows 15/16). Screens call playResultFx(won) when a round
+ * resolves; the haptics always fire, and the ConsoleHost (if mounted) animates the device:
+ * win shake (420ms) or loss wobble (620ms) with RN Animated.
+ */
+import { hHeavyAfter, hLossReject, hWinConfirm } from '../solgo/modes/haptic'
+
+type Listener = (won: boolean) => void
+const listeners = new Set<Listener>()
+export const onResultFx = (l: Listener) => {
+  listeners.add(l)
+  return () => {
+    listeners.delete(l)
+  }
+}
+
+/** Dedupe: a round can report its result from two places (screen + current-round card). */
+let lastAt = 0
+export function playResultFx(won: boolean) {
+  const now = Date.now()
+  if (now - lastAt < 1500) return
+  lastAt = now
+  if (won) {
+    hWinConfirm()
+    hHeavyAfter(140)
+  } else hLossReject()
+  listeners.forEach((l) => l(won))
+}

@@ -15,7 +15,8 @@ import {
 } from '../data-access/modes'
 import { SOL_USD_PUSH_FEED } from '../data-access/pyth-push-feed'
 import { useSendInstructions } from '../data-access/use-send-instruction'
-import { hMedium, hSuccess, hWarn } from './haptic'
+import { playResultFx } from '../../console/console-fx'
+import { hMedium, hWarn } from './haptic'
 import { Sparkline } from './sparkline'
 import { C, F, R } from './tokens'
 import { formatPlay, formatUsd, mmss, playToLamports } from './units'
@@ -85,7 +86,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
   useEffect(() => {
     if (phase === 'live' && closed && (settled || refunded)) {
       setPhase('done')
-      if (settled && settled.payout > 0n) hSuccess()
+      if (settled) playResultFx(p ? settled.payout > p.stake : settled.payout > 0n)
       else hWarn()
     }
   }, [phase, closed, settled, refunded])

@@ -22,6 +22,7 @@ import {
 import { SOL_USD_PUSH_FEED } from '../data-access/pyth-push-feed'
 import { eventsForSignature } from '../data-access/solgo-events'
 import { useSendInstructions } from '../data-access/use-send-instruction'
+import { playResultFx } from '../../console/console-fx'
 import { hSuccess, hWarn } from './haptic'
 import { fromHex, listPendingLucky, removePendingLucky, savePendingLucky, toHex } from './lucky-secret-store'
 import { LuckyWheel, type WheelHandle } from './lucky-wheel'
@@ -103,7 +104,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
   useEffect(() => {
     if (phase === 'live' && closed && (settled || refunded)) {
       setPhase('done')
-      if (settled?.won) hSuccess()
+      if (settled) playResultFx(!!settled.won)
       else hWarn()
     }
   }, [phase, closed, settled, refunded])
