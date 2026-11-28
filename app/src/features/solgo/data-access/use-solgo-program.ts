@@ -1,24 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  appendTransactionMessageInstruction,
-  assertIsTransactionMessageWithSingleSendingSigner,
-  createTransactionMessage,
-  getBase58Decoder,
-  pipe,
-  setTransactionMessageFeePayerSigner,
-  setTransactionMessageLifetimeUsingBlockhash,
-  signAndSendTransactionMessageWithSigners,
-  signature,
-  type Address,
-  type Instruction,
-  type TransactionSigner,
-} from '@solana/kit'
-import {
-  createRecentSignatureConfirmationPromiseFactory,
-  getTimeoutPromise,
-  waitForRecentTransactionConfirmationUntilTimeout,
-} from '@solana/transaction-confirmation'
-import { AppState } from 'react-native'
+import type { Address } from '@solana/kit'
 import {
   fetchMaybeConfig,
   findConfigPda,
@@ -30,10 +11,14 @@ import {
   SOLGO_PROGRAM_ADDRESS,
 } from '@project/anchor'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { rememberNonce, resolvePositionNonce } from './position-nonce'
 import { fetchPushFeedPrice, SOL_USD_PUSH_FEED } from './pyth-push-feed'
+import { useSendInstructions } from './use-send-instruction'
 
 export const MODE_UPDOWN = 0
 export const MODE_RANGE = 1
+
+const UNPINNED = '11111111111111111111111111111111'
 
 export interface OpenParams {
   mode: number
@@ -45,48 +30,19 @@ export interface OpenParams {
   nonce: bigint
 }
 
-// Sends instructions through the wallet with Mobile Wallet Adapter. The wallet's
-// sending signer is the only signer and fee payer.
-export function useSolgoProgram() {
-  const { account, chain, client, getTransactionSigner } = useMobileWallet()
-  const queryClient = useQueryClient()
+/** Position to settle/refund by hand (fallback when the keeper is not running). */
+export interface SettleParams {
+  user: Address
+  position: Address
+  assetIndex: number
+}
 
-  async function sendInstruction(createInstruction: (signer: TransactionSigner) => Promise<Instruction>) {
-    if (!account) throw new Error('Wallet not connected')
-    const {
-      context: { slot: minContextSlot },
-      value: latestBlockhash,
-    } = await client.rpc.getLatestBlockhash().send()
-    const signer = getTransactionSigner(account.address, minContextSlot)
-    const instruction = await createInstruction(signer)
-    const message = pipe(
-      createTransactionMessage({ version: 0 }),
-      (m) => setTransactionMessageFeePayerSigner(signer, m),
-      (m) => setTransactionMessageLifetimeUsingBlockhash(latestBlockhash, m),
-      (m) => appendTransactionMessageInstruction(instruction, m),
-    )
-    assertIsTransactionMessageWithSingleSendingSigner(message)
-    const signatureBytes = await signAndSendTransactionMessageWithSigners(message)
-    const sig = signature(getBase58Decoder().decode(signatureBytes))
-    // Android blocks network access while the wallet is in front, so wait until this app is back.
-    if (AppState.currentState !== 'active') {
-      await new Promise<void>((resolve) => {
-        const sub = AppState.addEventListener('change', (state) => {
-          if (state === 'active') {
-            sub.remove()
-            resolve()
-          }
-        })
-      })
-    }
-    await waitForRecentTransactionConfirmationUntilTimeout({
-      commitment: 'confirmed',
-      getRecentSignatureConfirmationPromise: createRecentSignatureConfirmationPromiseFactory(client),
-      getTimeoutPromise,
-      signature: sig,
-    })
-    return sig
-  }
+// UpDown / Range plus manual settle & refund. Transactions go through
+// useSendInstructions, so they are fee-sponsored when the relayer is configured.
+export function useSolgoProgram() {
+  const { account, chain, client } = useMobileWallet()
+  const send = useSendInstructions()
+  const queryClient = useQueryClient()
 
   const configQuery = useQuery({
     queryKey: ['solgo-config', chain],
@@ -97,23 +53,37 @@ export function useSolgoProgram() {
     enabled: !!client,
   })
 
-  const onSettled = () => queryClient.invalidateQueries({ queryKey: ['solgo-config', chain] })
+  /** The price account the program expects for an asset: its pin, else the SOL/USD push feed. */
+  function priceAccountFor(assetIndex: number): Address {
+    const pinned = configQuery.data?.exists ? configQuery.data.data.assets[assetIndex]?.pythFeed : undefined
+    return pinned && pinned !== UNPINNED ? pinned : SOL_USD_PUSH_FEED
+  }
+
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['solgo-config', chain] }),
+      queryClient.invalidateQueries({ queryKey: ['solgo-positions', chain] }),
+      queryClient.invalidateQueries({ queryKey: ['solgo-history'] }),
+      queryClient.invalidateQueries({ queryKey: ['balance', chain] }),
+    ])
 
   const initializeMutation = useMutation({
     mutationKey: ['solgo-initialize', chain],
-    mutationFn: () => sendInstruction((admin) => getInitializeInstructionAsync({ admin, feeBps: 200 })),
-    onSettled,
+    mutationFn: () => send(async (admin) => [await getInitializeInstructionAsync({ admin, feeBps: 200 })]),
+    onSettled: invalidate,
   })
 
   const openPositionMutation = useMutation({
     mutationKey: ['solgo-open', chain],
     mutationFn: async (p: OpenParams) => {
-      const live = await fetchPushFeedPrice(client.rpc)
+      if (!account) throw new Error('Wallet not connected')
+      const priceUpdate = priceAccountFor(0)
+      const live = await fetchPushFeedPrice(client.rpc, priceUpdate)
       const { strike, lower, upper, multiplier } = p.build(live.price)
-      return sendInstruction((user) =>
-        getOpenPositionInstructionAsync({
+      const sig = await send(async (user) => [
+        await getOpenPositionInstructionAsync({
           user,
-          priceUpdate: SOL_USD_PUSH_FEED,
+          priceUpdate,
           assetIndex: 0,
           mode: p.mode,
           direction: p.direction,
@@ -125,33 +95,43 @@ export function useSolgoProgram() {
           stake: p.stakeLamports,
           nonce: p.nonce,
         }),
-      )
+      ])
+      const [position] = await findPositionPda({ user: account.address, nonce: p.nonce })
+      rememberNonce(position, p.nonce)
+      return sig
     },
-    onSettled,
+    onSettled: invalidate,
   })
 
   const settleMutation = useMutation({
     mutationKey: ['solgo-settle', chain],
-    mutationFn: (p: { user: Address; nonce: bigint }) =>
-      sendInstruction(async () => {
-        const [position] = await findPositionPda({ user: p.user, nonce: p.nonce })
-        return getSettlePositionInstructionAsync({ user: p.user, position, priceUpdate: SOL_USD_PUSH_FEED, nonce: p.nonce })
-      }),
+    mutationFn: async (p: SettleParams) => {
+      const nonce = await resolvePositionNonce(client.rpc, p.position, p.user)
+      const priceUpdate = priceAccountFor(p.assetIndex)
+      return send(async () => [
+        await getSettlePositionInstructionAsync({ user: p.user, position: p.position, priceUpdate, nonce }),
+      ])
+    },
+    onSettled: invalidate,
   })
 
   const refundMutation = useMutation({
     mutationKey: ['solgo-refund', chain],
-    mutationFn: (p: { user: Address; nonce: bigint }) =>
-      sendInstruction(async () => {
-        const [position] = await findPositionPda({ user: p.user, nonce: p.nonce })
-        return getRefundExpiredInstructionAsync({ user: p.user, position, priceUpdate: SOL_USD_PUSH_FEED, nonce: p.nonce })
-      }),
+    mutationFn: async (p: SettleParams) => {
+      const nonce = await resolvePositionNonce(client.rpc, p.position, p.user)
+      const priceUpdate = priceAccountFor(p.assetIndex)
+      return send(async () => [
+        await getRefundExpiredInstructionAsync({ user: p.user, position: p.position, priceUpdate, nonce }),
+      ])
+    },
+    onSettled: invalidate,
   })
 
   return {
     programAddress: SOLGO_PROGRAM_ADDRESS,
     account,
     configQuery,
+    priceAccountFor,
     initializeMutation,
     openPositionMutation,
     settleMutation,

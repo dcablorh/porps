@@ -6,25 +6,18 @@ import { formatError } from '../../utils/format-error'
 import { usePythPrice } from './data-access/use-pyth-price'
 import { MODE_RANGE, MODE_UPDOWN, useSolgoProgram } from './data-access/use-solgo-program'
 import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from './data-access/pricing'
+import { formatPlay, playToLamports } from './data-access/play-units'
+import { RELAYER_URL } from './data-access/relayer'
+import { SolgoPositions } from './solgo-positions'
+import { Tag } from './ui/solgo-ui-primitives'
 
 const DURATIONS = [
   { label: '1M', secs: 60 },
   { label: '5M', secs: 300 },
   { label: '15M', secs: 900 },
 ]
-const STAKES = [0.01, 0.05, 0.2]
+const STAKES_PLAY = [10, 50, 200] // 1 PLAY = 0.001 devnet SOL (display convention)
 const BAND_PCTS = [0.05, 0.1, 0.25] // range half-width as % of price
-
-/** Mono Label Tag — stamped micro label, Bergen Mono 12px. */
-function Tag({ children, dark = false }: { children: string; dark?: boolean }) {
-  return (
-    <Text
-      className={`font-mono text-[12px] leading-none tracking-[0.05em] ${dark ? 'text-bone-white' : 'text-ink-black'}`}
-    >
-      {children}
-    </Text>
-  )
-}
 
 export function SolgoFeature() {
   const { account, connect, disconnect } = useMobileWallet()
@@ -35,15 +28,15 @@ export function SolgoFeature() {
   const [mode, setMode] = useState<number>(MODE_UPDOWN)
   const [direction, setDirection] = useState<0 | 1>(0)
   const [duration, setDuration] = useState(DURATIONS[1])
-  const [stakeSol, setStakeSol] = useState(STAKES[1])
+  const [stakePlay, setStakePlay] = useState(STAKES_PLAY[1])
   const [bandPct, setBandPct] = useState(BAND_PCTS[1])
   const [lastSig, setLastSig] = useState<string | null>(null)
 
   const price = priceQuery.data?.price ?? 0
   const halfWidthBps = Math.round(bandPct * 100)
   const multiplier = mode === MODE_UPDOWN ? UPDOWN_MULTIPLIER : rangeMultiplier(halfWidthBps, duration.secs)
-  const stakeLamports = Math.round(stakeSol * 1_000_000_000)
-  const potentialPayout = (stakeLamports * multiplier) / 10_000 / 1_000_000_000
+  const stakeLamports = Number(playToLamports(stakePlay))
+  const potentialPayoutLamports = Math.floor((stakeLamports * multiplier) / 10_000)
 
   const isBusy = openPositionMutation.isPending || settleMutation.isPending || initializeMutation.isPending
   const error = openPositionMutation.error ?? settleMutation.error ?? initializeMutation.error
@@ -78,7 +71,7 @@ export function SolgoFeature() {
     <ScrollView className="flex-1 bg-dusk-violet" contentContainerClassName="items-center px-4 pt-14 pb-10">
       {/* Brand wordmark — the name IS the mark */}
       <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">SOLGO</Text>
-      <Tag dark>DON'T TRADE · JUST PLAY</Tag>
+      <Tag dark>CALL THE NEXT TICK</Tag>
 
       {/* Live price — the hero number */}
       <View className="mt-8 mb-6 items-center">
@@ -100,7 +93,7 @@ export function SolgoFeature() {
           <View className="items-end">
             <Tag>BALANCE</Tag>
             <Text className="font-ui text-[16px] font-bold text-ink-black">
-              {balanceQuery.data !== undefined ? `${(Number(balanceQuery.data) / 1e9).toFixed(3)} SOL` : '—'}
+              {balanceQuery.data != null ? `${formatPlay(balanceQuery.data)} PLAY` : '—'}
             </Text>
           </View>
         </View>
@@ -216,17 +209,17 @@ export function SolgoFeature() {
         </View>
 
         {/* Stake */}
-        <Tag>STAKE · SOL</Tag>
+        <Tag>STAKE · PLAY</Tag>
         <View className="mt-2 mb-4 flex-row gap-3">
-          {STAKES.map((s) => (
+          {STAKES_PLAY.map((s) => (
             <Pressable
               key={s}
-              onPress={() => setStakeSol(s)}
+              onPress={() => setStakePlay(s)}
               className={`flex-1 items-center rounded-full border-[2px] py-3 ${
-                stakeSol === s ? 'border-hi-vis-yellow bg-hi-vis-yellow' : 'border-ink-black/20'
+                stakePlay === s ? 'border-hi-vis-yellow bg-hi-vis-yellow' : 'border-ink-black/20'
               }`}
             >
-              <Text className={`font-mono text-[12px] leading-none ${stakeSol === s ? 'text-pure-black' : 'text-ink-black/40'}`}>
+              <Text className={`font-mono text-[12px] leading-none ${stakePlay === s ? 'text-pure-black' : 'text-ink-black/40'}`}>
                 {s}
               </Text>
             </Pressable>
@@ -245,7 +238,7 @@ export function SolgoFeature() {
             <View className="items-end">
               <Tag dark>WIN PAYS</Tag>
               <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">
-                {potentialPayout.toFixed(3)}
+                {formatPlay(potentialPayoutLamports)}
               </Text>
             </View>
           </View>
@@ -271,18 +264,14 @@ export function SolgoFeature() {
         ) : null}
       </View>
 
-      {/* Positions — lilac shadow block */}
-      <View className="w-full max-w-sm rounded-md bg-lilac-shadow p-[17px]">
-        <Tag dark>MY POSITIONS</Tag>
-        <Text className="mt-2 font-ui text-[16px] leading-tight text-bone-white">
-          Bets settle automatically after expiry against the Pyth price. History lands with the indexer.
-        </Text>
-      </View>
+      {/* My Bets (mockup 13): live from chain, settled from the relayer's event index */}
+      <SolgoPositions />
 
-      {/* Footer block */}
+      {/* Responsible play: play money only */}
       <View className="mt-8 w-full max-w-sm rounded-md bg-pure-black p-[17px]">
-        <Text className="font-mono text-[12px] leading-[0.8] text-bone-white">
-          SOLGO HAS NO TOKEN. ANY COIN CLAIMING TO BE SOLGO IS A SCAM.
+        <Text className="font-mono text-[12px] leading-[16px] text-bone-white">
+          PLAY CREDITS ON SOLANA DEVNET · NO CASH VALUE · 18+.{' '}
+          {RELAYER_URL ? 'NETWORK FEES SPONSORED · BETS SETTLE AUTOMATICALLY AT EXPIRY.' : 'SETTLE YOUR BETS FROM MY BETS AFTER EXPIRY.'}
         </Text>
       </View>
     </ScrollView>
