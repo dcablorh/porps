@@ -2,19 +2,44 @@
  * Wallet-signed transactions and the Mobile Wallet Adapter request guard.
  *
  * Blockhash: Solflare runs every sign request through its simulation service, which decides the
- * network from the transaction's blockhash. A blockhash fetched at 'confirmed' (the @solana/kit
- * default) is often too new for that check on devnet, so it falls back to "this transaction is
- * for mainnet" and blocks the request with only a Close button ("Network mismatch"). A
- * 'finalized' blockhash is ~13 s old, known to every devnet node, and still valid for ~45 s more.
- * Session-key bets are signed on the phone and never reach the wallet, so they keep 'confirmed'.
+ * network from the transaction's blockhash. When the blockhash is newer than what that service's
+ * devnet node has seen, the lookup fails and it falls back to "this transaction is for mainnet",
+ * blocking the request with only a Close button ("Network mismatch"; Solflare issues report the
+ * same transaction passing on a retry seconds later). The @solana/kit default commitment is
+ * 'confirmed', i.e. a blockhash about a second old. Wallet-signed transactions therefore use a
+ * finalized blockhash from ~AGE_SLOTS slots back (a few seconds older), which every caught-up
+ * devnet node knows, and keep ~50 s of validity. Session-key bets never reach the wallet.
  */
 import type { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { Platform, ToastAndroid } from 'react-native'
 
 type Rpc = ReturnType<typeof useMobileWallet>['client']['rpc']
 
-export function getWalletBlockhash(rpc: Rpc) {
-  return rpc.getLatestBlockhash({ commitment: 'finalized' }).send()
+const AGE_SLOTS = 12n
+/** Blocks a blockhash stays valid for (MAX_PROCESSING_AGE). */
+const BLOCKHASH_VALIDITY = 150n
+
+export async function getWalletBlockhash(rpc: Rpc) {
+  const latest = await rpc.getLatestBlockhash({ commitment: 'finalized' }).send()
+  try {
+    const block = await rpc
+      .getBlock(latest.context.slot - AGE_SLOTS, {
+        commitment: 'finalized',
+        transactionDetails: 'none',
+        rewards: false,
+        maxSupportedTransactionVersion: 0,
+      })
+      .send()
+    if (block && block.blockHeight != null) {
+      return {
+        context: latest.context,
+        value: { blockhash: block.blockhash, lastValidBlockHeight: block.blockHeight + BLOCKHASH_VALIDITY },
+      }
+    }
+  } catch {
+    // Skipped slot or pruned block: the latest finalized blockhash is still a good choice.
+  }
+  return latest
 }
 
 let inFlight = false
