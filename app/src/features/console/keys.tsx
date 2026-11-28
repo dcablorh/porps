@@ -9,6 +9,7 @@ import Svg, { Circle, Defs, Line, LinearGradient, RadialGradient, Rect, Stop } f
 import { hKeyLight, hKeyMedium, hSoft, hWarn } from '../solgo/modes/haptic'
 import { sfx, type SfxCue } from '../solgo/modes/sfx'
 import { useConsoleTheme, type Tone } from './console-theme'
+import { Grain } from './grain'
 import { useReduceMotion } from './motion'
 import { useTilt } from './tilt'
 
@@ -127,6 +128,7 @@ export function PressKey(props: PressKeyProps) {
             </>
           ) : null}
         </Svg>
+        {t.domed && !props.lowData && !off ? <Grain kind="plastic" width={W} height={r.h} radius={rr} /> : null}
         {t.domed && !props.lowData ? <KeyGloss left={rr * 0.6} top={7} w={W * 0.42} h={6} dx={W * 0.06} dy={1.5} /> : null}
         <View style={s.pillRow}>
           {busy ? <ActivityIndicator color={t.press.disabledLabel} /> : null}
@@ -186,6 +188,11 @@ export function RoundKey(props: RoundKeyProps) {
             </>
           ) : null}
         </Svg>
+        {t.domed && !props.lowData ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: c - k.r, top: c - k.r, width: 2 * k.r, height: 2 * k.r }}>
+            <Grain kind="rubber" width={2 * k.r} height={2 * k.r} radius={k.r} />
+          </View>
+        ) : null}
         {t.domed && !props.lowData ? <KeyGloss left={c - k.r * 0.64} top={c - k.r * 0.6} w={k.r * 0.64} h={k.r * 0.36} rotate={-30} dx={k.r * 0.16} dy={k.r * 0.1} /> : null}
         <Text style={[s.glyph, { color: tone.glyph }]}>{glyph}</Text>
         {props.children}

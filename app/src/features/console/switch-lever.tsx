@@ -12,6 +12,7 @@ import { hHeavy, hLight, hMedium, hSelect, hWarn } from '../solgo/modes/haptic'
 import { sfx } from '../solgo/modes/sfx'
 import { LEVER_TRAVEL } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
+import { Grain } from './grain'
 import { useReduceMotion } from './motion'
 
 export type LeverPos = 'up' | 'neutral' | 'down'
@@ -222,6 +223,11 @@ export function SwitchLever(props: SwitchLeverProps) {
               </>
             ) : null}
           </Svg>
+          {th.domed && !props.lowData ? (
+            <View pointerEvents="none" style={{ position: 'absolute', left: 6, top: 6, width: 38, height: 38 }}>
+              <Grain kind="leather" width={38} height={38} radius={19} strength={0.35} />
+            </View>
+          ) : null}
         </Animated.View>
       </View>
       <Pressable accessibilityLabel="Lever up" onPress={() => tapSet('up')} style={[s.label, { left: g.cx + 24, top: g.up - 16 }]} />
