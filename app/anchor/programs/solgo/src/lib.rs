@@ -22,7 +22,7 @@ pub use events::*;
 pub use instructions::*;
 pub use state::*;
 
-declare_id!("B73Z2DXkfPxW8L9hpJwV6oMLUjWA1KhL3xYmCZsGk5H5");
+declare_id!("FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E");
 
 #[program]
 pub mod solgo {

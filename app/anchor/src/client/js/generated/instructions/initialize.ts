@@ -14,6 +14,8 @@ import {
   getBytesEncoder,
   getStructDecoder,
   getStructEncoder,
+  getU64Decoder,
+  getU64Encoder,
   SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS,
   SolanaError,
   transformEncoder,
@@ -28,17 +30,19 @@ import {
   type InstructionWithData,
   type ReadonlyAccount,
   type ReadonlyUint8Array,
-  type TransactionSigner,
   type WritableAccount,
   type WritableSignerAccount,
 } from '@solana/kit'
 import {
   getAccountMetaFactory,
-  getAddressFromResolvedInstructionAccount,
+  type InstructionAccountInput,
+  type InstructionAccountInputAddress,
+  type InstructionSignerInput,
   type ResolvedInstructionAccount,
+  type ResolvedInstructionAccountMeta,
 } from '@solana/kit/program-client-core'
-import { findInitializeCounterPda } from '../pdas'
-import { HELLO_WORLD_PROGRAM_ADDRESS } from '../programs'
+import { findConfigPda, findTreasuryPda } from '../pdas'
+import { SOLGO_PROGRAM_ADDRESS } from '../programs'
 
 export const INITIALIZE_DISCRIMINATOR: ReadonlyUint8Array = new Uint8Array([175, 175, 109, 31, 13, 152, 155, 237])
 
@@ -47,37 +51,45 @@ export function getInitializeDiscriminatorBytes(): ReadonlyUint8Array {
 }
 
 export type InitializeInstruction<
-  TProgram extends string = typeof HELLO_WORLD_PROGRAM_ADDRESS,
-  TAccountPayer extends string | AccountMeta<string> = string,
-  TAccountCounter extends string | AccountMeta<string> = string,
+  TProgram extends string = typeof SOLGO_PROGRAM_ADDRESS,
+  TAccountAdmin extends string | AccountMeta<string> = string,
+  TAccountConfig extends string | AccountMeta<string> = string,
+  TAccountTreasury extends string | AccountMeta<string> = string,
   TAccountSystemProgram extends string | AccountMeta<string> = '11111111111111111111111111111111',
   TRemainingAccounts extends readonly AccountMeta<string>[] = [],
 > = Instruction<TProgram> &
   InstructionWithData<ReadonlyUint8Array> &
   InstructionWithAccounts<
     [
-      TAccountPayer extends string
-        ? WritableSignerAccount<TAccountPayer> & AccountSignerMeta<TAccountPayer>
-        : TAccountPayer,
-      TAccountCounter extends string ? WritableAccount<TAccountCounter> : TAccountCounter,
+      TAccountAdmin extends string
+        ? WritableSignerAccount<TAccountAdmin> & AccountSignerMeta<TAccountAdmin>
+        : TAccountAdmin,
+      TAccountConfig extends string ? WritableAccount<TAccountConfig> : TAccountConfig,
+      TAccountTreasury extends string ? ReadonlyAccount<TAccountTreasury> : TAccountTreasury,
       TAccountSystemProgram extends string ? ReadonlyAccount<TAccountSystemProgram> : TAccountSystemProgram,
       ...TRemainingAccounts,
     ]
   >
 
-export type InitializeInstructionData = { discriminator: ReadonlyUint8Array }
+export type InitializeInstructionData = { discriminator: ReadonlyUint8Array; feeBps: bigint }
 
-export type InitializeInstructionDataArgs = {}
+export type InitializeInstructionDataArgs = { feeBps: number | bigint }
 
 export function getInitializeInstructionDataEncoder(): FixedSizeEncoder<InitializeInstructionDataArgs> {
-  return transformEncoder(getStructEncoder([['discriminator', fixEncoderSize(getBytesEncoder(), 8)]]), (value) => ({
-    ...value,
-    discriminator: INITIALIZE_DISCRIMINATOR,
-  }))
+  return transformEncoder(
+    getStructEncoder([
+      ['discriminator', fixEncoderSize(getBytesEncoder(), 8)],
+      ['feeBps', getU64Encoder()],
+    ]),
+    (value) => ({ ...value, discriminator: INITIALIZE_DISCRIMINATOR }),
+  )
 }
 
 export function getInitializeInstructionDataDecoder(): FixedSizeDecoder<InitializeInstructionData> {
-  return getStructDecoder([['discriminator', fixDecoderSize(getBytesDecoder(), 8)]])
+  return getStructDecoder([
+    ['discriminator', fixDecoderSize(getBytesDecoder(), 8)],
+    ['feeBps', getU64Decoder()],
+  ])
 }
 
 export function getInitializeInstructionDataCodec(): FixedSizeCodec<
@@ -88,113 +100,168 @@ export function getInitializeInstructionDataCodec(): FixedSizeCodec<
 }
 
 export type InitializeAsyncInput<
-  TAccountPayer extends string = string,
-  TAccountCounter extends string = string,
-  TAccountSystemProgram extends string = string,
+  TAccountAdmin extends InstructionSignerInput = InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
+  TAccountTreasury extends InstructionAccountInput = InstructionAccountInput,
+  TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  payer: TransactionSigner<TAccountPayer>
-  counter?: Address<TAccountCounter>
-  systemProgram?: Address<TAccountSystemProgram>
+  admin: TAccountAdmin
+  config?: TAccountConfig
+  /** PDA vault holding stakes and paying winnings. */
+  treasury?: TAccountTreasury
+  systemProgram?: TAccountSystemProgram
+  feeBps: InitializeInstructionDataArgs['feeBps']
 }
 
 export async function getInitializeInstructionAsync<
-  TAccountPayer extends string,
-  TAccountCounter extends string,
-  TAccountSystemProgram extends string,
-  TProgramAddress extends Address = typeof HELLO_WORLD_PROGRAM_ADDRESS,
+  TAccountAdmin extends InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput,
+  TAccountTreasury extends InstructionAccountInput,
+  TAccountSystemProgram extends InstructionAccountInput,
+  TProgramAddress extends Address = typeof SOLGO_PROGRAM_ADDRESS,
 >(
-  input: InitializeAsyncInput<TAccountPayer, TAccountCounter, TAccountSystemProgram>,
-  config?: { programAddress?: TProgramAddress },
-): Promise<InitializeInstruction<TProgramAddress, TAccountPayer, TAccountCounter, TAccountSystemProgram>> {
+  input: InitializeAsyncInput<TAccountAdmin, TAccountConfig, TAccountTreasury, TAccountSystemProgram>,
+  config?: { programAddress?: TProgramAddress | { readonly address: TProgramAddress } },
+): Promise<
+  InitializeInstruction<
+    TProgramAddress,
+    ResolvedInstructionAccountMeta<TAccountAdmin, InstructionAccountInputAddress<TAccountAdmin>>,
+    ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
+    ResolvedInstructionAccountMeta<TAccountTreasury, InstructionAccountInputAddress<TAccountTreasury>>,
+    ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>
+  >
+> {
   // Program address.
-  const programAddress = config?.programAddress ?? HELLO_WORLD_PROGRAM_ADDRESS
+  const programAddressInput = config?.programAddress ?? SOLGO_PROGRAM_ADDRESS
+  const programAddress = typeof programAddressInput === 'string' ? programAddressInput : programAddressInput.address
+
+  // Account meta helper.
+  const getAccountMeta = getAccountMetaFactory(programAddress, 'programId')
 
   // Original accounts.
   const originalAccounts = {
-    payer: { value: input.payer ?? null, isWritable: true },
-    counter: { value: input.counter ?? null, isWritable: true },
-    systemProgram: { value: input.systemProgram ?? null, isWritable: false },
+    admin: { value: input.admin ?? null, isSigner: true, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: true },
+    treasury: { value: input.treasury ?? null, isSigner: false, isWritable: false },
+    systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
   }
   const accounts = originalAccounts as Record<keyof typeof originalAccounts, ResolvedInstructionAccount>
 
+  // Original args.
+  const args = { ...input }
+
   // Resolve default values.
-  if (!accounts.counter.value) {
-    accounts.counter.value = await findInitializeCounterPda({
-      payer: getAddressFromResolvedInstructionAccount('payer', accounts.payer.value),
-    })
+  if (!accounts.config.value) {
+    accounts.config.value = await findConfigPda({ programAddress })
+  }
+  if (!accounts.treasury.value) {
+    accounts.treasury.value = await findTreasuryPda({ programAddress })
   }
   if (!accounts.systemProgram.value) {
     accounts.systemProgram.value = '11111111111111111111111111111111' as Address<'11111111111111111111111111111111'>
   }
 
-  const getAccountMeta = getAccountMetaFactory(programAddress, 'programId')
   return Object.freeze({
     accounts: [
-      getAccountMeta('payer', accounts.payer),
-      getAccountMeta('counter', accounts.counter),
+      getAccountMeta('admin', accounts.admin),
+      getAccountMeta('config', accounts.config),
+      getAccountMeta('treasury', accounts.treasury),
       getAccountMeta('systemProgram', accounts.systemProgram),
     ],
-    data: getInitializeInstructionDataEncoder().encode({}),
+    data: getInitializeInstructionDataEncoder().encode(args as InitializeInstructionDataArgs),
     programAddress,
-  } as InitializeInstruction<TProgramAddress, TAccountPayer, TAccountCounter, TAccountSystemProgram>)
+  } as InitializeInstruction<
+    TProgramAddress,
+    ResolvedInstructionAccountMeta<TAccountAdmin, InstructionAccountInputAddress<TAccountAdmin>>,
+    ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
+    ResolvedInstructionAccountMeta<TAccountTreasury, InstructionAccountInputAddress<TAccountTreasury>>,
+    ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>
+  >)
 }
 
 export type InitializeInput<
-  TAccountPayer extends string = string,
-  TAccountCounter extends string = string,
-  TAccountSystemProgram extends string = string,
+  TAccountAdmin extends InstructionSignerInput = InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput = InstructionAccountInput,
+  TAccountTreasury extends InstructionAccountInput = InstructionAccountInput,
+  TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
-  payer: TransactionSigner<TAccountPayer>
-  counter: Address<TAccountCounter>
-  systemProgram?: Address<TAccountSystemProgram>
+  admin: TAccountAdmin
+  config: TAccountConfig
+  /** PDA vault holding stakes and paying winnings. */
+  treasury: TAccountTreasury
+  systemProgram?: TAccountSystemProgram
+  feeBps: InitializeInstructionDataArgs['feeBps']
 }
 
 export function getInitializeInstruction<
-  TAccountPayer extends string,
-  TAccountCounter extends string,
-  TAccountSystemProgram extends string,
-  TProgramAddress extends Address = typeof HELLO_WORLD_PROGRAM_ADDRESS,
+  TAccountAdmin extends InstructionSignerInput,
+  TAccountConfig extends InstructionAccountInput,
+  TAccountTreasury extends InstructionAccountInput,
+  TAccountSystemProgram extends InstructionAccountInput,
+  TProgramAddress extends Address = typeof SOLGO_PROGRAM_ADDRESS,
 >(
-  input: InitializeInput<TAccountPayer, TAccountCounter, TAccountSystemProgram>,
-  config?: { programAddress?: TProgramAddress },
-): InitializeInstruction<TProgramAddress, TAccountPayer, TAccountCounter, TAccountSystemProgram> {
+  input: InitializeInput<TAccountAdmin, TAccountConfig, TAccountTreasury, TAccountSystemProgram>,
+  config?: { programAddress?: TProgramAddress | { readonly address: TProgramAddress } },
+): InitializeInstruction<
+  TProgramAddress,
+  ResolvedInstructionAccountMeta<TAccountAdmin, InstructionAccountInputAddress<TAccountAdmin>>,
+  ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
+  ResolvedInstructionAccountMeta<TAccountTreasury, InstructionAccountInputAddress<TAccountTreasury>>,
+  ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>
+> {
   // Program address.
-  const programAddress = config?.programAddress ?? HELLO_WORLD_PROGRAM_ADDRESS
+  const programAddressInput = config?.programAddress ?? SOLGO_PROGRAM_ADDRESS
+  const programAddress = typeof programAddressInput === 'string' ? programAddressInput : programAddressInput.address
+
+  // Account meta helper.
+  const getAccountMeta = getAccountMetaFactory(programAddress, 'programId')
 
   // Original accounts.
   const originalAccounts = {
-    payer: { value: input.payer ?? null, isWritable: true },
-    counter: { value: input.counter ?? null, isWritable: true },
-    systemProgram: { value: input.systemProgram ?? null, isWritable: false },
+    admin: { value: input.admin ?? null, isSigner: true, isWritable: true },
+    config: { value: input.config ?? null, isSigner: false, isWritable: true },
+    treasury: { value: input.treasury ?? null, isSigner: false, isWritable: false },
+    systemProgram: { value: input.systemProgram ?? null, isSigner: false, isWritable: false },
   }
   const accounts = originalAccounts as Record<keyof typeof originalAccounts, ResolvedInstructionAccount>
+
+  // Original args.
+  const args = { ...input }
 
   // Resolve default values.
   if (!accounts.systemProgram.value) {
     accounts.systemProgram.value = '11111111111111111111111111111111' as Address<'11111111111111111111111111111111'>
   }
 
-  const getAccountMeta = getAccountMetaFactory(programAddress, 'programId')
   return Object.freeze({
     accounts: [
-      getAccountMeta('payer', accounts.payer),
-      getAccountMeta('counter', accounts.counter),
+      getAccountMeta('admin', accounts.admin),
+      getAccountMeta('config', accounts.config),
+      getAccountMeta('treasury', accounts.treasury),
       getAccountMeta('systemProgram', accounts.systemProgram),
     ],
-    data: getInitializeInstructionDataEncoder().encode({}),
+    data: getInitializeInstructionDataEncoder().encode(args as InitializeInstructionDataArgs),
     programAddress,
-  } as InitializeInstruction<TProgramAddress, TAccountPayer, TAccountCounter, TAccountSystemProgram>)
+  } as InitializeInstruction<
+    TProgramAddress,
+    ResolvedInstructionAccountMeta<TAccountAdmin, InstructionAccountInputAddress<TAccountAdmin>>,
+    ResolvedInstructionAccountMeta<TAccountConfig, InstructionAccountInputAddress<TAccountConfig>>,
+    ResolvedInstructionAccountMeta<TAccountTreasury, InstructionAccountInputAddress<TAccountTreasury>>,
+    ResolvedInstructionAccountMeta<TAccountSystemProgram, InstructionAccountInputAddress<TAccountSystemProgram>>
+  >)
 }
 
 export type ParsedInitializeInstruction<
-  TProgram extends string = typeof HELLO_WORLD_PROGRAM_ADDRESS,
+  TProgram extends string = typeof SOLGO_PROGRAM_ADDRESS,
   TAccountMetas extends readonly AccountMeta[] = readonly AccountMeta[],
 > = {
   programAddress: Address<TProgram>
   accounts: {
-    payer: TAccountMetas[0]
-    counter: TAccountMetas[1]
-    systemProgram: TAccountMetas[2]
+    admin: TAccountMetas[0]
+    config: TAccountMetas[1]
+    /** PDA vault holding stakes and paying winnings. */
+    treasury: TAccountMetas[2]
+    systemProgram: TAccountMetas[3]
   }
   data: InitializeInstructionData
 }
@@ -202,10 +269,10 @@ export type ParsedInitializeInstruction<
 export function parseInitializeInstruction<TProgram extends string, TAccountMetas extends readonly AccountMeta[]>(
   instruction: Instruction<TProgram> & InstructionWithAccounts<TAccountMetas> & InstructionWithData<ReadonlyUint8Array>,
 ): ParsedInitializeInstruction<TProgram, TAccountMetas> {
-  if (instruction.accounts.length < 3) {
+  if (instruction.accounts.length < 4) {
     throw new SolanaError(SOLANA_ERROR__PROGRAM_CLIENTS__INSUFFICIENT_ACCOUNT_METAS, {
       actualAccountMetas: instruction.accounts.length,
-      expectedAccountMetas: 3,
+      expectedAccountMetas: 4,
     })
   }
   let accountIndex = 0
@@ -216,7 +283,12 @@ export function parseInitializeInstruction<TProgram extends string, TAccountMeta
   }
   return {
     programAddress: instruction.programAddress,
-    accounts: { payer: getNextAccount(), counter: getNextAccount(), systemProgram: getNextAccount() },
+    accounts: {
+      admin: getNextAccount(),
+      config: getNextAccount(),
+      treasury: getNextAccount(),
+      systemProgram: getNextAccount(),
+    },
     data: getInitializeInstructionDataDecoder().decode(instruction.data),
   }
 }
