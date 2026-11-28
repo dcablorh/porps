@@ -1,7 +1,7 @@
 // Screenshot check for the console shell (web preview build with EXPO_PUBLIC_CONSOLE_PREVIEW=1).
 // Usage: node scripts/console-shots.mjs <baseUrl> <outDir>   (needs google-chrome; no npm deps, raw CDP)
 import { spawn } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 
 const base = process.argv[2] ?? 'http://127.0.0.1:8765'
 const out = process.argv[3] ?? '/workspace/solgo-console-shots'
@@ -13,6 +13,8 @@ const SIZES = [
 const MODES = (process.env.MODES ?? 'updown,range,lucky,moonshot,arcade').split(',')
 
 const port = 9333
+// Fresh profile every run so the first-run tour shows (its 'seen' flag lives in localStorage).
+rmSync('/tmp/console-shots-profile', { recursive: true, force: true })
 const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${port}`, '--user-data-dir=/tmp/console-shots-profile', 'about:blank'], { stdio: 'ignore' })
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let target
@@ -38,6 +40,37 @@ ws.addEventListener('message', (e) => {
 const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })) })
 
 await send('Page.enable')
+const shotTo = async (name) => {
+  const shot = await send('Page.captureScreenshot', { format: 'png' })
+  writeFileSync(`${out}/${name}`, Buffer.from(shot.result.data, 'base64'))
+  console.log(`${out}/${name}`)
+}
+const mouseAt = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
+const clickTestId = async (id) => {
+  const r = await send('Runtime.evaluate', { expression: `JSON.stringify(document.querySelector('[data-testid="${id}"]')?.getBoundingClientRect() ?? null)`, returnByValue: true })
+  const b = JSON.parse(r.result.result.value)
+  if (!b) return false
+  await mouseAt('mousePressed', b.x + b.width / 2, b.y + b.height / 2)
+  await sleep(80)
+  await mouseAt('mouseReleased', b.x + b.width / 2, b.y + b.height / 2)
+  return true
+}
+// First-run tour at 360x800 (5 steps), then it's marked seen for the rest of the run.
+if (!process.env.SKIP_TOUR) {
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 3, mobile: false })
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(6000)
+  for (let i = 1; i <= 5; i++) {
+    await shotTo(`tour-${i}-360x800.png`)
+    if (!(await clickTestId('tour-next'))) break
+    await sleep(500)
+  }
+}
+else {
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(1500)
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('solgo.console.tour.v1', '1')` })
+}
 for (const s of SIZES) {
   await send('Emulation.setDeviceMetricsOverride', { width: Math.round(s.width), height: Math.round(s.height), deviceScaleFactor: s.dpr, mobile: true })
   for (const mode of MODES) {
@@ -107,6 +140,25 @@ if (!process.env.SKIP_INTERACT) {
     writeFileSync(`${out}/tilt-${name}-360x800.png`, Buffer.from(shot.result.data, 'base64'))
   }
   console.log('tilt shots written')
+}
+// Help sheet + long-press tooltip at 360x800.
+{
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 3, mobile: false })
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(5000)
+  await mouseAt('mousePressed', 284, 624) // stake knob, held
+  await sleep(800)
+  await shotTo('tip-stake-longpress-360x800.png')
+  await mouseAt('mouseReleased', 284, 624)
+  await sleep(300)
+  await mouseAt('mousePressed', 177, 624) // lever, held
+  await sleep(800)
+  await shotTo('tip-lever-longpress-360x800.png')
+  await mouseAt('mouseReleased', 177, 624)
+  await sleep(4000)
+  await clickTestId('console-help')
+  await sleep(1200)
+  await shotTo('help-updown-360x800.png')
 }
 ws.close()
 chrome.kill()
