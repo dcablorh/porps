@@ -101,8 +101,10 @@ function proxify<T extends object>(cfg: T, get: () => T | null): T {
 function useRegister<K extends keyof Slots>(slot: K, cfg: Slots[K]) {
   const ctx = useContext(ConsoleCtx)
   const ref = useRef(cfg)
-  ref.current = cfg
-  const owner = useRef({}).current
+  useEffect(() => {
+    ref.current = cfg
+  })
+  const [owner] = useState(() => ({}))
   // Functions drop out of JSON, so the key changes only with labels / flags / values.
   const key = cfg ? JSON.stringify(cfg) + Object.keys(cfg).join() : 'null'
   useEffect(() => {

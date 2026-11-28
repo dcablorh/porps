@@ -53,6 +53,7 @@ export function SolgoFeature() {
   const paused = !!(configQuery.data?.exists && configQuery.data.data.paused)
   const feeBps = configQuery.data?.exists ? Number(configQuery.data.data.feeBps) : 200
   const offline = priceQuery.isError
+  // eslint-disable-next-line react-hooks/purity -- wall-clock time is the point here; re-evaluated on each render
   const staleMin = priceQuery.dataUpdatedAt ? Math.floor((Date.now() - priceQuery.dataUpdatedAt) / 60_000) : 0
   const modeTabs = [
     { id: MODE_UPDOWN, label: 'UP / DOWN', on: FEATURES.updown },

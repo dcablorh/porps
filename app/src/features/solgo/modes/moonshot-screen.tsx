@@ -51,15 +51,15 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
   const inConsole = useInConsole()
   const [error, setError] = useState<unknown>(null)
   const [nonce, setNonce] = useState<bigint | undefined>()
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
 
   // Ring buffer of recent on-chain prices for the chart.
-  const ring = useRef<number[]>([])
-  const [, bump] = useState(0)
+  const [ring, setRing] = useState<number[]>([])
   useEffect(() => {
     if (!price.data) return
-    ring.current = [...ring.current, Number(price.data.price) * 10 ** price.data.exponent].slice(-90)
-    bump((n) => n + 1)
+    const next = Number(price.data.price) * 10 ** price.data.exponent
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- accumulating a history of an external feed
+    setRing((r) => [...r, next].slice(-90))
   }, [price.dataUpdatedAt, price.data])
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 500)
@@ -80,12 +80,13 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
   const refunded = outcome.data?.refunded
 
   // Cache the last seen position so the live view survives the account closing.
-  const lastPos = useRef(pos)
-  if (pos) lastPos.current = pos
-  const p = pos ?? lastPos.current
+  const [lastPos, setLastPos] = useState(pos)
+  if (pos && pos !== lastPos) setLastPos(pos)
+  const p = pos ?? lastPos
 
   useEffect(() => {
     if (phase === 'live' && closed && (settled || refunded)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the position account closing on chain
       setPhase('done')
       if (settled) playResultFx(p ? settled.payout > p.stake : settled.payout > 0n)
       else hWarn()
@@ -210,7 +211,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
       {phase === 'setup' || phase === 'launching' ? (
         <View style={{ gap: 12 }}>
           {inConsole ? null : <Segmented value={side} onChange={setSide} disabled={phase === 'launching'} items={[{ key: 'long', label: '▲ LONG' }, { key: 'short', label: '▼ SHORT' }]} />}
-          <ChartCard points={ring.current} lines={lines} live={live} exponent={exponent} title="SOL/USD · ON-CHAIN PYTH" foot={`LIQUIDATED AT ${side === 'long' ? '−' : '+'}${liqMovePct.toFixed(2)}% · MAX PAYOUT AT ${side === 'long' ? '+' : '−'}${capNeedsPct.toFixed(2)}%`} />
+          <ChartCard points={ring} lines={lines} live={live} exponent={exponent} title="SOL/USD · ON-CHAIN PYTH" foot={`LIQUIDATED AT ${side === 'long' ? '−' : '+'}${liqMovePct.toFixed(2)}% · MAX PAYOUT AT ${side === 'long' ? '+' : '−'}${capNeedsPct.toFixed(2)}%`} />
           <Card>
             <Tag>LEVERAGE · MAX PAYOUT</Tag>
             <View style={{ marginTop: 8 }}>
@@ -247,7 +248,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
         </View>
       ) : (
         <View style={{ gap: 12 }}>
-          <ChartCard points={ring.current} lines={lines} live={live} exponent={exponent} title={`SOL/USD · ${p ? (p.direction === 0 ? 'LONG' : 'SHORT') : ''} ${lev}X`} foot={p ? `ENTRY ${formatUsd(p.strike, exponent)} · LIQUIDATED AT ${liqPrice !== undefined ? formatUsd(liqPrice, exponent) : '—'}` : 'WAITING FOR POSITION…'} />
+          <ChartCard points={ring} lines={lines} live={live} exponent={exponent} title={`SOL/USD · ${p ? (p.direction === 0 ? 'LONG' : 'SHORT') : ''} ${lev}X`} foot={p ? `ENTRY ${formatUsd(p.strike, exponent)} · LIQUIDATED AT ${liqPrice !== undefined ? formatUsd(liqPrice, exponent) : '—'}` : 'WAITING FOR POSITION…'} />
           {phase === 'live' && p ? (
             <Plate>
               <Card>

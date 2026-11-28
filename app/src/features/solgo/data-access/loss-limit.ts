@@ -45,6 +45,7 @@ export function useLossLimit(): LossLimitStatus {
   const history = useBetHistory()
   const positions = useSolgoPositions()
   const usedPlay = useMemo(() => {
+    // eslint-disable-next-line react-hooks/purity -- the daily window is relative to now; recomputed when history/positions change
     const now = Date.now()
     const realized = realizedLossLamports(history.data ?? [], now)
     const atRisk = (positions.data ?? []).reduce((a, p) => a + p.stake, 0n)
@@ -57,6 +58,7 @@ export function useLossLimit(): LossLimitStatus {
     limitPlay,
     usedPlay,
     locked: usedPlay >= limitPlay,
+    // eslint-disable-next-line react-hooks/purity -- wall-clock time is the point here
     unlocksAt: dayStartMs(Date.now()) + DAY_MS,
     pendingRaise: pendingLimit,
   }

@@ -33,7 +33,7 @@ type Step = 'ready' | 'show' | 'build' | 'result'
 
 /** Game 2: memorise 5 candles (shape = colour + body size), then rebuild them from the palette. 3 rounds, shorter looks. */
 export function CandleRecall({ onFinish, onExit }: { onFinish: (score: number) => void; onExit: () => void }) {
-  const seed = useRef(Date.now() & 0xffff).current
+  const [seed] = useState(() => Date.now() & 0xffff)
   const [round, setRound] = useState(0)
   const [step, setStep] = useState<Step>('ready')
   const [answer, setAnswer] = useState<(number | null)[]>(Array(RECALL_CANDLES).fill(null))

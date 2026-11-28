@@ -55,12 +55,14 @@ export function SwitchLever(props: SwitchLeverProps) {
   const [failed3d, setFailed3d] = useState(false)
   const use3d = !!Lever3D && !failed3d && !props.lowData
   const p = useRef(props)
-  p.current = props
-  const y = useRef(new Animated.Value(props.momentary ? 0 : POS_Y[props.value])).current
-  const grab = useRef(new Animated.Value(1)).current
+  const [y] = useState(() => new Animated.Value(props.momentary ? 0 : POS_Y[props.value]))
+  const [grab] = useState(() => new Animated.Value(1))
   const reduce = useReduceMotion()
   const instant = useRef(false)
-  instant.current = !!props.lowData || reduce
+  useEffect(() => {
+    p.current = props
+    instant.current = !!props.lowData || reduce
+  })
   const jsY = useRef(props.momentary ? 0 : POS_Y[props.value])
   const startY = useRef(0)
   const zone = useRef<LeverPos>(props.momentary ? 'neutral' : props.value)
@@ -92,7 +94,7 @@ export function SwitchLever(props: SwitchLeverProps) {
       }
     }, 80)
 
-  const responder = useRef(
+  const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: (_, gs) => Math.abs(gs.dy) > 3,
@@ -150,7 +152,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         settle(zone.current)
       },
     }),
-  ).current
+  )
 
   /** Tap-to-set from the ▲ UP / ▼ DN labels, and TalkBack actions. */
   const tapSet = (to: LeverPos) => {

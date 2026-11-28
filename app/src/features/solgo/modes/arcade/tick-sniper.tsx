@@ -32,13 +32,13 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
   const win = useWindowDimensions()
   // Console screen rect is W−28 wide; minus Stage (24) and card (28 + borders) padding.
   const W = inConsole ? Math.min(GAME_W, win.width - 84) : GAME_W
-  const rounds = useMemo<TickRound[]>(() => makeTickRounds(Date.now() & 0xffff), [])
+  const [rounds] = useState<TickRound[]>(() => makeTickRounds(Date.now() & 0xffff))
   const [i, setI] = useState(0)
   const [state, setState] = useState<RoundState>('ready')
   const [score, setScore] = useState(0)
   const [combo, setCombo] = useState(0)
   const [feedback, setFeedback] = useState<{ text: string; good: boolean } | null>(null)
-  const pos = useRef(new Animated.Value(0)).current
+  const [pos] = useState(() => new Animated.Value(0))
   const posNow = useRef(0)
   const comboRef = useRef(0)
   const scoreRef = useRef(0)

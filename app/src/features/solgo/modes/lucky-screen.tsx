@@ -74,7 +74,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
   const settleNow = useSettleNow()
   const queryClient = useQueryClient()
   const wheel = useRef<WheelHandle>(null)
-  const stamp = useRef(new Animated.Value(0)).current
+  const [stamp] = useState(() => new Animated.Value(0))
 
   // Console: Lucky plays the 25 PLAY chip only (StakeDial locked at 25), no re-spin fee.
   const [stakePlay, setStakePlay] = useConsoleStake('lucky', 25)
@@ -86,7 +86,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
   const [ticket, setTicket] = useState<Ticket | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
 
   const exponent = price.data?.exponent ?? -8
   const feeBps = fee.data?.feeBps ?? 200
@@ -104,6 +104,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
 
   useEffect(() => {
     if (phase === 'live' && closed && (settled || refunded)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the position account closing on chain
       setPhase('done')
       if (settled) playResultFx(!!settled.won)
       else hWarn()

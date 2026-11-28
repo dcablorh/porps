@@ -2,14 +2,14 @@
  * Motion pieces from the finals spec: DigitRoll (§26), LiveProjection (§22), InkingBeat (§23).
  * RN Animated only (no Reanimated dependency). Presentational.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, Text, View, type TextStyle } from 'react-native'
 import { tabular } from './solgo-ui-primitives'
 
 const ROLL_EASE = Easing.bezier(0.2, 0.8, 0.2, 1)
 
 function Glyph({ ch, className, style, up }: { ch: string; className: string; style?: TextStyle; up: boolean }) {
-  const t = useRef(new Animated.Value(1)).current
+  const [t] = useState(() => new Animated.Value(1))
   const prev = useRef(ch)
   useEffect(() => {
     if (prev.current !== ch) {
@@ -29,6 +29,7 @@ function Glyph({ ch, className, style, up }: { ch: string; className: string; st
 /** Only changed glyphs roll (220ms). Rolls down for a rise, up for a fall. */
 export function DigitRoll({ value, className, style }: { value: string; className: string; style?: TextStyle }) {
   const last = useRef(value)
+  // eslint-disable-next-line react-hooks/refs -- compares against the previous value, which is updated after commit
   const up = parseFloat(value.replace(/[^0-9.-]/g, '')) >= parseFloat(last.current.replace(/[^0-9.-]/g, ''))
   useEffect(() => {
     last.current = value
@@ -91,7 +92,7 @@ export function InkingBeat({
   plates: { label: string; done: boolean; color: 'yellow' | 'magenta' | 'ink' }[]
   slow: boolean
 }) {
-  const x = useRef(new Animated.Value(-30)).current
+  const [x] = useState(() => new Animated.Value(-30))
   useEffect(() => {
     const a = Animated.loop(
       Animated.sequence([

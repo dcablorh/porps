@@ -7,7 +7,7 @@ import { Animated, Easing, Linking, Modal, Pressable, Text, View } from 'react-n
 
 /** S1: shimmer skeleton block (ink 10→18%, 1.4s). No spinners. */
 export function Skeleton({ className = '' }: { className?: string }) {
-  const v = useRef(new Animated.Value(0.1)).current
+  const [v] = useState(() => new Animated.Value(0.1))
   useEffect(() => {
     const a = Animated.loop(
       Animated.sequence([

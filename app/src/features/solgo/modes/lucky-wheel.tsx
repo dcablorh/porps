@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
 import { LUCKY_TABLE } from '../data-access/modes'
@@ -36,7 +36,7 @@ export interface WheelHandle {
  * The wheel never animates toward a guess: `land` is only called with the revealed index.
  */
 export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hubLabel: string; hubDisabled?: boolean }>(function LuckyWheel({ onPressHub, hubLabel, hubDisabled }, ref) {
-  const angle = useRef(new Animated.Value(0)).current
+  const [angle] = useState(() => new Animated.Value(0))
   const current = useRef(0)
   const lastSeg = useRef(0)
   const landing = useRef(false)

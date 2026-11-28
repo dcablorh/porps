@@ -5,7 +5,7 @@
  * with the Warning haptic. Cylinder look: side + top + 40 knurl ticks; the highlight does not
  * rotate (fixed light). ModeKnob = tick-ball face tilting 0.25× the dial; StakeKnob = value.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Animated, PanResponder, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { hDetent, hRigid, hWarn } from '../solgo/modes/haptic'
@@ -112,13 +112,15 @@ function KnobArt({ kind, label, off, lowData, layer }: { kind: 'mode' | 'stake';
 
 export function DetentDial<T>(props: DetentDialProps<T>) {
   const { center, items, index, disabled, off, kind, lowData } = props
-  const rot = useRef(new Animated.Value(DIAL_ANGLES[index] ?? 0)).current
-  const sink = useRef(new Animated.Value(0)).current
+  const [rot] = useState(() => new Animated.Value(DIAL_ANGLES[index] ?? 0))
+  const [sink] = useState(() => new Animated.Value(0))
   const reduce = useReduceMotion()
   const p = useRef(props)
-  p.current = props
   const instant = useRef(false)
-  instant.current = !!lowData || reduce
+  useEffect(() => {
+    p.current = props
+    instant.current = !!lowData || reduce
+  })
   const start = useRef(index)
   const cur = useRef(index)
   const moved = useRef(false)
@@ -172,7 +174,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
 
   const sinkTo = (v: number) => (instant.current ? sink.setValue(v) : Animated.spring(sink, { toValue: v, damping: 15, stiffness: 900, mass: 0.4, useNativeDriver: true }).start())
 
-  const r = useRef(
+  const [r] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
@@ -203,7 +205,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
         if (!p.current.disabled) p.current.onCommit?.(cur.current)
       },
     }),
-  ).current
+  )
 
   const spin = { transform: [{ rotate: rot.interpolate({ inputRange: [-360, 360], outputRange: ['-360deg', '360deg'] }) }] }
   const tilt = { transform: [{ rotate: rot.interpolate({ inputRange: [-360, 360], outputRange: ['-90deg', '90deg'] }) }] }
