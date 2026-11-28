@@ -4,7 +4,8 @@
  *    (so it can never be the bettor, a transfer source, or any writable account);
  *  - there are exactly two signers: relayer (fee payer) + the player;
  *  - every instruction targets the SOLGO program or ComputeBudget, with one
- *    SOLGO instruction from the allowlist (open_position / settle_position / refund_expired);
+ *    SOLGO instruction from the allowlist (open_position / open_moonshot / open_lucky /
+ *    reveal_lucky / settle_position / refund_expired);
  *  - compute limit / price are within caps and there are no address lookup tables;
  *  - the player's signature is already present and valid (wallet signs first).
  */
@@ -18,9 +19,14 @@ import {
   type Transaction,
 } from '@solana/kit'
 import {
+  getOpenLuckyInstructionDataDecoder,
+  getOpenMoonshotInstructionDataDecoder,
   getOpenPositionInstructionDataDecoder,
+  OPEN_LUCKY_DISCRIMINATOR,
+  OPEN_MOONSHOT_DISCRIMINATOR,
   OPEN_POSITION_DISCRIMINATOR,
   REFUND_EXPIRED_DISCRIMINATOR,
+  REVEAL_LUCKY_DISCRIMINATOR,
   SETTLE_POSITION_DISCRIMINATOR,
 } from './solgo'
 
@@ -34,7 +40,22 @@ export interface Policy {
   maxInstructions: number
 }
 
-export type SolgoIxKind = 'open_position' | 'settle_position' | 'refund_expired'
+export type SolgoIxKind =
+  | 'open_position'
+  | 'open_moonshot'
+  | 'open_lucky'
+  | 'reveal_lucky'
+  | 'settle_position'
+  | 'refund_expired'
+
+export const SPONSORED_KINDS: SolgoIxKind[] = [
+  'open_position',
+  'open_moonshot',
+  'open_lucky',
+  'reveal_lucky',
+  'settle_position',
+  'refund_expired',
+]
 
 export interface Validated {
   transaction: Transaction
@@ -112,19 +133,22 @@ export async function validateSponsoredTransaction(wire: Uint8Array, policy: Pol
 
   const data = solgoIx.data ?? new Uint8Array()
   const accts = solgoIx.accountIndices ?? []
+  // All open_* instructions share the account order: user, config, position, treasury, price_update, system_program.
+  const opener = (kind: SolgoIxKind, args: { nonce: bigint; stake: bigint }): Validated => {
+    if (keys[accts[0]] !== player) throw new PolicyError(`${kind} user must be the signing player`)
+    return { transaction, kind, player, position: keys[accts[2]], nonce: args.nonce, stake: args.stake }
+  }
   let result: Validated
   if (eq(data, OPEN_POSITION_DISCRIMINATOR)) {
-    // Accounts: user, config, position, treasury, price_update, system_program.
-    if (keys[accts[0]] !== player) throw new PolicyError('open_position user must be the signing player')
-    const args = getOpenPositionInstructionDataDecoder().decode(data)
-    result = {
-      transaction,
-      kind: 'open_position',
-      player,
-      position: keys[accts[2]],
-      nonce: args.nonce,
-      stake: args.stake,
-    }
+    result = opener('open_position', getOpenPositionInstructionDataDecoder().decode(data))
+  } else if (eq(data, OPEN_MOONSHOT_DISCRIMINATOR)) {
+    result = opener('open_moonshot', getOpenMoonshotInstructionDataDecoder().decode(data))
+  } else if (eq(data, OPEN_LUCKY_DISCRIMINATOR)) {
+    result = opener('open_lucky', getOpenLuckyInstructionDataDecoder().decode(data))
+  } else if (eq(data, REVEAL_LUCKY_DISCRIMINATOR)) {
+    // Accounts: revealer (signer), position, slot_hashes.
+    if (keys[accts[0]] !== player) throw new PolicyError('reveal_lucky revealer must be the signing player')
+    result = { transaction, kind: 'reveal_lucky', player, position: keys[accts[1]] }
   } else if (eq(data, SETTLE_POSITION_DISCRIMINATOR)) {
     result = { transaction, kind: 'settle_position', player }
   } else if (eq(data, REFUND_EXPIRED_DISCRIMINATOR)) {

@@ -10,12 +10,13 @@ import {
   type Signature,
 } from '@solana/kit'
 import { config, log } from './config'
+import type { History } from './history'
 import type { Keeper } from './keeper'
 import { rememberNonce } from './nonce'
 import { RateLimiter } from './rate-limit'
 import { rpc } from './rpc'
 import { SOLGO_PROGRAM_ADDRESS } from './solgo'
-import { PolicyError, validateSponsoredTransaction, type Policy } from './validate'
+import { PolicyError, SPONSORED_KINDS, validateSponsoredTransaction, type Policy } from './validate'
 
 async function waitForConfirmation(sig: Signature, timeoutMs = 45_000) {
   const start = Date.now()
@@ -29,7 +30,7 @@ async function waitForConfirmation(sig: Signature, timeoutMs = 45_000) {
   throw new Error('confirmation timeout')
 }
 
-export function createServer(feePayer: KeyPairSigner, keeper?: Keeper) {
+export function createServer(feePayer: KeyPairSigner, keeper?: Keeper, history?: History) {
   const app = new Hono()
   const limiter = new RateLimiter(config.rateLimitPerMinute, config.rateLimitPerDay)
   const policy: Policy = {
@@ -51,8 +52,9 @@ export function createServer(feePayer: KeyPairSigner, keeper?: Keeper) {
       feePayerLamports: balance.toString(),
       sponsored,
       keeper: keeper
-        ? { running: true, recent: keeper.events.slice(-10).map((e) => ({ ...e, payout: e.payout.toString() })) }
+        ? { running: true, recent: keeper.events.slice(-10) }
         : { running: false },
+      historyEntries: history?.size ?? 0,
     })
   })
 
@@ -63,9 +65,17 @@ export function createServer(feePayer: KeyPairSigner, keeper?: Keeper) {
       signingOrder: 'wallet-first',
       maxComputeUnitLimit: config.maxComputeUnitLimit,
       maxComputeUnitPrice: config.maxComputeUnitPriceMicroLamports,
-      allow: ['open_position', 'settle_position', 'refund_expired'],
+      allow: SPONSORED_KINDS,
     }),
   )
+
+  /** Settled bets (positions are closed on-chain, so this comes from program events). */
+  app.get('/v1/history', (c) => {
+    const user = c.req.query('user')
+    if (!user || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(user)) return c.json({ error: 'user (base58 address) required' }, 400)
+    const limit = Math.min(200, Number(c.req.query('limit') ?? 50) || 50)
+    return c.json({ user, entries: history ? history.forUser(user as never, limit) : [] })
+  })
 
   app.post('/v1/sponsor', async (c) => {
     let body: { transaction?: string }
@@ -101,6 +111,7 @@ export function createServer(feePayer: KeyPairSigner, keeper?: Keeper) {
       await rpc.sendTransaction(b64, { encoding: 'base64', skipPreflight: true, maxRetries: 5n }).send()
       await waitForConfirmation(sig)
       if (v.position && v.nonce !== undefined) rememberNonce(v.position, v.nonce)
+      if (history) void history.ingestSignature(rpc, sig).catch(() => undefined)
       sponsored++
       log('info', `sponsored ${v.kind}`, { player: v.player, signature: sig, position: v.position, stake: v.stake })
       return c.json({ signature: sig, kind: v.kind, position: v.position ?? null })

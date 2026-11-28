@@ -46,6 +46,16 @@ export const config = {
   settleDelaySecs: num('SETTLE_DELAY_SECS', 1),
   /** Must match REFUND_GRACE_SECS in programs/solgo/src/constants.rs. */
   refundGraceSecs: num('REFUND_GRACE_SECS', 300),
+  /** Settle price accounts for UNPINNED assets: "0:<PriceUpdateV2 addr>,1:<addr>". Pinned assets use their pin. */
+  priceAccounts: Object.fromEntries(
+    (env.PRICE_ACCOUNTS ?? '')
+      .split(',')
+      .map((kv) => kv.trim().split(':'))
+      .filter((kv) => kv.length === 2 && kv[1])
+      .map(([k, v]) => [Number(k), v]),
+  ) as Record<number, string>,
+  /** Optional JSON file to persist bet history across restarts (e.g. ./data/history.json). */
+  historyFile: env.HISTORY_FILE ? expand(env.HISTORY_FILE) : undefined,
   logLevel: env.LOG_LEVEL ?? 'info',
 }
 

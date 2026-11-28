@@ -1,7 +1,8 @@
 import { serve } from '@hono/node-server'
 import { config, loadSigner, log } from './config'
+import { History } from './history'
 import { Keeper } from './keeper'
-import { rpc } from './rpc'
+import { rpc, rpcSubscriptions } from './rpc'
 import { createServer } from './server'
 import { SOLGO_PROGRAM_ADDRESS } from './solgo'
 
@@ -17,13 +18,20 @@ async function main() {
     relayer: config.runRelayer,
     keeper: config.runKeeper,
   })
+  const history = new History(config.historyFile)
+  void history.backfill(rpc).catch((e) => log('warn', 'history backfill failed', { error: String(e) }))
+  void history.subscribe(rpcSubscriptions)
+  process.on('SIGTERM', () => {
+    history.flush()
+    process.exit(0)
+  })
   let keeper: Keeper | undefined
   if (config.runKeeper) {
-    keeper = new Keeper(keeperSigner)
+    keeper = new Keeper(keeperSigner, history)
     keeper.start()
   }
   if (config.runRelayer) {
-    const app = createServer(feePayer, keeper)
+    const app = createServer(feePayer, keeper, history)
     serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) =>
       log('info', `relayer listening on http://${config.host}:${info.port}`),
     )
