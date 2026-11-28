@@ -14,10 +14,13 @@ import { DIAL_ANGLES } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { springTo, useReduceMotion } from './motion'
 
-/** Opt-in Three.js knob body (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
-const KNOB_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
+/**
+ * Opt-in Three.js knob body (native only, EXPO_PUBLIC_CONSOLE_3D=1 at build time). The flag is a literal env
+ * comparison so Metro drops the require (three / expo-gl stay out of the bundle) when it is off. The SVG knob is
+ * used for Low-data, reduce-motion and if GL fails.
+ */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const Knob3D: typeof import('./knob-3d').Knob3D | null = KNOB_3D ? require('./knob-3d').Knob3D : null
+const Knob3D: typeof import('./knob-3d').Knob3D | null = process.env.EXPO_PUBLIC_CONSOLE_3D === '1' && Platform.OS !== 'web' ? require('./knob-3d').Knob3D : null
 
 const STEP = 28
 const SPRING = { damping: 16, stiffness: 280, mass: 0.6 }
@@ -123,9 +126,9 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
   const [sink] = useState(() => new Animated.Value(0))
   const th = useConsoleTheme()
   const [failed3d, setFailed3d] = useState(false)
-  const use3d = !!Knob3D && !failed3d && !lowData
   const tone3d = off ? GREY : kind === 'mode' ? th.modeKnob : th.stakeKnob
   const reduce = useReduceMotion()
+  const use3d = !!Knob3D && !failed3d && !lowData && !reduce
   const p = useRef(props)
   const instant = useRef(false)
   useEffect(() => {
