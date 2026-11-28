@@ -160,5 +160,34 @@ if (!process.env.SKIP_INTERACT) {
   await sleep(1200)
   await shotTo('help-updown-360x800.png')
 }
+// Session wallet UI (preview hooks window.__solgoSession / __solgoStartSheet fake the state; no wallet on web).
+{
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 3, mobile: false })
+  const evalJs = (expression) => send('Runtime.evaluate', { expression })
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(5000)
+  await evalJs(`window.__solgoSession('active')`)
+  await sleep(600)
+  await shotTo('session-pill-active-360x800.png')
+  const r = await send('Runtime.evaluate', { expression: `JSON.stringify(document.querySelector('[aria-label^="SESSION"]')?.getBoundingClientRect() ?? null)`, returnByValue: true })
+  const b = JSON.parse(r.result.result.value)
+  if (b) {
+    await mouseAt('mousePressed', b.x + b.width / 2, b.y + b.height / 2)
+    await sleep(800)
+    await shotTo('session-pill-tooltip-360x800.png')
+    await mouseAt('mouseReleased', b.x + b.width / 2, b.y + b.height / 2)
+  }
+  await sleep(300)
+  await evalJs(`window.__solgoSession('none'); window.__solgoStartSheet()`)
+  await sleep(1000)
+  await shotTo('session-start-sheet-360x800.png')
+  for (const [status, name] of [['none', 'settings-session-start'], ['active', 'settings-session-active']]) {
+    await send('Page.navigate', { url: `${base}/settings` })
+    await sleep(4500)
+    await evalJs(`window.__solgoSession('${status}')`)
+    await sleep(600)
+    await shotTo(`${name}-360x800.png`)
+  }
+}
 ws.close()
 chrome.kill()
