@@ -1,6 +1,6 @@
 {
-  "versionCode": 6,
-  "versionName": "0.6.0",
+  "versionCode": 7,
+  "versionName": "0.7.0",
   "apk": "https://solgo-web.vercel.app/solgo.apk",
-  "notes": "In-app updates: tap the banner or Menu \u2192 Settings \u2192 Check for updates. Install over the top; your data and session stay."
+  "notes": "New surface textures and an optional 3D lever, plus wallet fixes (Solflare 'Network mismatch', retry after closing the wallet). Install over the top; your data and session stay."
 }
