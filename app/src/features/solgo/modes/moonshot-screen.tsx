@@ -155,7 +155,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
 
   function reset() {
     setNonce(undefined)
-    lastPos.current = null
+    setLastPos(null)
     setError(null)
     setPhase('setup')
   }

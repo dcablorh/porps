@@ -89,7 +89,7 @@ export function ConsoleProvider({ value, children }: { value: Ctx; children: Rea
 /** True when rendered inside the console screen rect. */
 export const useInConsole = () => useContext(ConsoleCtx) !== null
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+ 
 type AnyFn = (...a: any[]) => unknown
 
 function proxify<T extends object>(cfg: T, get: () => T | null): T {

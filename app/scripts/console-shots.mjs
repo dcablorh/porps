@@ -1,5 +1,6 @@
 // Screenshot check for the console shell (web preview build with EXPO_PUBLIC_CONSOLE_PREVIEW=1).
 // Usage: node scripts/console-shots.mjs <baseUrl> <outDir>   (needs google-chrome; no npm deps, raw CDP)
+import { Buffer } from 'node:buffer'
 import { spawn } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 

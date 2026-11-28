@@ -41,6 +41,6 @@ async function fetchPositions(rpc: ReturnType<typeof useMobileWallet>['client'][
         })
         .send()
       const decoder = getPositionDecoder()
-      return (res as unknown as Array<{ pubkey: Address; account: { data: [string, string] } }>)
+      return (res as unknown as { pubkey: Address; account: { data: [string, string] } }[])
         .map(({ pubkey, account: a }) => ({ address: pubkey, ...decoder.decode(getBase64Encoder().encode(a.data[0])) }))
 }

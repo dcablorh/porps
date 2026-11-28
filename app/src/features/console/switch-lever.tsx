@@ -104,6 +104,7 @@ export function SwitchLever(props: SwitchLeverProps) {
       }
     }, 80)
 
+  // eslint-disable-next-line react-hooks/refs -- gesture callbacks read the latest props via refs only when the user interacts, never during render
   const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,

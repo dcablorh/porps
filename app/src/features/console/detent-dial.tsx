@@ -191,6 +191,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
 
   const sinkTo = (v: number) => (instant.current ? sink.setValue(v) : Animated.spring(sink, { toValue: v, damping: 15, stiffness: 900, mass: 0.4, useNativeDriver: true }).start())
 
+  // eslint-disable-next-line react-hooks/refs -- gesture callbacks read the latest props via refs only when the user interacts, never during render
   const [r] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,

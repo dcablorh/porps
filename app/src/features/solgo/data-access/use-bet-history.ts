@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { usePlayerAddresses } from '../../session/use-player-wallet'
 import { RELAYER_URL } from './relayer'
+import type { BetHistoryEntry } from './bet-history-types'
 
 export type { BetHistoryEntry } from './bet-history-types'
-import type { BetHistoryEntry } from './bet-history-types'
 
 /**
  * Settled bets. Positions are closed on-chain when settled, so history comes

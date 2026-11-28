@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useConsolePress, useInConsole } from '../../console/console-context'
+import { GrainFill } from '../../console/grain'
 import { hMedium, hSelect } from './haptic'
 import { formatGhs, formatPlay, GHS_NOTICE } from './units'
 import { C, F, R } from './tokens'
@@ -59,6 +60,8 @@ export function PressButton({ label, pill, onPress, disabled, busy, a11y, tone =
           pressed && { transform: [{ translateY: 5 }] },
         ]}
       >
+        <GrainFill kind="plastic" radius={R.full} />
+        {locked ? null : <View pointerEvents="none" style={s.btnBevel} />}
         {busy ? <ActivityIndicator color={C.inkBlack} /> : null}
         <Text style={[s.btnLabel, locked && { color: 'rgba(249,245,242,0.7)' }]}>{busy ? 'SENDING…' : label}</Text>
         {pill && !busy ? (
@@ -86,6 +89,7 @@ export function Pill({ label, onPress, ghost, disabled, small }: { label: string
         disabled && { opacity: 0.4 },
       ]}
     >
+      {ghost ? null : <GrainFill kind="paper" radius={R.full} />}
       <Text style={[s.pillLabel, small && { fontSize: 12 }, ghost && { color: C.hiVisYellow }]}>{label}</Text>
     </Pressable>
   )
@@ -120,6 +124,7 @@ export function Chips<T extends string | number>({ items, value, onChange, disab
           >
             {on ? <View style={s.chipPlate} /> : null}
             <View style={[s.chip, on ? { backgroundColor: C.inkBlack, borderColor: C.inkBlack } : { borderColor: 'rgba(26,26,26,0.25)' }]}>
+              <GrainFill kind="rubber" radius={R.full} strength={on ? 0.4 : 0.25} />
               <Text style={[s.chipLabel, on && { color: C.hiVisYellow }]}>{it.label}</Text>
               {it.sub ? <Text style={[s.chipSub, on && { color: C.boneWhite }]}>{it.sub}</Text> : null}
             </View>
@@ -256,6 +261,7 @@ export function friendlyError(e: unknown): string {
 const s = StyleSheet.create({
   card: { borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, padding: 14 },
   tag: { fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, textTransform: 'uppercase' },
+  btnBevel: { position: 'absolute', left: 18, right: 18, top: 5, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.4)' },
   btnPlate: { position: 'absolute', left: 0, right: 0, top: 6, height: 76, borderRadius: R.full },
   btnFace: { height: 76, borderRadius: R.full, borderWidth: 3, borderColor: C.inkBlack, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
   btnLabel: { fontFamily: F.display, fontWeight: '900', fontSize: 30, color: C.inkBlack, textTransform: 'uppercase' },

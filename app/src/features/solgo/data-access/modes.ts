@@ -49,7 +49,7 @@ export function moonshotLiquidationPrice(entry: bigint, leverage: MoonshotLevera
 export const LUCKY_REVEAL_WINDOW_SECS = 30
 export const LUCKY_MIN_DURATION_SECS = 60
 /** 16 equally likely outcomes: strike offset against the player (bps) and multiplier (1e4). */
-export const LUCKY_TABLE: ReadonlyArray<{ offsetBps: number; multiplier: number }> = [
+export const LUCKY_TABLE: readonly { offsetBps: number; multiplier: number }[] = [
   ...Array(6).fill({ offsetBps: 0, multiplier: 18_000 }),
   ...Array(4).fill({ offsetBps: 5, multiplier: 22_000 }),
   ...Array(3).fill({ offsetBps: 10, multiplier: 28_000 }),
