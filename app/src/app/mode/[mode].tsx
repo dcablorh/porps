@@ -1,25 +1,37 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { Platform, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { isEnabled } from '../../config/features'
-import { isSolgoMode, MODE_LIST, ModeRouter } from '../../features/solgo/modes'
+import { consoleOnThisPlatform } from '../../features/console/console-gate'
+import { isConsoleMode, type ConsoleModeKey } from '../../features/console/console-modes'
+import { isSolgoMode, ModeRouter } from '../../features/solgo/modes'
+import { ArcadeScreen } from '../../features/solgo/modes/arcade/arcade-screen'
+import { RangeScreen, UpDownScreen } from '../../features/solgo/modes/classic-screens'
+import { LuckyScreen } from '../../features/solgo/modes/lucky-screen'
+import { MoonshotScreen } from '../../features/solgo/modes/moonshot-screen'
 import { SolgoWebHome } from '../../features/solgo/web/solgo-web-home'
-import { ComingSoonCard } from '../../features/solgo/ui/solgo-ui-coming-soon'
 
-/** /mode/lucky · /mode/moonshot · /mode/arcade · /mode/ranks */
+const CONSOLE_SCREENS: Record<ConsoleModeKey, () => React.JSX.Element> = {
+  updown: UpDownScreen,
+  range: RangeScreen,
+  lucky: () => <LuckyScreen />,
+  moonshot: () => <MoonshotScreen />,
+  arcade: () => <ArcadeScreen />,
+}
+
+/** /mode/updown · range · lucky · moonshot · arcade render inside the console (see _layout); /mode/ranks outside. */
 export default function ModeRoute() {
   const { mode } = useLocalSearchParams<{ mode: string }>()
   const insets = useSafeAreaInsets()
-  if (Platform.OS === 'web') return <SolgoWebHome /> // wallet modes need Android; see the web landing
+  if (!consoleOnThisPlatform) return <SolgoWebHome /> // wallet modes need Android; see the web landing
+  if (isConsoleMode(mode)) {
+    const Screen = CONSOLE_SCREENS[mode]
+    return <Screen key={mode} />
+  }
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'))
   return (
     <View className="flex-1 bg-dusk-violet" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      {isSolgoMode(mode) && !isEnabled(mode) ? (
-        <View className="p-4">
-          <ComingSoonCard full title={MODE_LIST.find((m) => m.key === mode)?.title ?? mode} />
-        </View>
-      ) : isSolgoMode(mode) ? (
+      {isSolgoMode(mode) ? (
         <ModeRouter mode={mode} onBack={back} />
       ) : (
         <Text className="m-8 font-mono text-[14px] text-bone-white">Unknown mode “{String(mode)}”.</Text>

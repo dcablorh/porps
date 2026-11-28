@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import Svg, { Line, Rect } from 'react-native-svg'
 import { hLight, hSelect, hSuccess, hWarn } from '../haptic'
+import { sfx } from '../sfx'
 import { C, F, R } from '../tokens'
 import { Display, Pill, Tag } from '../ui'
 import { ALL_CANDLES, candleFromId, candleId, makeCandles, RECALL_CANDLES, RECALL_ROUNDS, RECALL_VIEW_MS, scoreRecall, type Candle } from './arcade-logic'
@@ -71,6 +72,7 @@ export function CandleRecall({ onFinish, onExit }: { onFinish: (score: number) =
     setTotal((t) => t + r.points)
     setStep('result')
     r.perfect ? hSuccess() : hWarn()
+    sfx(r.perfect ? 'wheel-land' : 'key-locked-thud')
   }
 
   function next() {

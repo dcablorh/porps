@@ -15,12 +15,15 @@ import {
 } from '../data-access/modes'
 import { SOL_USD_PUSH_FEED } from '../data-access/pyth-push-feed'
 import { useSendInstructions } from '../data-access/use-send-instruction'
-import { hMedium, hSuccess, hWarn } from './haptic'
+import { playResultFx } from '../../console/console-fx'
+import { hMedium, hWarn } from './haptic'
 import { Sparkline } from './sparkline'
 import { C, F, R } from './tokens'
 import { formatPlay, formatUsd, mmss, playToLamports } from './units'
 import { Card, Chips, Display, ErrorLine, GhsNotice, IndicativeAmount, NoticeLine, Plate, PressButton, Segmented, Stage, Tag, TopBar } from './ui'
+import { useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake, useInConsole } from '../../console/console-context'
 import { alreadySettled, useFeeBps, useOnChainPrice, usePositionOutcome, useSettleNow, useWatchPosition } from './use-mode-chain'
+import { reportWalletError } from '../data-access/wallet-errors'
 
 const STAKES = [10, 25, 50, 100, 250]
 const DURATIONS = [
@@ -43,8 +46,9 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
   const [side, setSide] = useState<'long' | 'short'>('long')
   const [leverage, setLeverage] = useState<MoonshotLeverage>(5)
   const [duration, setDuration] = useState(300)
-  const [stakePlay, setStakePlay] = useState(25)
+  const [stakePlay, setStakePlay] = useConsoleStake('moonshot', 25)
   const [phase, setPhase] = useState<Phase>('setup')
+  const inConsole = useInConsole()
   const [error, setError] = useState<unknown>(null)
   const [nonce, setNonce] = useState<bigint | undefined>()
   const [now, setNow] = useState(Date.now())
@@ -83,7 +87,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
   useEffect(() => {
     if (phase === 'live' && closed && (settled || refunded)) {
       setPhase('done')
-      if (settled && settled.payout > 0n) hSuccess()
+      if (settled) playResultFx(p ? settled.payout > p.stake : settled.payout > 0n)
       else hWarn()
     }
   }, [phase, closed, settled, refunded])
@@ -112,6 +116,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
       try {
         await connect()
       } catch (e) {
+        reportWalletError(e, 'connect')
         setError(e)
       }
       return
@@ -163,6 +168,11 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
     }
   }
 
+  // Console (spec §2): latched lever ▲ LONG / ▼ SHORT (no neutral), stake on the dial, PressBar via PressButton.
+  useConsoleLocked(phase === 'launching' || (phase === 'live' && !canSettle))
+  useConsoleLever({ kind: 'latched', value: side === 'long' ? 'up' : 'down', onChange: (p) => (p === 'neutral' ? undefined : setSide(p === 'up' ? 'long' : 'short')) })
+  useConsolePress(phase === 'live' && !canSettle ? { label: 'LOCKED IN', pill: mmss(Math.max(0, secsLeft)), disabled: true } : null)
+
   const lines = [
     ...(entry !== undefined ? [{ value: Number(entry) * 10 ** exponent, label: `ENTRY ${formatUsd(entry, exponent)}`, color: C.matchaCream }] : []),
     ...(liqPrice !== undefined ? [{ value: Number(liqPrice) * 10 ** exponent, label: `LIQUIDATED ${formatUsd(liqPrice, exponent)}`, color: C.firecrackerRed }] : []),
@@ -195,11 +205,11 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
 
   return (
     <Stage dock={dock}>
-      <TopBar title="MOONSHOT" onBack={onBack} balance={balance.data ?? null} />
+      <TopBar title="MOONSHOT" onBack={onBack} balance={balance.data ?? null} right={inConsole ? <Text style={[mono, { textAlign: 'right', color: side === 'long' ? C.inkBlack : C.firecrackerRed }]}>{side === 'long' ? 'LEVER ▲ LONG' : 'LEVER ▼ SHORT'}</Text> : undefined} />
 
       {phase === 'setup' || phase === 'launching' ? (
         <View style={{ gap: 12 }}>
-          <Segmented value={side} onChange={setSide} disabled={phase === 'launching'} items={[{ key: 'long', label: '▲ LONG' }, { key: 'short', label: '▼ SHORT' }]} />
+          {inConsole ? null : <Segmented value={side} onChange={setSide} disabled={phase === 'launching'} items={[{ key: 'long', label: '▲ LONG' }, { key: 'short', label: '▼ SHORT' }]} />}
           <ChartCard points={ring.current} lines={lines} live={live} exponent={exponent} title="SOL/USD · ON-CHAIN PYTH" foot={`LIQUIDATED AT ${side === 'long' ? '−' : '+'}${liqMovePct.toFixed(2)}% · MAX PAYOUT AT ${side === 'long' ? '+' : '−'}${capNeedsPct.toFixed(2)}%`} />
           <Card>
             <Tag>LEVERAGE · MAX PAYOUT</Tag>
@@ -215,10 +225,14 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
             <View style={{ marginTop: 8 }}>
               <Chips items={DURATIONS} value={duration} onChange={setDuration} disabled={phase === 'launching'} />
             </View>
-            <Tag style={{ marginTop: 12 }}>STAKE · PLAY</Tag>
-            <View style={{ marginTop: 8 }}>
-              <Chips items={STAKES.map((s) => ({ key: s, label: String(s) }))} value={stakePlay} onChange={setStakePlay} disabled={phase === 'launching'} />
-            </View>
+            {inConsole ? null : (
+              <>
+                <Tag style={{ marginTop: 12 }}>STAKE · PLAY</Tag>
+                <View style={{ marginTop: 8 }}>
+                  <Chips items={STAKES.map((s) => ({ key: s, label: String(s) }))} value={stakePlay} onChange={setStakePlay} disabled={phase === 'launching'} />
+                </View>
+              </>
+            )}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
               <Text style={mono}>{`STAKE ${stakePlay} PLAY`}</Text>
               <Text style={mono}>{`MAX WIN PAYS ${formatPlay(maxPayout)} PLAY`}</Text>
@@ -274,13 +288,14 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
 }
 
 function ChartCard({ points, lines, live, exponent, title, foot }: { points: number[]; lines: { value: number; label: string; color: string }[]; live?: bigint; exponent: number; title: string; foot: string }) {
+  const [w, setW] = useState(0)
   return (
-    <View>
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
         <Text style={[mono, { color: C.inkBlack }]}>{title}</Text>
         <Text style={[mono, { color: C.inkBlack }]}>{live !== undefined ? `$${formatUsd(live, exponent)}` : '…'}</Text>
       </View>
-      <Sparkline points={points} lines={lines} />
+      {w > 0 ? <Sparkline points={points} lines={lines} width={w} height={w > 320 ? 150 : 140} /> : null}
       <Text style={[mono, { marginTop: 6 }]}>{foot}</Text>
     </View>
   )

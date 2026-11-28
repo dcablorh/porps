@@ -12,7 +12,9 @@ import { NetworkProvider } from '../features/network/network-provider'
 
 // Localnet: run `npx solana-mobile@latest localnet` to start it and forward it to the device.
 const networks = [createSolanaDevnet(), createSolanaLocalnet({ url: 'http://localhost:8899' })]
-export const identity: AppIdentity = { name: 'SOLGO' }
+// Wallets show (and some validate) this identity in the authorize prompt: an absolute https uri,
+// and an icon path relative to it (https://solgo-web.vercel.app/favicon.ico).
+export const identity: AppIdentity = { name: 'SOLGO', uri: 'https://solgo-web.vercel.app', icon: 'favicon.ico' }
 const queryClient = new QueryClient()
 
 export default function Layout() {

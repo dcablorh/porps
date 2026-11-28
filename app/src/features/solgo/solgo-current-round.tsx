@@ -4,7 +4,9 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
-import { hLight, hSuccess, hWarn } from './modes/haptic'
+import { playResultFx } from '../console/console-fx'
+import { hLight } from './modes/haptic'
+import { sfx } from './modes/sfx'
 import { formatPlay } from './data-access/play-units'
 import { RELAYER_URL } from './data-access/relayer'
 import { useBetHistory } from './data-access/use-bet-history'
@@ -72,15 +74,17 @@ export function SolgoCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; fee
   const doneCount = plates.filter((p) => p.done).length
   const lastCount = useRef(0)
   useEffect(() => {
-    if (doneCount > lastCount.current) hLight()
+    if (doneCount > lastCount.current) {
+      hLight()
+      sfx('ink-roll')
+    }
     lastCount.current = doneCount
   }, [doneCount])
   const resulted = useRef(false)
   useEffect(() => {
     if (entry && !resulted.current) {
       resulted.current = true
-      if (entry.status === 'WON') hSuccess()
-      else hWarn()
+      playResultFx(entry.status === 'WON')
     }
   }, [entry])
 

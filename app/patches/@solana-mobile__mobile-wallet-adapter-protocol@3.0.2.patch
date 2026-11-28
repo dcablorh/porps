@@ -1,0 +1,60 @@
+diff --git a/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt b/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt
+index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..5f3c16094e8611a987ea5754070cd2875da1e6ec 100644
+--- a/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt
++++ b/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt
+@@ -37,6 +37,12 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+         const val NAME = "SolanaMobileWalletAdapter"
+         private const val TAG = "SolanaMobileWalletAdapterModule"
+         private const val ASSOCIATION_TIMEOUT_MS = 10000
++        // SOLGO patch: time allowed from launching the association intent until the wallet's
++        // session is ready. The upstream 10s also has to cover the Android wallet chooser, the
++        // wallet's cold start and its unlock screen; clientlib itself keeps retrying for ~30s
++        // (CONNECT_BACKOFF_SCHEDULE_MS x CONNECT_MAX_ATTEMPTS), so 10s gave up while the wallet
++        // was still coming up and left it open with no authorize request.
++        private const val SESSION_ESTABLISH_TIMEOUT_MS = 45000
+         private const val CLIENT_TIMEOUT_MS = 90000
+         private const val REQUEST_LOCAL_ASSOCIATION = 0
+     }
+@@ -95,12 +101,14 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+                     Log.w(TAG, "Failed to finish headless JS task", e)
+                 }
+             }
++            var pendingAssociation: LocalAssociationScenario? = null
+             try {
+                 val uriPrefix = config?.getString("baseUri")?.let { Uri.parse(it) }
+                 val localAssociation =
+                     LocalAssociationScenario(
+                         CLIENT_TIMEOUT_MS,
+                     )
++                pendingAssociation = localAssociation
+                 val intent =
+                     LocalAssociationIntentCreator.createAssociationIntent(
+                         uriPrefix,
+@@ -131,7 +139,7 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+                     "Could not find a current activity from which to launch a local association"
+                 )
+                 val client = localAssociation.start()
+-                    .get(ASSOCIATION_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
++                    .get(SESSION_ESTABLISH_TIMEOUT_MS.toLong(), TimeUnit.MILLISECONDS)
+                 sessionState = SessionState(client, localAssociation)
+                 val sessionPropertiesMap: WritableMap = WritableNativeMap()
+                 sessionPropertiesMap.putString(
+@@ -150,8 +158,9 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+             } catch (e: TimeoutException) {
+                 Log.e(TAG, "Timed out waiting for local association to be ready", e)
+                 finishHeadlessTask(sessionTaskId)
++                try { pendingAssociation?.close() } catch (_: Throwable) {}
+                 cleanup()
+-                promise.reject("Timed out waiting for local association to be ready", e)
++                promise.reject("ERROR_SESSION_TIMEOUT", "Timed out waiting for the wallet to open a session", e)
+             } catch (e: InterruptedException) {
+                 Log.w(TAG, "Interrupted while waiting for local association to be ready", e)
+                 finishHeadlessTask(sessionTaskId)
+@@ -160,6 +169,7 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+             } catch (e: ExecutionException) {
+                 Log.e(TAG, "Failed establishing local association with wallet", e.cause)
+                 finishHeadlessTask(sessionTaskId)
++                try { pendingAssociation?.close() } catch (_: Throwable) {}
+                 cleanup()
+                 promise.reject(e)
+             } catch (e: Throwable) {

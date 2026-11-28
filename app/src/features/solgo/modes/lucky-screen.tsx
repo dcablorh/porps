@@ -22,13 +22,16 @@ import {
 import { SOL_USD_PUSH_FEED } from '../data-access/pyth-push-feed'
 import { eventsForSignature } from '../data-access/solgo-events'
 import { useSendInstructions } from '../data-access/use-send-instruction'
+import { playResultFx } from '../../console/console-fx'
 import { hSuccess, hWarn } from './haptic'
 import { fromHex, listPendingLucky, removePendingLucky, savePendingLucky, toHex } from './lucky-secret-store'
 import { LuckyWheel, type WheelHandle } from './lucky-wheel'
 import { C, F, R } from './tokens'
 import { formatPlay, formatUsd, mmss, playToLamports } from './units'
 import { Card, Chips, Display, ErrorLine, GhsNotice, IndicativeAmount, NoticeLine, Pill, Plate, PressButton, Segmented, Stage, Tag, TopBar } from './ui'
+import { useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake, useInConsole } from '../../console/console-context'
 import { alreadySettled, useFeeBps, useOnChainPrice, usePositionOutcome, useSettleNow, useWatchPosition } from './use-mode-chain'
+import { reportWalletError } from '../data-access/wallet-errors'
 
 const STAKES = [10, 25, 50, 100, 250]
 const DURATIONS = [
@@ -73,7 +76,9 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
   const wheel = useRef<WheelHandle>(null)
   const stamp = useRef(new Animated.Value(0)).current
 
-  const [stakePlay, setStakePlay] = useState(25)
+  // Console: Lucky plays the 25 PLAY chip only (StakeDial locked at 25), no re-spin fee.
+  const [stakePlay, setStakePlay] = useConsoleStake('lucky', 25)
+  const inConsole = useInConsole()
   const [direction, setDirection] = useState<'up' | 'down'>('up')
   const [duration, setDuration] = useState(60)
   const [phase, setPhase] = useState<Phase>('setup')
@@ -100,7 +105,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
   useEffect(() => {
     if (phase === 'live' && closed && (settled || refunded)) {
       setPhase('done')
-      if (settled?.won) hSuccess()
+      if (settled) playResultFx(!!settled.won)
       else hWarn()
     }
   }, [phase, closed, settled, refunded])
@@ -183,6 +188,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
       try {
         await connect()
       } catch (e) {
+        reportWalletError(e, 'connect')
         setError(e)
       }
       return
@@ -285,6 +291,29 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
   const hubLabel = phase === 'committing' ? 'COMMIT…' : phase === 'revealing' ? 'SPIN…' : phase === 'landing' ? '' : 'SPIN'
   const canStart = (phase === 'setup' || phase === 'done') && !busy
 
+  // Console (spec §2): lever pull ▼ = SPIN (or SPIN AGAIN), ▲ is a gentle bump; PressBar mirrors the phases.
+  useConsoleLocked(busy || (phase === 'live' && !expired))
+  useConsoleLever({
+    kind: 'momentary',
+    onFire: (p) => {
+      if (p === 'up') return hWarn()
+      if (phase === 'setup' && canStart) void onSpin()
+      else if (phase === 'done') reset()
+      else hWarn()
+    },
+  })
+  useConsolePress(
+    phase === 'committing'
+      ? { label: 'OPENING…', busy: true }
+      : phase === 'revealing'
+        ? { label: 'SPINNING…', pill: 'LOOPS TILL REVEAL', disabled: true }
+        : phase === 'landing'
+          ? { label: 'LANDING…', disabled: true }
+          : phase === 'live' && !expired
+            ? { label: 'LOCKED IN', pill: mmss(Math.max(0, secsLeft)), disabled: true }
+            : null,
+  )
+
   const dock =
     phase === 'setup' ? (
       <>
@@ -301,17 +330,24 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
 
   return (
     <Stage dock={dock}>
-      <TopBar title="LUCKY" onBack={onBack} balance={balance.data ?? null} />
-      <Display size={30} style={{ textAlign: 'center' }}>
-        THE WHEEL PICKS THE CALL.
-      </Display>
-      <Display size={30} color={C.hiVisYellow} style={{ textAlign: 'center', marginBottom: 14 }}>
-        YOU PICK THE NERVE.
-      </Display>
+      <TopBar title="LUCKY" onBack={onBack} balance={balance.data ?? null} right={inConsole ? <Text style={[mono, { textAlign: 'right' }]}>{phase === 'setup' ? `STAKE ${stakePlay} PLAY` : phase.toUpperCase()}</Text> : undefined} />
+      {inConsole ? null : (
+        <>
+          <Display size={30} style={{ textAlign: 'center' }}>
+            THE WHEEL PICKS THE CALL.
+          </Display>
+          <Display size={30} color={C.hiVisYellow} style={{ textAlign: 'center', marginBottom: 14 }}>
+            YOU PICK THE NERVE.
+          </Display>
+        </>
+      )}
 
-      <LuckyWheel ref={wheel} hubLabel={hubLabel} hubDisabled={!canStart} onPressHub={canStart && phase === 'setup' ? onSpin : undefined} />
+      {/* Console: wheel 300 → 260dp (spec §6 frame 07). */}
+      <View style={inConsole ? { transform: [{ scale: 260 / 300 }], marginVertical: -22 } : undefined}>
+        <LuckyWheel ref={wheel} hubLabel={hubLabel} hubDisabled={!canStart} onPressHub={canStart && phase === 'setup' ? onSpin : undefined} />
+      </View>
       <NoticeLine center color={C.inkBlack}>
-        OUTER = PAYOUT · INNER = STRIKE VS NOW
+        {inConsole ? 'PULL THE LEVER DOWN TO SPIN · SPRINGS BACK' : 'OUTER = PAYOUT · INNER = STRIKE VS NOW'}
       </NoticeLine>
 
       {phase === 'setup' ? (
@@ -325,10 +361,14 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
             <View style={{ marginTop: 8 }}>
               <Chips items={DURATIONS.map((d) => ({ key: d.key, label: d.label, disabled: d.key < LUCKY_MIN_DURATION_SECS }))} value={duration} onChange={setDuration} />
             </View>
-            <Tag style={{ marginTop: 12 }}>STAKE · PLAY</Tag>
-            <View style={{ marginTop: 8 }}>
-              <Chips items={STAKES.map((p) => ({ key: p, label: String(p) }))} value={stakePlay} onChange={setStakePlay} />
-            </View>
+            {inConsole ? null : (
+              <>
+                <Tag style={{ marginTop: 12 }}>STAKE · PLAY</Tag>
+                <View style={{ marginTop: 8 }}>
+                  <Chips items={STAKES.map((p) => ({ key: p, label: String(p) }))} value={stakePlay} onChange={setStakePlay} />
+                </View>
+              </>
+            )}
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
               <Text style={mono}>= {(Number(stakeLamports) / 1e9).toFixed(3)} DEVNET SOL</Text>
               <IndicativeAmount play={stakePlay} />

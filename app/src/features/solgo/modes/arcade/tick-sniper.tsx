@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Pressable, Text, View } from 'react-native'
+import { Animated, Easing, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import Svg, { Path, Rect } from 'react-native-svg'
 import { hLight, hMedium, hSuccess, hWarn } from '../haptic'
+import { sfx } from '../sfx'
 import { C, F, R } from '../tokens'
 import { Display, Tag } from '../ui'
 import { makeTickRounds, mulberry32, scoreTick, TICK_ROUNDS, type TickRound } from './arcade-logic'
 
-const W = 330
+const GAME_W = 330
 const H = 150
 
 /** Pre-computed random-walk chart for a round (decoration only; the game is about the tick). */
-function chartPath(seed: number) {
+function chartPath(seed: number, W: number) {
   const rnd = mulberry32(seed)
   let y = H / 2
   let d = ''
@@ -24,7 +25,13 @@ function chartPath(seed: number) {
 type RoundState = 'ready' | 'running' | 'result'
 
 /** Game 1: TAP when the tick lands in the slot. 10 rounds, shrinking slot, faster tick, combo. */
+import { useConsoleLever, useConsolePress, useInConsole } from '../../../console/console-context'
+
 export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => void; onExit: () => void }) {
+  const inConsole = useInConsole()
+  const win = useWindowDimensions()
+  // Console screen rect is W−28 wide; minus Stage (24) and card (28 + borders) padding.
+  const W = inConsole ? Math.min(GAME_W, win.width - 84) : GAME_W
   const rounds = useMemo<TickRound[]>(() => makeTickRounds(Date.now() & 0xffff), [])
   const [i, setI] = useState(0)
   const [state, setState] = useState<RoundState>('ready')
@@ -49,7 +56,7 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
   }, [pos])
 
   const round = rounds[i]
-  const path = useMemo(() => chartPath(1000 + i), [i])
+  const path = useMemo(() => chartPath(1000 + i, W), [i, W])
 
   function finishRound(tapPos: number | null) {
     pos.stopAnimation()
@@ -61,9 +68,11 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
     setState('result')
     if (r.hit) {
       r.accuracy > 0.8 ? hSuccess() : hLight()
+      sfx(r.accuracy > 0.8 ? 'wheel-land' : 'lever-return-tick')
       setFeedback({ text: `${r.accuracy > 0.8 ? 'PERFECT' : 'HIT'} +${r.points}`, good: true })
     } else {
       hWarn()
+      sfx('key-locked-thud')
       setFeedback({ text: tapPos === null ? 'TOO LATE' : 'MISSED', good: false })
     }
     timer.current = setTimeout(() => {
@@ -94,6 +103,10 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
     }
   }
 
+  // Console: PressBar TAP (fires on press-in for timing) or lever push ▲ (spec §2, Arcade).
+  useConsolePress({ label: state === 'ready' ? 'START' : 'TAP', pill: 'OR PUSH LEVER', instant: true, disabled: state === 'result', onPress: onTap })
+  useConsoleLever({ kind: 'momentary', onFire: (p) => (p === 'up' ? onTap() : hWarn()) })
+
   const left = pos.interpolate({ inputRange: [0, 1], outputRange: [0, W - 4] })
   return (
     <View>
@@ -102,8 +115,8 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
           <Tag>GAME 1 · TICK SNIPER</Tag>
           <Tag>{`ROUND ${i + 1}/${TICK_ROUNDS}`}</Tag>
         </View>
-        <Display size={34} style={{ marginVertical: 8 }}>
-          {'TAP WHEN THE TICK\nLANDS IN THE SLOT'}
+        <Display size={inConsole ? 24 : 34} style={{ marginVertical: 8 }}>
+          {inConsole ? 'PUSH THE LEVER WHEN THE TICK HITS THE SLOT' : 'TAP WHEN THE TICK\nLANDS IN THE SLOT'}
         </Display>
         <View style={{ width: W, height: H, alignSelf: 'center', backgroundColor: C.nightPlate, borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, overflow: 'hidden' }}>
           <Svg width={W} height={H}>
@@ -125,6 +138,8 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
             <Tag>SCORE</Tag>
             <Display size={44}>{score.toLocaleString('en-US')}</Display>
           </View>
+          {inConsole ? <Tag>SEASON PTS ONLY</Tag> : null}
+          {inConsole ? null : (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={state === 'ready' ? 'Start round' : 'Tap now'}
@@ -135,6 +150,7 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
               {state === 'ready' ? 'START' : 'TAP!'}
             </Display>
           </Pressable>
+          )}
         </View>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Quit run" onPress={onExit} style={{ alignSelf: 'center', marginTop: 12, padding: 10 }}>

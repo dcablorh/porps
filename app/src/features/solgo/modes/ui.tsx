@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useConsolePress, useInConsole } from '../../console/console-context'
 import { hMedium, hSelect } from './haptic'
 import { formatGhs, formatPlay, GHS_NOTICE } from './units'
 import { C, F, R } from './tokens'
@@ -38,6 +39,10 @@ export function Display({ children, size = 30, color = C.inkBlack, style }: { ch
 /** The one big CTA. Height 76, ink plate under it, label + optional key pill. */
 export function PressButton({ label, pill, onPress, disabled, busy, a11y, tone = 'yellow' }: { label: string; pill?: string; onPress: () => void; disabled?: boolean; busy?: boolean; a11y?: string; tone?: 'yellow' | 'bone' }) {
   const locked = disabled || busy
+  // Inside the console the deck PressBar is this button (console-spec §5).
+  const inConsole = useInConsole()
+  useConsolePress({ label: busy ? 'SENDING…' : label, pill: busy ? undefined : pill, disabled: !!disabled, busy: !!busy, a11y, onPress })
+  if (inConsole) return null
   return (
     <View style={{ height: 82 }}>
       <View style={[s.btnPlate, { backgroundColor: locked ? 'rgba(26,26,26,0.5)' : C.inkBlack }]} />
@@ -164,7 +169,18 @@ export function BalanceChip({ lamports }: { lamports?: bigint | number | null })
   )
 }
 
-export function TopBar({ title, onBack, balance, titleColor = C.inkBlack }: { title: string; onBack?: () => void; balance?: bigint | number | null; titleColor?: string }) {
+export function TopBar({ title, onBack, balance, titleColor = C.inkBlack, right }: { title: string; onBack?: () => void; balance?: bigint | number | null; titleColor?: string; right?: ReactNode }) {
+  // Console: back + balance move to the shell header; the title row keeps an optional control (expiry seg).
+  const inConsole = useInConsole()
+  if (inConsole)
+    return (
+      <View style={[s.topBar, { height: undefined, minHeight: 44, marginBottom: 8, gap: 10 }]}>
+        <Display size={24} color={titleColor}>
+          {title}
+        </Display>
+        {right ? <View style={{ flex: 1, maxWidth: 200 }}>{right}</View> : null}
+      </View>
+    )
   return (
     <View style={s.topBar}>
       {onBack ? (
@@ -195,6 +211,15 @@ export const GhsNotice = ({ color }: { color?: string }) => <NoticeLine color={c
 /** Full-screen stage with safe-area padding and a bottom dock for the main action. */
 export function Stage({ children, dock, bg = C.duskViolet, scroll = true }: { children: ReactNode; dock?: ReactNode; bg?: string; scroll?: boolean }) {
   const insets = useSafeAreaInsets()
+  const inConsole = useInConsole()
+  if (inConsole)
+    // Inside the screen rect: no safe-area (the shell owns it), dock flows inline (its PressButton goes to the deck).
+    return (
+      <ScrollView style={{ flex: 1, backgroundColor: bg }} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 16, flexGrow: 1 }}>
+        {children}
+        {dock ? <View style={{ marginTop: 10, gap: 8 }}>{dock}</View> : null}
+      </ScrollView>
+    )
   const Body = scroll ? ScrollView : View
   return (
     <View style={{ flex: 1, backgroundColor: bg, paddingTop: insets.top }}>

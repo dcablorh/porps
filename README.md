@@ -1,75 +1,146 @@
-# SOLGO: call the next tick
+# SOLGO
 
-SOLGO is a phone-first price game on Solana. You pick a call and stake PLAY credits:
-- **▲ UP / ▼ DOWN**
-- **RANGE** (price stays inside a band)
-- **MOONSHOT** (leveraged long/short)
-- **LUCKY** (a provably fair spin)
+**Call the next tick.** A play-money price-prediction handheld for [Solana Seeker](https://solanamobile.com/), settled by Pyth on Solana devnet.
 
-The bet settles on-chain against a live Pyth price a few seconds or minutes later.
-Network fees are sponsored, and bets settle themselves.
+You pick a call, stake PLAY credits, and a live Pyth price decides the round a few seconds or minutes later. Network fees can be sponsored. Positions settle themselves. **PLAY credits have no cash value and cannot be bought or cashed out. 18+ only. This is not gambling and not financial advice.** Display convention: 1 PLAY = 0.001 devnet SOL.
 
-> **Play money only.** SOLGO runs on **Solana devnet**. PLAY credits (1 PLAY = 0.001 devnet SOL, display only) have **no cash value** and can't be bought or cashed out. **18+.** This isn't gambling or financial advice.
+<p align="center">
+  <img src="docs/screenshots/console-updown.png" alt="SOLGO Up/Down console at a Seeker-sized viewport" width="280">
+  <img src="docs/screenshots/console-lucky.png" alt="SOLGO Lucky wheel on the same handheld" width="280">
+  <img src="docs/screenshots/console-moonshot.png" alt="SOLGO Moonshot with leverage caps and a liquidation line" width="280">
+</p>
 
-| | |
-|---|---|
-| Program (devnet) | `FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E` |
-| App | Expo / React Native, Solana Mobile Wallet Adapter (Seeker / Saga / any MWA wallet) |
-| Oracle | Pyth `PriceUpdateV2` push feeds (SOL/USD, BTC/USD) |
-| Backend | `services/relayer`: gasless relayer, settlement keeper, history index |
+Captures are from Chrome at the Seeker 1080×2400 viewport, not from a physical Seeker. The Android APK has been built and signed; it has not yet been installed or smoke-tested on a phone or a Seeker.
+
+## What it is
+
+SOLGO is a short-expiry price game. The program holds the stake, reads a verified Pyth `PriceUpdateV2` account at settlement, and pays out from a treasury PDA (or returns the stake if the oracle is stale). The phone UI is a handheld console: a mode knob, a direction lever, a stake dial, and a PRESS key.
+
+It runs on **devnet only** today.
+
+## The five modes
+
+| Mode | What you do |
+| --- | --- |
+| **Up / Down** | Call whether the price finishes above or below a strike. Up to 1.90×. Windows of 30s, 60s or 5m. |
+| **Range** | Call that the price stays inside a band you set. The multiplier tightens as the band narrows. |
+| **Lucky** | A commit–reveal spin. You commit a hash, the program mixes in a later slot hash, and the wheel lands on a strike offset and a multiplier from a fixed 16-slot table. Minimum duration 60s; an unrevealed spin is forfeited. |
+| **Moonshot** | Leveraged long or short at 2 / 5 / 10 / 25, with hard payout caps (3× / 4× / 6× / 10×). Liquidated when ≤10% of the stake remains; early settle only then. |
+| **Arcade** | Two offline skill games, Tick Sniper and Candle Recall. No stake, no on-chain call. High scores and season points stay on the device. |
+
+## Why mobile
+
+SOLGO is built for a phone in the hand, not a desktop trading screen.
+
+- **Mobile Wallet Adapter.** Sign with Seed Vault on Seeker or Saga, or any MWA wallet, on devnet.
+- **A haptic console.** The deck is meant to be used: latch the lever, click the knobs, press the bar. Haptics follow those gestures and can be turned off.
+- **Gas-free play.** A relayer co-signs as fee payer after the wallet has signed, so a player needs **0 SOL for network fees**. The stake is still the player's play-money SOL. Without the relayer, the wallet pays the fee as usual.
+
+The low-data shell drops decorative chrome when the player asks for it.
+
+## Ghana angle
+
+We are a Ghana student team, entering the Dev3pack **Ghana local track** and the **Solana Mobile** track.
+
+The **Harmattan Season** leaderboard ranks wallets by net PLAY, aggregated from `PositionOpened` and `PositionSettled` events. **GH₵ is display-only and labelled indicative.** PLAY credits have no cash value; when no indicative rate is configured, the UI shows `≈ GH₵ —` rather than inventing a number. Sponsored fees matter here: a new player should not have to buy SOL for gas just to try a round.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  App[Expo app] -->|sign via MWA| Wallet[Mobile wallet]
+  Wallet -->|signed tx| Relayer
+  Relayer["Relayer (Vercel)"] -->|co-sign as fee payer and submit| Program
+  Keeper[Settlement keeper] -->|settle or refund| Program
+  Pyth[Pyth PriceUpdateV2] --> Program
+  Program["solgo program on devnet"] -->|events| Relayer
+  Relayer -->|history and ranks| App
 ```
- app (Expo + MWA) ──wallet-signed tx──► relayer /v1/sponsor ──co-sign + submit──► solgo program (devnet)
-        ▲                                   keeper ──settle_position / refund_expired──►     │
-        └──────── /v1/history ◄──────── history index ◄──────── program events ◄─────────────┘
-```
 
-- **Program** (`app/anchor/programs/solgo`): positions, treasury PDA, Pyth-checked strike/band pricing caps, permissionless settlement, and refunds when the oracle is stale. See [docs/program.md](docs/program.md).
-- **Relayer** (`services/relayer`): the wallet signs first, then the relayer validates the transaction (SOLGO-only instructions, compute caps, per-wallet rate limit), co-signs as fee payer and submits. Players need **0 SOL for fees**. See [docs/relayer.md](docs/relayer.md).
-- **Keeper**: settles every expired position as soon as Pyth has a price published after expiry. It also liquidates Moonshots early, forfeits unrevealed Lucky spins, and refunds stale-oracle bets.
-- **App** (`app/src/features/solgo`): `data-access/` holds hooks and pure logic, and `ui/` holds presentational components built from the design system in `solgo-design/`.
+- **App** (`app/`): Expo 58 / React Native, MWA, the console and the mode screens.
+- **Relayer** (`services/relayer`): Hono service on Vercel. It accepts only solgo instructions, enforces compute and rate limits, co-signs, and submits. It also serves history and the season leaderboard. The settlement keeper is **not** this serverless function; it is a separate worker.
+- **Keeper**: watches open positions and calls `settle_position` (or `refund_expired`) once a Pyth price published at or after expiry is available. It also liquidates Moonshots early and forfeits unrevealed Lucky spins.
+- **Program** (`app/anchor/programs/solgo`): positions, treasury PDA, pricing caps, permissionless settlement. See [docs/program.md](docs/program.md).
+- **Pyth**: sponsored SOL/USD (and BTC/USD) push feeds. Settlement rejects a price published before expiry, and rejects a wide confidence interval at open.
 
-More detail: [docs/architecture.md](docs/architecture.md).
+More detail: [docs/architecture.md](docs/architecture.md) and [docs/relayer.md](docs/relayer.md).
 
-## Run it
+## Safety
+
+On-chain, not just in the UI:
+
+- Strike, band, multiplier, leverage and duration are bounded in the program. Out-of-range opens are rejected.
+- The treasury must cover a position's max payout at open.
+- Lucky is commit–reveal: `sha256(secret ‖ user ‖ nonce)` is stored first; the reveal must match, wait at least one slot, and land inside a 30s window.
+- Positions close on settle or refund, and rent returns to the player.
+- Stale-oracle rounds can be refunded after a 300s grace window.
+
+In the app: an 18+ gate, a play-money acknowledgement, and a daily loss limit the player chooses at onboarding (enforced in the client, not as an on-chain rule). Every console footer repeats **no cash value · 18+**.
+
+## Links
+
+| | |
+| --- | --- |
+| Program (devnet) | [`FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E`](https://explorer.solana.com/address/FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E?cluster=devnet) |
+| Web | https://solgo-web.vercel.app |
+| Android APK | https://solgo-web.vercel.app/solgo.apk |
+| Relayer health | https://solgo-relayer-sigma.vercel.app/health |
+| Source | This repository (MIT, see `app/LICENSE`) |
+
+## Run locally and test
+
+Keypairs stay **outside** the repo. Never commit them.
 
 **App**
+
 ```bash
 cd app
 pnpm install
-cp .env.example .env            # set EXPO_PUBLIC_RELAYER_URL (or leave empty to pay fees directly)
-pnpm android                    # dev build on a device/emulator with an MWA wallet (set it to devnet)
-npx expo export --platform android   # bundle check
+cp .env.example .env    # set EXPO_PUBLIC_RELAYER_URL, or leave it empty to pay fees yourself
+pnpm android            # dev client, device or emulator, wallet on devnet
+npx expo export --platform android
 ```
 
 **Relayer + keeper**
+
 ```bash
 cd services/relayer
 pnpm install --ignore-workspace
-cp .env.example .env            # FEE_PAYER_KEYPAIR points OUTSIDE the repo; fund it with devnet SOL
-set -a; . ./.env; set +a
-pnpm start                      # :8787 (GET /health, GET /v1/config, POST /v1/sponsor, GET /v1/history)
+cp .env.example .env    # FEE_PAYER_KEYPAIR points outside the repo; fund it with devnet SOL
+pnpm start              # :8787 — /health, /v1/config, /v1/sponsor, /v1/history
 ```
 
-**Program**
+**Program smoke** (local validator or an RPC you pass in):
+
 ```bash
-cd app && pnpm anchor:build && npx -y tsx anchor/scripts/smoke.ts
+cd app
+pnpm anchor:build
+npx -y tsx anchor/scripts/smoke.ts
 ```
 
-**Local end-to-end** (validator, relayer, keeper, six bets, zero-fee check): see [docs/relayer.md](docs/relayer.md#local-end-to-end-test).
+**Devnet gasless check** (spends a little real devnet SOL; opens a sponsored Up/Down and Range and waits for the keeper):
 
-## Built for Ghana 🇬🇭
+```bash
+cd services/relayer
+pnpm devnet:check
+```
 
-- **GH₵ display:** prices and P/L can be shown in cedis at a labelled, display-only fun rate.
-- **Ghana leaderboard (planned):** "Harmattan Season" rankings built from the on-chain history index, alongside Global and Friends.
-- **No SOL needed to start:** sponsored fees mean a new player only needs a wallet. That matters where buying crypto for gas is a real hurdle.
-- **Low-data mode** in the design for patchy mobile data.
+A local end-to-end path (validator, relayer, keeper, sponsored bets) is in [docs/relayer.md](docs/relayer.md#local-end-to-end-test).
 
-## Responsible play
+## Roadmap
 
-The 18+ gate, play-money notice, a loss limit chosen at onboarding, cool-off nudges and a break lock are part of the product design. They aren't afterthoughts.
+- **Phoenix perps**, when that market is available on devnet, as a later mode — not in this build.
+- **Sounds.** The console has a mute key and a preference; audio itself is not shipped yet.
+- **Mainnet**, only with real risk controls: a production key ceremony, a funded insurance budget, tighter loss limits, and a decision about whether PLAY stays play-money. We will not flip a switch and call it done.
+
+## The team
+
+A Ghana student team, building for Seeker and for the Dev3pack Ghana local track.
+
+- [dcablorh](https://github.com/dcablorh) — repository
+- [Royale Alaka](https://github.com/RicheySon) (`RicheySon`) — program, app, relayer and console work on this branch
+
+University and academic details are on our Dev3pack profiles.
 
 ## License
 

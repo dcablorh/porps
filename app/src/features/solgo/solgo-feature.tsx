@@ -21,6 +21,7 @@ import { RELAYER_URL } from './data-access/relayer'
 import { SolgoPositions } from './solgo-positions'
 import { ModeGrid } from './ui/solgo-ui-mode-grid'
 import { Tag } from './ui/solgo-ui-primitives'
+import { reportWalletError } from './data-access/wallet-errors'
 
 const DURATIONS = [
   { label: '1M', secs: 60 },
@@ -74,7 +75,7 @@ export function SolgoFeature() {
       await connect()
       setWalletSheet(false)
     } catch (e) {
-      console.warn('wallet connect failed', e)
+      reportWalletError(e, 'connect')
       setWalletSheet(true)
     }
   }

@@ -6,6 +6,7 @@ import { CandleRecall, CandleShape } from './candle-recall'
 import { dayKey, emptyArcade, LADDER, RECALL_CANDLES, type ArcadeState, type GameId } from './arcade-logic'
 import { loadArcade, recordArcadeRun, runsLeftToday } from './arcade-storage'
 import { TickSniper } from './tick-sniper'
+import { useConsoleLever, useConsolePress, useInConsole } from '../../../console/console-context'
 
 type View_ = 'hub' | 'tick' | 'candle' | 'summary'
 
@@ -38,12 +39,27 @@ export function ArcadeScreen({ onBack }: { onBack?: () => void }) {
   }, [])
 
   const left = runsLeftToday(state)
+  // Console (spec §2): StakeDial is off in Arcade. Hub/summary: PressBar or lever ▲ starts Tick Sniper.
+  const inConsole = useInConsole()
+  const go = view === 'hub' ? () => setView('tick') : view === 'summary' && summary ? () => setView(summary.game) : null
+  useConsolePress(go ? { label: view === 'hub' ? 'PLAY' : 'PLAY AGAIN', pill: view === 'hub' ? 'TICK SNIPER' : summary?.game === 'tick' ? 'TICK SNIPER' : 'CANDLE RECALL', onPress: go } : null)
+  useConsoleLever(go ? { kind: 'momentary', onFire: (p) => (p === 'up' ? go() : undefined) } : null)
   const nextTier = (g: GameId, score: number) => LADDER[g].find((t) => score < t.score)
 
   return (
-    <Stage bg={C.nightPlate}>
-      <TopBar title="ARCADE" onBack={view === 'hub' ? onBack : () => setView('hub')} titleColor={C.hiVisYellow} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12 }}>
+    <Stage bg={inConsole ? C.duskViolet : C.nightPlate}>
+      <TopBar
+        title="ARCADE"
+        onBack={view === 'hub' ? onBack : () => setView('hub')}
+        titleColor={inConsole ? C.inkBlack : C.hiVisYellow}
+        right={inConsole ? <Text style={[mono, { color: C.inkBlack, textAlign: 'right' }]}>{`FREE · ${left} RUN${left === 1 ? '' : 'S'} LEFT`}</Text> : undefined}
+      />
+      {inConsole && view !== 'hub' ? (
+        <View style={{ alignSelf: 'flex-start', marginBottom: 8 }}>
+          <Pill small ghost label="← ARCADE" onPress={() => setView('hub')} />
+        </View>
+      ) : null}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 12, display: inConsole ? 'none' : 'flex' }}>
         <Text style={[mono, { color: C.boneWhite }]}>FREE · SKILL ONLY · NO STAKE</Text>
         <Text style={[mono, { color: C.hiVisYellow }]}>{`${left} RUN${left === 1 ? '' : 'S'} LEFT TODAY`}</Text>
       </View>
