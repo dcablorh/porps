@@ -103,11 +103,11 @@ export function SolgoWebHome() {
         {RELAYER_URL ? (
           <View className="mt-4 flex-row items-center gap-2" accessibilityRole="text">
             <View
-              className={`h-3 w-3 rounded-full border-2 border-ink-black ${relayer.data?.keeper.running ? 'bg-matcha-cream' : 'bg-lilac-shadow'}`}
+              className={`h-3 w-3 rounded-full border-2 border-ink-black ${relayer.data?.ok ? 'bg-matcha-cream' : 'bg-lilac-shadow'}`}
             />
             <Text className="font-mono text-[12px] tracking-[0.04em] text-ink-black">
               {relayer.data
-                ? `GASLESS RELAYER + KEEPER ONLINE · FEES SPONSORED · AUTO-SETTLE ON`
+                ? `GASLESS RELAYER ONLINE · NETWORK FEES SPONSORED`
                 : relayer.isLoading
                   ? 'CHECKING RELAYER…'
                   : 'RELAYER OFFLINE · APP FALLS BACK TO PAYING FEES'}
