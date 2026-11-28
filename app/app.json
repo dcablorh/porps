@@ -3,10 +3,10 @@
     "name": "SOLGO",
     "slug": "solgo",
     "scheme": "solgo",
-    "version": "0.1.0",
-    "icon": "./assets/brand/icon-1024.png",
+    "version": "0.2.0",
+    "icon": "./assets/brand/icon.png",
     "splash": {
-      "image": "./assets/brand/splash-1284x2778.png",
+      "image": "./assets/brand/splash.png",
       "resizeMode": "cover",
       "backgroundColor": "#8584bd"
     },
@@ -15,10 +15,11 @@
     "android": {
       "package": "xyz.solgo.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/brand/adaptive-foreground-1024.png",
-        "backgroundImage": "./assets/brand/adaptive-background-1024.png",
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "backgroundImage": "./assets/brand/adaptive-background.png",
         "backgroundColor": "#8584bd"
-      }
+      },
+      "versionCode": 2
     },
     "ios": {
       "bundleIdentifier": "xyz.solgo.app"
@@ -26,7 +27,7 @@
     "web": {
       "output": "single",
       "bundler": "metro",
-      "favicon": "./assets/brand/icon-1024.png"
+      "favicon": "./assets/brand/icon.png"
     },
     "plugins": [
       [
