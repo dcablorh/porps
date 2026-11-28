@@ -39,7 +39,9 @@ export function SolgoPositions() {
   const settledEntries = history.data ?? []
   const settled = useMemo(() => settledEntries.map(toSettledRow), [settledEntries])
   const stats = useMemo(() => historyStats(settledEntries, now), [settledEntries, now])
-  const cluster = String(chain).includes('devnet') ? '?cluster=devnet' : '?cluster=custom&customUrl=http%3A%2F%2Flocalhost%3A8899'
+  const cluster = String(chain).includes('devnet')
+    ? '?cluster=devnet'
+    : '?cluster=custom&customUrl=http%3A%2F%2Flocalhost%3A8899'
 
   function onSettle(row: LiveBetRow) {
     settleMutation.mutate({ user: row.user as Address, position: row.position as Address, assetIndex: row.assetIndex })
@@ -53,7 +55,9 @@ export function SolgoPositions() {
       onTab={setTab}
       live={live}
       settled={settled}
-      settledNote={hasKeeper ? undefined : 'Settled history comes from the SOLGO relayer (set EXPO_PUBLIC_RELAYER_URL).'}
+      settledNote={
+        hasKeeper ? undefined : 'Settled history comes from the SOLGO relayer (set EXPO_PUBLIC_RELAYER_URL).'
+      }
       autoSettleCopy={hasKeeper ? 'KEEPER SETTLES AT EXPIRY' : 'TAP SETTLE AFTER EXPIRY'}
       onSettle={onSettle}
       settlingKey={settleMutation.isPending ? settleMutation.variables?.position : undefined}

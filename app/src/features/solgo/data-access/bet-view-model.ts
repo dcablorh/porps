@@ -10,7 +10,9 @@ const ASSETS = ['SOL', 'BTC']
 /** Pyth SOL/USD and BTC/USD both use exponent -8. */
 const PRICE_EXPO = 1e-8
 const fmtPrice = (raw: bigint | string | undefined) =>
-  raw === undefined ? '—' : (Number(raw) * PRICE_EXPO).toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 })
+  raw === undefined
+    ? '—'
+    : (Number(raw) * PRICE_EXPO).toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: 2 })
 
 export interface LiveBetRow {
   key: string
@@ -38,13 +40,20 @@ export interface SettledBetRow {
   settleSig?: string
 }
 
-function title(mode: number | undefined, direction: number | undefined, asset: number | undefined, extra: {
-  durationSecs?: number
-  bandPct?: number
-  leverage?: number
-}) {
+function title(
+  mode: number | undefined,
+  direction: number | undefined,
+  asset: number | undefined,
+  extra: {
+    durationSecs?: number
+    bandPct?: number
+    leverage?: number
+  },
+) {
   const a = ASSETS[asset ?? 0] ?? `#${asset}`
-  const dur = extra.durationSecs ? ` · ${extra.durationSecs < 120 ? `${extra.durationSecs}S` : `${Math.round(extra.durationSecs / 60)}M`}` : ''
+  const dur = extra.durationSecs
+    ? ` · ${extra.durationSecs < 120 ? `${extra.durationSecs}S` : `${Math.round(extra.durationSecs / 60)}M`}`
+    : ''
   switch (mode) {
     case 1:
       return `RANGE · ${a}${extra.bandPct ? ` · ±${extra.bandPct.toFixed(2)}%` : dur}`
@@ -57,7 +66,12 @@ function title(mode: number | undefined, direction: number | undefined, asset: n
   }
 }
 
-export function toLiveRow(p: PositionWithAddress, livePrice: number | undefined, nowSecs: number, hasKeeper: boolean): LiveBetRow {
+export function toLiveRow(
+  p: PositionWithAddress,
+  livePrice: number | undefined,
+  nowSecs: number,
+  hasKeeper: boolean,
+): LiveBetRow {
   const expiry = Number(p.expiry)
   const opened = Number(p.openedAt)
   const total = Math.max(1, expiry - opened)
@@ -88,7 +102,8 @@ export function toLiveRow(p: PositionWithAddress, livePrice: number | undefined,
     }
   }
   const maxPayout = (p.stake * p.multiplier) / 10_000n
-  const bandPct = p.mode === 1 && p.openPrice > 0n ? (Number(p.upper - p.lower) / 2 / Number(p.openPrice)) * 100 : undefined
+  const bandPct =
+    p.mode === 1 && p.openPrice > 0n ? (Number(p.upper - p.lower) / 2 / Number(p.openPrice)) * 100 : undefined
   return {
     key: p.address,
     position: p.address,
@@ -149,7 +164,8 @@ export function historyStats(entries: BetHistoryEntry[], nowSecs: number) {
   for (const e of entries) {
     if (e.status === 'WON') won++
     if (e.status === 'LOST') lost++
-    if ((e.settledAt ?? 0) >= dayStart && e.status !== 'REFUNDED') todayNet += BigInt(e.payout ?? '0') - BigInt(e.stake ?? '0')
+    if ((e.settledAt ?? 0) >= dayStart && e.status !== 'REFUNDED')
+      todayNet += BigInt(e.payout ?? '0') - BigInt(e.stake ?? '0')
   }
   let streak = 0
   for (const e of entries) {

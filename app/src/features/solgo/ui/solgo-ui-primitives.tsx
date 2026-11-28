@@ -11,7 +11,9 @@ const tabular = { fontVariant: ['tabular-nums' as const] }
 /** Mono Label Tag: stamped micro label. */
 export function Tag({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return (
-    <Text className={`font-mono text-[12px] leading-none tracking-[0.05em] ${dark ? 'text-bone-white' : 'text-ink-black'}`}>
+    <Text
+      className={`font-mono text-[12px] leading-none tracking-[0.05em] ${dark ? 'text-bone-white' : 'text-ink-black'}`}
+    >
       {children}
     </Text>
   )
@@ -68,7 +70,9 @@ export function StatCard({
 }) {
   const color = tone === 'up' ? 'text-matcha-ink' : tone === 'down' ? 'text-red-ink' : 'text-ink-black'
   return (
-    <View className={`flex-1 rounded-md border-2 border-ink-black p-[10px] ${highlight ? 'bg-hi-vis-yellow' : 'bg-bone-white'}`}>
+    <View
+      className={`flex-1 rounded-md border-2 border-ink-black p-[10px] ${highlight ? 'bg-hi-vis-yellow' : 'bg-bone-white'}`}
+    >
       <Text className="font-mono text-[11px] tracking-[0.06em] text-ink-black">{label}</Text>
       <Text className={`mt-1 font-display text-[28px] font-black leading-none ${color}`} style={tabular}>
         {value}
@@ -100,7 +104,9 @@ export function Segmented<T extends string>({
             accessibilityState={{ selected: on }}
             className={`h-11 flex-1 items-center justify-center rounded-full ${on ? 'border-2 border-ink-black bg-hi-vis-yellow' : ''}`}
           >
-            <Text className={`font-mono text-[13px] font-bold tracking-[0.06em] ${on ? 'text-ink-black' : 'text-bone-white'}`}>
+            <Text
+              className={`font-mono text-[13px] font-bold tracking-[0.06em] ${on ? 'text-ink-black' : 'text-bone-white'}`}
+            >
               {it.label}
             </Text>
           </Pressable>
@@ -111,7 +117,15 @@ export function Segmented<T extends string>({
 }
 
 /** Spec #9 (small variant): 44dp countdown badge. Plain ring until react-native-svg lands with the finals. */
-export function CountdownBadge({ secondsLeft, progress, accent = 'ink' }: { secondsLeft: number; progress: number; accent?: 'ink' | 'magenta' }) {
+export function CountdownBadge({
+  secondsLeft,
+  progress,
+  accent = 'ink',
+}: {
+  secondsLeft: number
+  progress: number
+  accent?: 'ink' | 'magenta'
+}) {
   const m = Math.floor(Math.max(0, secondsLeft) / 60)
   const s = Math.max(0, secondsLeft) % 60
   return (
@@ -130,7 +144,12 @@ export function CountdownBadge({ secondsLeft, progress, accent = 'ink' }: { seco
 
 /** Status pill on live rows (WINNING / LOSING / IN BAND / SETTLING…). */
 export function StatusPill({ label, tone }: { label: string; tone: 'win' | 'lose' | 'band' | 'neutral' }) {
-  const bg = { win: 'bg-matcha-cream', lose: 'bg-firecracker-red', band: 'bg-hi-vis-yellow', neutral: 'bg-paper-shade' }[tone]
+  const bg = {
+    win: 'bg-matcha-cream',
+    lose: 'bg-firecracker-red',
+    band: 'bg-hi-vis-yellow',
+    neutral: 'bg-paper-shade',
+  }[tone]
   const fg = tone === 'lose' ? 'text-bone-white' : 'text-ink-black'
   return (
     <View className={`rounded-full border-2 border-ink-black px-3 py-1.5 ${bg}`}>
@@ -141,10 +160,17 @@ export function StatusPill({ label, tone }: { label: string; tone: 'win' | 'lose
 
 /** Avatar for settled rows: ▲ / ▼ / multiplier. */
 export function ResultAvatar({ glyph, tone }: { glyph: string; tone: 'up' | 'down' | 'lucky' | 'neutral' }) {
-  const bg = { up: 'bg-matcha-cream', down: 'bg-firecracker-red', lucky: 'bg-bubblegum-pink', neutral: 'bg-paper-shade' }[tone]
+  const bg = {
+    up: 'bg-matcha-cream',
+    down: 'bg-firecracker-red',
+    lucky: 'bg-bubblegum-pink',
+    neutral: 'bg-paper-shade',
+  }[tone]
   return (
     <View className={`h-11 w-11 items-center justify-center rounded-full border-2 border-ink-black ${bg}`}>
-      <Text className={`font-ui text-[14px] font-extrabold ${tone === 'down' ? 'text-bone-white' : 'text-ink-black'}`}>{glyph}</Text>
+      <Text className={`font-ui text-[14px] font-extrabold ${tone === 'down' ? 'text-bone-white' : 'text-ink-black'}`}>
+        {glyph}
+      </Text>
     </View>
   )
 }
