@@ -1,0 +1,23 @@
+import type { DialItem } from './detent-dial'
+
+export type ConsoleModeKey = 'updown' | 'range' | 'lucky' | 'moonshot' | 'arcade'
+
+/** ModeDial order (console-spec §4.2). */
+export const CONSOLE_MODES: (DialItem<ConsoleModeKey> & { title: string })[] = [
+  { value: 'updown', label: 'UP/DN', title: 'UP / DOWN' },
+  { value: 'range', label: 'RANGE', title: 'RANGE' },
+  { value: 'lucky', label: 'LUCKY', title: 'LUCKY' },
+  { value: 'moonshot', label: 'MOON', title: 'MOONSHOT' },
+  { value: 'arcade', label: 'ARCADE', title: 'ARCADE' },
+]
+
+export const isConsoleMode = (v: unknown): v is ConsoleModeKey => typeof v === 'string' && CONSOLE_MODES.some((m) => m.value === v)
+
+/** StakeDial detents: 10/25/50/100/250 PLAY = 0.01–0.25 devnet SOL (spec §4.1). */
+export const STAKE_ITEMS: DialItem<number>[] = [10, 25, 50, 100, 250].map((v) => ({ value: v, label: String(v) }))
+
+export const DEFAULT_STAKE: Record<ConsoleModeKey, number> = { updown: 50, range: 25, lucky: 25, moonshot: 25, arcade: 0 }
+/** Lucky plays the 25 PLAY chip only (pays 125 at 5x); no re-spin fee. */
+export const LUCKY_FIXED_STAKE = 25
+/** ≈ 0.00001 SOL fee buffer, in lamports. */
+export const FEE_BUFFER_LAMPORTS = 10_000
