@@ -1,6 +1,8 @@
-# expo-kit-anchor
+# SOLGO app
 
-This is an [Expo](https://expo.dev) project pre-configured with an [Anchor](https://www.anchor-lang.com/) program, [Uniwind](https://uniwind.dev/) for styling, and Solana libraries.
+The SOLGO Expo app and Anchor program. See the [root README](../README.md) for the product, architecture and play-money disclaimer.
+
+It started from the Expo + Anchor + Uniwind template (`create-solana-dapp`).
 
 ## Technologies
 
