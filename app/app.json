@@ -3,7 +3,7 @@
     "name": "SOLGO",
     "slug": "solgo",
     "scheme": "solgo",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "icon": "./assets/brand/icon.png",
     "splash": {
       "image": "./assets/brand/splash.png",
@@ -19,7 +19,7 @@
         "backgroundImage": "./assets/brand/adaptive-background.png",
         "backgroundColor": "#8584bd"
       },
-      "versionCode": 2
+      "versionCode": 3
     },
     "ios": {
       "bundleIdentifier": "xyz.solgo.app"
@@ -38,7 +38,15 @@
         }
       ],
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-audio",
+        {
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ]
     ]
   }
 }
