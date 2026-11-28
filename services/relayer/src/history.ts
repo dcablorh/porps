@@ -203,21 +203,32 @@ export class History {
   }
 
   /** Replay the program's recent transactions (oldest first). */
-  async backfill(rpc: Rpc, limit = 300) {
+  async backfill(rpc: Rpc, limit = 300, budgetMs = Infinity) {
+    const deadline = Date.now() + budgetMs
     const sigs = await rpc.getSignaturesForAddress(SOLGO_PROGRAM_ADDRESS, { limit, commitment: 'confirmed' }).send()
-    for (const s of [...sigs].reverse()) {
-      if (s.err) continue
-      // Public RPCs rate-limit bursts (429); retry a few times so a cold serverless instance converges in one pass.
-      for (let attempt = 1; attempt <= 6; attempt++) {
-        try {
-          await this.ingestSignature(rpc, s.signature)
-          break
-        } catch (e) {
-          log('debug', 'backfill tx failed', { sig: s.signature, attempt, error: String(e) })
-          await new Promise((r) => setTimeout(r, 400 * attempt))
+    // Small worker pool: faster cold starts, still gentle on public RPCs.
+    const queue = [...sigs].reverse().filter((x) => !x.err)
+    let timedOut = false
+    const worker = async () => {
+      for (let s = queue.shift(); s; s = queue.shift()) {
+        if (Date.now() > deadline) {
+          timedOut = true
+          return
+        }
+        // Public RPCs rate-limit bursts (429); retry a few times so a cold serverless instance converges.
+        for (let attempt = 1; attempt <= 6; attempt++) {
+          try {
+            await this.ingestSignature(rpc, s.signature)
+            break
+          } catch (e) {
+            log('debug', 'backfill tx failed', { sig: s.signature, attempt, error: String(e) })
+            await new Promise((r) => setTimeout(r, 400 * attempt))
+          }
         }
       }
     }
+    await Promise.all([worker(), worker(), worker(), worker()])
+    if (timedOut) log('warn', 'history backfill hit its time budget; the rest is retried on the next refresh')
     log('info', 'history backfilled', { signatures: sigs.length, entries: this.entries.size })
   }
 

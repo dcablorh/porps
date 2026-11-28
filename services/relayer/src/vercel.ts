@@ -21,7 +21,7 @@ let inflight: Promise<void> | null = null
 function refresh(): Promise<void> {
   if (Date.now() - refreshedAt < TTL_MS) return Promise.resolve()
   inflight ??= history
-    .backfill(rpc, refreshedAt === 0 ? 300 : 60)
+    .backfill(rpc, refreshedAt === 0 ? 300 : 60, 25_000)
     .then(() => {
       refreshedAt = Date.now()
     })
@@ -41,7 +41,8 @@ async function getApp() {
   const outer = new Hono()
   outer.use('*', async (c, next) => {
     const p = new URL(c.req.url).pathname
-    if (p === '/health' || p.startsWith('/v1/history') || p.startsWith('/v1/leaderboard')) await refresh()
+    if (p.startsWith('/v1/history') || p.startsWith('/v1/leaderboard')) await refresh()
+    else if (p === '/health') void refresh() // never block the health check on chain reads
     await next()
   })
   outer.route('/', inner)
