@@ -1,6 +1,9 @@
 import * as Haptics from 'expo-haptics'
+import { hapticsEnabled } from '../data-access/player-prefs'
 
+// Respects the Haptics toggle (onboarding 3/3, Settings): off means silent everywhere.
 const safe = (fn: () => Promise<void>) => {
+  if (!hapticsEnabled()) return
   fn().catch(() => {})
 }
 export const hSelect = () => safe(() => Haptics.selectionAsync())
