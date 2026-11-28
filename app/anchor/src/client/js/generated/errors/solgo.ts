@@ -57,6 +57,24 @@ export const SOLGO_ERROR__FEE_TOO_HIGH = 0x1782 // 6018
 export const SOLGO_ERROR__BAD_CONFIG = 0x1783 // 6019
 /** Overflow: overflow */
 export const SOLGO_ERROR__OVERFLOW = 0x1784 // 6020
+/** BadLeverage: leverage not in the allowed steps */
+export const SOLGO_ERROR__BAD_LEVERAGE = 0x1785 // 6021
+/** TreasuryTooSmall: treasury cannot cover the max payout */
+export const SOLGO_ERROR__TREASURY_TOO_SMALL = 0x1786 // 6022
+/** PriceAccountMismatch: price account is not the pinned feed account */
+export const SOLGO_ERROR__PRICE_ACCOUNT_MISMATCH = 0x1787 // 6023
+/** WrongMode: wrong position mode for this instruction */
+export const SOLGO_ERROR__WRONG_MODE = 0x1788 // 6024
+/** NotPendingReveal: position is not waiting for a reveal */
+export const SOLGO_ERROR__NOT_PENDING_REVEAL = 0x1789 // 6025
+/** RevealWindowOver: reveal window has passed */
+export const SOLGO_ERROR__REVEAL_WINDOW_OVER = 0x178a // 6026
+/** BadReveal: reveal does not match the commitment */
+export const SOLGO_ERROR__BAD_REVEAL = 0x178b // 6027
+/** RevealTooEarly: no slot hash after the commit slot yet */
+export const SOLGO_ERROR__REVEAL_TOO_EARLY = 0x178c // 6028
+/** NotRevealed: lucky position not revealed yet */
+export const SOLGO_ERROR__NOT_REVEALED = 0x178d // 6029
 
 export type SolgoError =
   | typeof SOLGO_ERROR__ALREADY_SETTLED
@@ -65,21 +83,30 @@ export type SolgoError =
   | typeof SOLGO_ERROR__BAD_CONFIG
   | typeof SOLGO_ERROR__BAD_DIRECTION
   | typeof SOLGO_ERROR__BAD_DURATION
+  | typeof SOLGO_ERROR__BAD_LEVERAGE
   | typeof SOLGO_ERROR__BAD_MODE
   | typeof SOLGO_ERROR__BAD_MULTIPLIER
+  | typeof SOLGO_ERROR__BAD_REVEAL
   | typeof SOLGO_ERROR__BAD_STAKE
   | typeof SOLGO_ERROR__FEED_MISMATCH
   | typeof SOLGO_ERROR__FEE_TOO_HIGH
   | typeof SOLGO_ERROR__GRACE_NOT_OVER
+  | typeof SOLGO_ERROR__NOT_PENDING_REVEAL
+  | typeof SOLGO_ERROR__NOT_REVEALED
   | typeof SOLGO_ERROR__NOT_YET_EXPIRED
   | typeof SOLGO_ERROR__ORACLE_ALIVE
   | typeof SOLGO_ERROR__OVERFLOW
   | typeof SOLGO_ERROR__PAUSED
+  | typeof SOLGO_ERROR__PRICE_ACCOUNT_MISMATCH
   | typeof SOLGO_ERROR__PRICE_TOO_VAGUE
+  | typeof SOLGO_ERROR__REVEAL_TOO_EARLY
+  | typeof SOLGO_ERROR__REVEAL_WINDOW_OVER
   | typeof SOLGO_ERROR__STALE_PRICE
   | typeof SOLGO_ERROR__TOO_MANY_ASSETS
+  | typeof SOLGO_ERROR__TREASURY_TOO_SMALL
   | typeof SOLGO_ERROR__UNAUTHORIZED
   | typeof SOLGO_ERROR__UNKNOWN_ASSET
+  | typeof SOLGO_ERROR__WRONG_MODE
 
 let solgoErrorMessages: Record<SolgoError, string> | undefined
 if (process.env['NODE_ENV'] !== 'production') {
@@ -90,21 +117,30 @@ if (process.env['NODE_ENV'] !== 'production') {
     [SOLGO_ERROR__BAD_CONFIG]: `bad config`,
     [SOLGO_ERROR__BAD_DIRECTION]: `bad direction`,
     [SOLGO_ERROR__BAD_DURATION]: `duration outside allowed bounds`,
+    [SOLGO_ERROR__BAD_LEVERAGE]: `leverage not in the allowed steps`,
     [SOLGO_ERROR__BAD_MODE]: `bad mode`,
     [SOLGO_ERROR__BAD_MULTIPLIER]: `multiplier outside allowed bounds`,
+    [SOLGO_ERROR__BAD_REVEAL]: `reveal does not match the commitment`,
     [SOLGO_ERROR__BAD_STAKE]: `stake outside allowed bounds`,
     [SOLGO_ERROR__FEED_MISMATCH]: `price update is for a different feed`,
     [SOLGO_ERROR__FEE_TOO_HIGH]: `fee too high`,
     [SOLGO_ERROR__GRACE_NOT_OVER]: `refund grace period not over`,
+    [SOLGO_ERROR__NOT_PENDING_REVEAL]: `position is not waiting for a reveal`,
+    [SOLGO_ERROR__NOT_REVEALED]: `lucky position not revealed yet`,
     [SOLGO_ERROR__NOT_YET_EXPIRED]: `position not yet expired`,
     [SOLGO_ERROR__ORACLE_ALIVE]: `oracle still alive, no refund`,
     [SOLGO_ERROR__OVERFLOW]: `overflow`,
     [SOLGO_ERROR__PAUSED]: `platform is paused`,
+    [SOLGO_ERROR__PRICE_ACCOUNT_MISMATCH]: `price account is not the pinned feed account`,
     [SOLGO_ERROR__PRICE_TOO_VAGUE]: `price confidence too wide`,
+    [SOLGO_ERROR__REVEAL_TOO_EARLY]: `no slot hash after the commit slot yet`,
+    [SOLGO_ERROR__REVEAL_WINDOW_OVER]: `reveal window has passed`,
     [SOLGO_ERROR__STALE_PRICE]: `price too stale`,
     [SOLGO_ERROR__TOO_MANY_ASSETS]: `too many assets`,
+    [SOLGO_ERROR__TREASURY_TOO_SMALL]: `treasury cannot cover the max payout`,
     [SOLGO_ERROR__UNAUTHORIZED]: `unauthorized`,
     [SOLGO_ERROR__UNKNOWN_ASSET]: `unknown asset index`,
+    [SOLGO_ERROR__WRONG_MODE]: `wrong position mode for this instruction`,
   }
 }
 

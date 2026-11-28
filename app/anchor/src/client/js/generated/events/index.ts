@@ -7,6 +7,7 @@
  */
 
 export * from './initialized'
+export * from './luckyRevealed'
 export * from './positionOpened'
 export * from './positionRefunded'
 export * from './positionSettled'

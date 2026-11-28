@@ -44,26 +44,38 @@ import {
 } from '../accounts'
 import {
   getInitializeInstructionAsync,
+  getOpenLuckyInstructionAsync,
+  getOpenMoonshotInstructionAsync,
   getOpenPositionInstructionAsync,
   getRefundExpiredInstructionAsync,
+  getRevealLuckyInstruction,
   getSettlePositionInstructionAsync,
   getUpdateConfigInstructionAsync,
   getUpsertAssetInstructionAsync,
   parseInitializeInstruction,
+  parseOpenLuckyInstruction,
+  parseOpenMoonshotInstruction,
   parseOpenPositionInstruction,
   parseRefundExpiredInstruction,
+  parseRevealLuckyInstruction,
   parseSettlePositionInstruction,
   parseUpdateConfigInstruction,
   parseUpsertAssetInstruction,
   type InitializeAsyncInput,
+  type OpenLuckyAsyncInput,
+  type OpenMoonshotAsyncInput,
   type OpenPositionAsyncInput,
   type ParsedInitializeInstruction,
+  type ParsedOpenLuckyInstruction,
+  type ParsedOpenMoonshotInstruction,
   type ParsedOpenPositionInstruction,
   type ParsedRefundExpiredInstruction,
+  type ParsedRevealLuckyInstruction,
   type ParsedSettlePositionInstruction,
   type ParsedUpdateConfigInstruction,
   type ParsedUpsertAssetInstruction,
   type RefundExpiredAsyncInput,
+  type RevealLuckyInput,
   type SettlePositionAsyncInput,
   type UpdateConfigAsyncInput,
   type UpsertAssetAsyncInput,
@@ -106,6 +118,7 @@ export function identifySolgoAccount(account: { data: ReadonlyUint8Array } | Rea
 
 export enum SolgoEvent {
   Initialized,
+  LuckyRevealed,
   PositionOpened,
   PositionRefunded,
   PositionSettled,
@@ -121,6 +134,15 @@ export function identifySolgoEvent(event: { data: ReadonlyUint8Array } | Readonl
     )
   ) {
     return SolgoEvent.Initialized
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(new Uint8Array([235, 100, 216, 126, 150, 207, 189, 11])),
+      0,
+    )
+  ) {
+    return SolgoEvent.LuckyRevealed
   }
   if (
     containsBytes(
@@ -154,8 +176,11 @@ export function identifySolgoEvent(event: { data: ReadonlyUint8Array } | Readonl
 
 export enum SolgoInstruction {
   Initialize,
+  OpenLucky,
+  OpenMoonshot,
   OpenPosition,
   RefundExpired,
+  RevealLucky,
   SettlePosition,
   UpdateConfig,
   UpsertAsset,
@@ -177,6 +202,24 @@ export function identifySolgoInstruction(
   if (
     containsBytes(
       data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(new Uint8Array([148, 231, 7, 19, 57, 137, 154, 129])),
+      0,
+    )
+  ) {
+    return SolgoInstruction.OpenLucky
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(new Uint8Array([74, 98, 158, 49, 235, 196, 184, 92])),
+      0,
+    )
+  ) {
+    return SolgoInstruction.OpenMoonshot
+  }
+  if (
+    containsBytes(
+      data,
       fixEncoderSize(getBytesEncoder(), 8).encode(new Uint8Array([135, 128, 47, 77, 15, 152, 240, 49])),
       0,
     )
@@ -191,6 +234,15 @@ export function identifySolgoInstruction(
     )
   ) {
     return SolgoInstruction.RefundExpired
+  }
+  if (
+    containsBytes(
+      data,
+      fixEncoderSize(getBytesEncoder(), 8).encode(new Uint8Array([2, 136, 110, 115, 44, 208, 101, 1])),
+      0,
+    )
+  ) {
+    return SolgoInstruction.RevealLucky
   }
   if (
     containsBytes(
@@ -227,8 +279,11 @@ export function identifySolgoInstruction(
 
 export type ParsedSolgoInstruction<TProgram extends string = 'FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E'> =
   | ({ instructionType: SolgoInstruction.Initialize } & ParsedInitializeInstruction<TProgram>)
+  | ({ instructionType: SolgoInstruction.OpenLucky } & ParsedOpenLuckyInstruction<TProgram>)
+  | ({ instructionType: SolgoInstruction.OpenMoonshot } & ParsedOpenMoonshotInstruction<TProgram>)
   | ({ instructionType: SolgoInstruction.OpenPosition } & ParsedOpenPositionInstruction<TProgram>)
   | ({ instructionType: SolgoInstruction.RefundExpired } & ParsedRefundExpiredInstruction<TProgram>)
+  | ({ instructionType: SolgoInstruction.RevealLucky } & ParsedRevealLuckyInstruction<TProgram>)
   | ({ instructionType: SolgoInstruction.SettlePosition } & ParsedSettlePositionInstruction<TProgram>)
   | ({ instructionType: SolgoInstruction.UpdateConfig } & ParsedUpdateConfigInstruction<TProgram>)
   | ({ instructionType: SolgoInstruction.UpsertAsset } & ParsedUpsertAssetInstruction<TProgram>)
@@ -242,6 +297,14 @@ export function parseSolgoInstruction<TProgram extends string>(
       assertIsInstructionWithAccounts(instruction)
       return { instructionType: SolgoInstruction.Initialize, ...parseInitializeInstruction(instruction) }
     }
+    case SolgoInstruction.OpenLucky: {
+      assertIsInstructionWithAccounts(instruction)
+      return { instructionType: SolgoInstruction.OpenLucky, ...parseOpenLuckyInstruction(instruction) }
+    }
+    case SolgoInstruction.OpenMoonshot: {
+      assertIsInstructionWithAccounts(instruction)
+      return { instructionType: SolgoInstruction.OpenMoonshot, ...parseOpenMoonshotInstruction(instruction) }
+    }
     case SolgoInstruction.OpenPosition: {
       assertIsInstructionWithAccounts(instruction)
       return { instructionType: SolgoInstruction.OpenPosition, ...parseOpenPositionInstruction(instruction) }
@@ -249,6 +312,10 @@ export function parseSolgoInstruction<TProgram extends string>(
     case SolgoInstruction.RefundExpired: {
       assertIsInstructionWithAccounts(instruction)
       return { instructionType: SolgoInstruction.RefundExpired, ...parseRefundExpiredInstruction(instruction) }
+    }
+    case SolgoInstruction.RevealLucky: {
+      assertIsInstructionWithAccounts(instruction)
+      return { instructionType: SolgoInstruction.RevealLucky, ...parseRevealLuckyInstruction(instruction) }
     }
     case SolgoInstruction.SettlePosition: {
       assertIsInstructionWithAccounts(instruction)
@@ -289,6 +356,14 @@ export type SolgoPluginInstructions = {
     input: InitializeAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getInitializeInstructionAsync> & SelfPlanAndSendFunctions
+  openLucky: (
+    input: OpenLuckyAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getOpenLuckyInstructionAsync> & SelfPlanAndSendFunctions
+  openMoonshot: (
+    input: OpenMoonshotAsyncInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getOpenMoonshotInstructionAsync> & SelfPlanAndSendFunctions
   openPosition: (
     input: OpenPositionAsyncInput,
     config?: { programAddress?: Address | HasAddress },
@@ -297,6 +372,10 @@ export type SolgoPluginInstructions = {
     input: RefundExpiredAsyncInput,
     config?: { programAddress?: Address | HasAddress },
   ) => ReturnType<typeof getRefundExpiredInstructionAsync> & SelfPlanAndSendFunctions
+  revealLucky: (
+    input: RevealLuckyInput,
+    config?: { programAddress?: Address | HasAddress },
+  ) => ReturnType<typeof getRevealLuckyInstruction> & SelfPlanAndSendFunctions
   settlePosition: (
     input: SettlePositionAsyncInput,
     config?: { programAddress?: Address | HasAddress },
@@ -337,6 +416,20 @@ export function solgoProgram(config: { programAddress?: Address | HasAddress } =
                 programAddress: instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),
+          openLucky: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getOpenLuckyInstructionAsync(input, {
+                programAddress: instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          openMoonshot: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getOpenMoonshotInstructionAsync(input, {
+                programAddress: instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
           openPosition: (input, instructionConfig) =>
             addSelfPlanAndSendFunctions(
               client,
@@ -348,6 +441,13 @@ export function solgoProgram(config: { programAddress?: Address | HasAddress } =
             addSelfPlanAndSendFunctions(
               client,
               getRefundExpiredInstructionAsync(input, {
+                programAddress: instructionConfig?.programAddress ?? config.programAddress,
+              }),
+            ),
+          revealLucky: (input, instructionConfig) =>
+            addSelfPlanAndSendFunctions(
+              client,
+              getRevealLuckyInstruction(input, {
                 programAddress: instructionConfig?.programAddress ?? config.programAddress,
               }),
             ),

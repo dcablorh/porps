@@ -106,8 +106,10 @@ export type RefundExpiredAsyncInput<
   TAccountPriceUpdate extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
+  /** and the position's rent when it is closed. */
   user: TAccountUser
   config?: TAccountConfig
+  /** Closed on settle/refund; rent goes back to the player. */
   position: TAccountPosition
   treasury?: TAccountTreasury
   priceUpdate: TAccountPriceUpdate
@@ -206,8 +208,10 @@ export type RefundExpiredInput<
   TAccountPriceUpdate extends InstructionAccountInput = InstructionAccountInput,
   TAccountSystemProgram extends InstructionAccountInput = InstructionAccountInput,
 > = {
+  /** and the position's rent when it is closed. */
   user: TAccountUser
   config: TAccountConfig
+  /** Closed on settle/refund; rent goes back to the player. */
   position: TAccountPosition
   treasury: TAccountTreasury
   priceUpdate: TAccountPriceUpdate
@@ -296,8 +300,10 @@ export type ParsedRefundExpiredInstruction<
 > = {
   programAddress: Address<TProgram>
   accounts: {
+    /** and the position's rent when it is closed. */
     user: TAccountMetas[0]
     config: TAccountMetas[1]
+    /** Closed on settle/refund; rent goes back to the player. */
     position: TAccountMetas[2]
     treasury: TAccountMetas[3]
     priceUpdate: TAccountMetas[4]

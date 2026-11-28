@@ -7,8 +7,11 @@
  */
 
 export * from './initialize'
+export * from './openLucky'
+export * from './openMoonshot'
 export * from './openPosition'
 export * from './refundExpired'
+export * from './revealLucky'
 export * from './settlePosition'
 export * from './updateConfig'
 export * from './upsertAsset'
