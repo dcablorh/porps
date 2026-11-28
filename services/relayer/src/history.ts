@@ -75,6 +75,24 @@ export class History {
     if (file) setInterval(() => this.flush(), 5_000).unref()
   }
 
+  /** Net PLAY per wallet from settled bets (refunds excluded), ranked. Used by GET /v1/leaderboard. */
+  leaderboard(sinceSecs = 0, limit = 50) {
+    const by = new Map<string, { wallet: string; net: bigint; wins: number; losses: number; rounds: number }>()
+    for (const e of this.entries.values()) {
+      if (!e.user || (e.status !== 'WON' && e.status !== 'LOST') || (e.settledAt ?? 0) < sinceSecs) continue
+      const r = by.get(e.user) ?? { wallet: e.user, net: 0n, wins: 0, losses: 0, rounds: 0 }
+      r.net += BigInt(e.payout ?? '0') - BigInt(e.stake ?? '0')
+      r.rounds++
+      if (e.status === 'WON') r.wins++
+      else r.losses++
+      by.set(e.user, r)
+    }
+    return [...by.values()]
+      .sort((a, b) => (a.net === b.net ? b.rounds - a.rounds : a.net > b.net ? -1 : 1))
+      .slice(0, limit)
+      .map((r) => ({ wallet: r.wallet, netLamports: r.net.toString(), wins: r.wins, losses: r.losses, rounds: r.rounds }))
+  }
+
   private entry(position: Address): HistoryEntry {
     let e = this.entries.get(position)
     if (!e) {

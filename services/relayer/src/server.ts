@@ -77,6 +77,12 @@ export function createServer(feePayer: KeyPairSigner, keeper?: Keeper, history?:
     return c.json({ user, entries: history ? history.forUser(user as never, limit) : [] })
   })
 
+  /** Ghana-season ranks by net P&L, from the same event index (lets the web build skip RPC scans). */
+  app.get('/v1/leaderboard', (c) => {
+    const since = Number(c.req.query('since') ?? 0) || 0
+    return c.json({ since, rows: history ? history.leaderboard(since) : [] })
+  })
+
   app.post('/v1/sponsor', async (c) => {
     let body: { transaction?: string }
     try {
