@@ -13,6 +13,7 @@ import { playToLamports } from './play-units'
 import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from './pricing'
 import { usePythPrice } from './use-pyth-price'
 import { MODE_UPDOWN, useSolgoProgram } from './use-solgo-program'
+import { reportWalletError } from './wallet-errors'
 
 export interface ClassicBetInput {
   mode: number
@@ -43,6 +44,7 @@ export function useClassicBet() {
     try {
       await connect()
     } catch (e) {
+      reportWalletError(e, 'connect')
       setConnectError(e)
     }
   }

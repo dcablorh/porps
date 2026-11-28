@@ -11,6 +11,7 @@ import { C, F } from '../solgo/modes/tokens'
 import { Card, Pill, Stage, Tag, TopBar } from '../solgo/modes/ui'
 import { SolgoPositions } from '../solgo/solgo-positions'
 import { PlaySettingsCard } from '../solgo/ui/solgo-ui-limit'
+import { reportWalletError } from '../solgo/data-access/wallet-errors'
 
 const backToPlay = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -45,7 +46,7 @@ export function SettingsScreen() {
           </View>
         </View>
         <View style={{ marginTop: 12 }}>
-          <Pill label={account ? 'DISCONNECT WALLET' : 'CONNECT WALLET'} onPress={() => void (account ? disconnect() : connect()).catch(() => undefined)} />
+          <Pill label={account ? 'DISCONNECT WALLET' : 'CONNECT WALLET'} onPress={() => void (account ? disconnect() : connect()).catch((e) => reportWalletError(e, account ? 'disconnect' : 'connect'))} />
         </View>
       </Card>
       <View style={{ alignItems: 'center' }}>

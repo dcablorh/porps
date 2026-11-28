@@ -31,6 +31,7 @@ import { formatPlay, formatUsd, mmss, playToLamports } from './units'
 import { Card, Chips, Display, ErrorLine, GhsNotice, IndicativeAmount, NoticeLine, Pill, Plate, PressButton, Segmented, Stage, Tag, TopBar } from './ui'
 import { useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake, useInConsole } from '../../console/console-context'
 import { alreadySettled, useFeeBps, useOnChainPrice, usePositionOutcome, useSettleNow, useWatchPosition } from './use-mode-chain'
+import { reportWalletError } from '../data-access/wallet-errors'
 
 const STAKES = [10, 25, 50, 100, 250]
 const DURATIONS = [
@@ -187,6 +188,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
       try {
         await connect()
       } catch (e) {
+        reportWalletError(e, 'connect')
         setError(e)
       }
       return
