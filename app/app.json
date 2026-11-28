@@ -46,7 +46,8 @@
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }
-      ]
+      ],
+      "./plugins/with-mwa-queries.js"
     ]
   }
 }
