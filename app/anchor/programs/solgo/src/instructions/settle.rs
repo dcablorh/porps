@@ -57,10 +57,8 @@ pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Resu
         return refund(ctx.accounts);
     }
     let price = price?;
-    require!(
-        price.publish_time >= position.expiry - asset.max_staleness_secs as i64,
-        SolgoError::StalePrice
-    );
+    // Settle only against a price published at or after expiry.
+    require!(price.publish_time >= position.expiry, SolgoError::StalePrice);
 
     let won = match position.mode {
         MODE_UPDOWN => {

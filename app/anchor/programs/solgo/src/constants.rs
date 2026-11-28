@@ -18,3 +18,11 @@ pub const MAX_ASSETS: usize = 8;
 pub const CONFIG_SEED: &[u8] = b"config";
 pub const TREASURY_SEED: &[u8] = b"treasury";
 pub const POSITION_SEED: &[u8] = b"position";
+
+/// UpDown: strike must be within 2% of the live price, multiplier <= 1.90x.
+pub const MAX_STRIKE_OFFSET_BPS: u64 = 200;
+pub const UPDOWN_MAX_MULTIPLIER: u64 = 19_000;
+/// Range pricing: 95% return-to-player, win probability clamped to [8%, 90%].
+pub const RANGE_RTP_BPS: u64 = 9_500;
+pub const RANGE_MIN_P_BPS: u64 = 800;
+pub const RANGE_MAX_P_BPS: u64 = 9_000;

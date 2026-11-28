@@ -87,13 +87,33 @@ pub fn handle_open_position(
         SolgoError::PriceTooVague
     );
 
+    // Bounds must be consistent with the live price and the multiplier must be
+    // within the on-chain pricing cap, so no bet is a guaranteed win.
+    let open_price = price.price;
+    require!(open_price > 0, SolgoError::BadBounds);
     match mode {
         MODE_UPDOWN => {
             require!(direction <= 1, SolgoError::BadDirection);
             require!(strike > 0, SolgoError::BadBounds);
+            // UP needs strike >= price, DOWN needs strike <= price, and the
+            // threshold may not sit more than MAX_STRIKE_OFFSET_BPS away.
+            if direction == 0 {
+                require!(strike >= open_price, SolgoError::BadBounds);
+            } else {
+                require!(strike <= open_price, SolgoError::BadBounds);
+            }
+            let offset_bps = bps_of(strike.abs_diff(open_price), open_price)?;
+            require!(offset_bps <= MAX_STRIKE_OFFSET_BPS, SolgoError::BadBounds);
+            require!(multiplier <= UPDOWN_MAX_MULTIPLIER, SolgoError::BadMultiplier);
         }
         MODE_RANGE => {
             require!(lower > 0 && upper > lower, SolgoError::BadBounds);
+            require!(lower <= open_price && open_price <= upper, SolgoError::BadBounds);
+            let half_width_bps = bps_of(upper.abs_diff(lower) / 2, open_price)?;
+            require!(
+                multiplier <= range_max_multiplier(half_width_bps),
+                SolgoError::BadMultiplier
+            );
         }
         _ => return err!(SolgoError::BadMode),
     }
@@ -139,4 +159,21 @@ pub fn handle_open_position(
         expiry: position.expiry,
     });
     Ok(())
+}
+
+/// `part` as basis points of `whole` (whole > 0).
+fn bps_of(part: u64, whole: i64) -> Result<u64> {
+    let v = (part as u128)
+        .checked_mul(10_000)
+        .ok_or(SolgoError::Overflow)?
+        / whole.unsigned_abs() as u128;
+    u64::try_from(v).map_err(|_| error!(SolgoError::Overflow))
+}
+
+/// Range pricing cap, mirroring the app: win probability p ~= 0.055 per 1% of
+/// half-width (5.5 bps of p per bps of width), clamped to [8%, 90%];
+/// max multiplier = (1 - house edge) / p, in 1e4 units.
+pub fn range_max_multiplier(half_width_bps: u64) -> u64 {
+    let p_bps = (half_width_bps.saturating_mul(11) / 2).clamp(RANGE_MIN_P_BPS, RANGE_MAX_P_BPS);
+    RANGE_RTP_BPS * 10_000 / p_bps
 }
