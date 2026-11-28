@@ -29,6 +29,8 @@ import { DetentDial } from './detent-dial'
 import { PressKey, RoundKey } from './keys'
 import { useReduceMotion } from './motion'
 import { SwitchLever } from './switch-lever'
+import { DeckSheen, TiltProvider, useDeviceTilt } from './tilt'
+import { TILT_DEG, TILT_PARALLAX_DP } from './tilt-math'
 
 const ScreenBody = memo(function ScreenBody({ children }: { children: ReactNode }) {
   return <View style={{ flex: 1 }}>{children}</View>
@@ -87,6 +89,21 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   }, [prefsState.loaded, prefs.sounds, prefs.lowData])
   const reduce = useReduceMotion()
   const fx = useResultFx(!lowData && !reduce)
+  // Accelerometer tilt (row 13b): visual only; off on Low-data and reduce-motion.
+  const { tilt, touchProps } = useDeviceTilt(!lowData && !reduce)
+  const tiltStyle = {
+    transform: [
+      { perspective: 1100 },
+      { rotateX: tilt.pitch.interpolate({ inputRange: [-1, 1], outputRange: [`${-TILT_DEG}deg`, `${TILT_DEG}deg`] }) },
+      { rotateY: tilt.roll.interpolate({ inputRange: [-1, 1], outputRange: [`${-TILT_DEG}deg`, `${TILT_DEG}deg`] }) },
+    ],
+  }
+  const parallax = {
+    transform: [
+      { translateX: tilt.roll.interpolate({ inputRange: [-1, 1], outputRange: [TILT_PARALLAX_DP, -TILT_PARALLAX_DP] }) },
+      { translateY: tilt.pitch.interpolate({ inputRange: [-1, 1], outputRange: [-TILT_PARALLAX_DP, TILT_PARALLAX_DP] }) },
+    ],
+  }
   const balance = useBalanceQuery()
   const price = useOnChainPrice()
   const config = useFeeBps()
@@ -129,10 +146,14 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   return (
     <ConsoleThemeProvider theme={DEFAULT_CONSOLE_THEME}>
       <View style={{ flex: 1, backgroundColor: C.duskViolet, overflow: 'hidden' }} testID={`console-${mode}`}>
+        <TiltProvider tilt={tilt}>
+        <Animated.View style={[StyleSheet.absoluteFill, tiltStyle]} {...touchProps}>
         <Animated.View style={[StyleSheet.absoluteFill, fx.style]}>
           <ConsoleShell g={g} lowData={lowData} />
+          {!lowData && !reduce ? <DeckSheen left={g.fx + 8} top={g.deckY + 8} width={g.fw - 16} height={g.bb - g.deckY - 16} radius={16} /> : null}
 
           <View style={[s.screen, { left: g.screen.x, top: g.screen.y, width: g.screen.w, height: g.screen.h, borderRadius: g.screen.r }]}>
+            <Animated.View style={[{ flex: 1 }, parallax]}>
             <View style={s.header}>
               <Text style={s.wordmark}>SOLGO</Text>
               {preview !== modeIndex ? (
@@ -162,6 +183,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
                 </ScreenBody>
               </Animated.View>
             </ConsoleProvider>
+            </Animated.View>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(26,26,26,0.25)', opacity: fx.veil }]} />
           </View>
 
@@ -228,6 +250,8 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
             }}
           />
         </Animated.View>
+        </Animated.View>
+        </TiltProvider>
 
         <ConsoleMenu visible={menu} onClose={() => setMenu(false)} />
         <StatusBar style="dark" />

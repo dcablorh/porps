@@ -5,15 +5,29 @@
  */
 import { useRef, type ReactNode } from 'react'
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native'
-import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
+import Svg, { Circle, Defs, Line, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { hKeyLight, hKeyMedium, hSoft, hWarn } from '../solgo/modes/haptic'
 import { sfx, type SfxCue } from '../solgo/modes/sfx'
 import { useConsoleTheme, type Tone } from './console-theme'
 import { useReduceMotion } from './motion'
+import { useTilt } from './tilt'
 
 const SINK = { damping: 15, stiffness: 900, mass: 0.4 }
 const RISE = { damping: 12, stiffness: 700, mass: 0.4 }
 const INK = '#1a1a1a'
+
+/** Specular highlight of a domed key. With tilt it slides a few dp the way a real gloss would; static otherwise. */
+function KeyGloss({ left, top, w, h, rotate = 0, dx, dy }: { left: number; top: number; w: number; h: number; rotate?: number; dx: number; dy: number }) {
+  const tilt = useTilt()
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const transform: any[] = []
+  if (tilt) {
+    transform.push({ translateX: tilt.roll.interpolate({ inputRange: [-1, 1], outputRange: [-dx, dx] }) })
+    transform.push({ translateY: tilt.pitch.interpolate({ inputRange: [-1, 1], outputRange: [dy, -dy] }) })
+  }
+  if (rotate) transform.push({ rotate: `${rotate}deg` })
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', left, top, width: w, height: h, borderRadius: h / 2, backgroundColor: '#fff', opacity: 0.6, transform }} />
+}
 
 function useKeySink(instant: boolean) {
   const p = useRef(new Animated.Value(0)).current
@@ -110,10 +124,10 @@ export function PressKey(props: PressKeyProps) {
           {t.domed && !props.lowData ? (
             <>
               <Rect x={1.25} y={1.25} width={W - 2.5} height={r.h - 2.5} rx={rr} fill={`url(#${gid})`} />
-              <Rect x={rr * 0.6} y={7} width={W * 0.42} height={6} rx={3} fill="#fff" fillOpacity={0.6} />
             </>
           ) : null}
         </Svg>
+        {t.domed && !props.lowData ? <KeyGloss left={rr * 0.6} top={7} w={W * 0.42} h={6} dx={W * 0.06} dy={1.5} /> : null}
         <View style={s.pillRow}>
           {busy ? <ActivityIndicator color={t.press.disabledLabel} /> : null}
           <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={[s.label, { fontSize: labelSize, color: off ? t.press.disabledLabel : t.press.glyph }]}>
@@ -169,12 +183,10 @@ export function RoundKey(props: RoundKeyProps) {
           {t.domed && !props.lowData ? (
             <>
               <Circle cx={c} cy={c} r={k.r} fill={`url(#${gid})`} />
-              <G rotation={-30} originX={c - k.r * 0.32} originY={c - k.r * 0.42}>
-                <Ellipse cx={c - k.r * 0.32} cy={c - k.r * 0.42} rx={k.r * 0.32} ry={k.r * 0.18} fill="#fff" fillOpacity={0.6} />
-              </G>
             </>
           ) : null}
         </Svg>
+        {t.domed && !props.lowData ? <KeyGloss left={c - k.r * 0.64} top={c - k.r * 0.6} w={k.r * 0.64} h={k.r * 0.36} rotate={-30} dx={k.r * 0.16} dy={k.r * 0.1} /> : null}
         <Text style={[s.glyph, { color: tone.glyph }]}>{glyph}</Text>
         {props.children}
       </Animated.View>

@@ -95,5 +95,18 @@ if (!process.env.SKIP_INTERACT) {
   await send('Runtime.evaluate', { expression: `localStorage.removeItem('solgo.onboarding.v1')` })
   console.log('lowdata shot written')
 }
+// Tilt (preview-only hook window.__solgoTilt(roll, pitch), ±1 = full ±0.3 g): sheen, key gloss, parallax, ±3° perspective.
+{
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 3, mobile: false })
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(5000)
+  for (const [name, roll, pitch] of [['right-down', 1, -0.6], ['left-up', -1, 0.6]]) {
+    await send('Runtime.evaluate', { expression: `window.__solgoTilt && window.__solgoTilt(${roll}, ${pitch})` })
+    await sleep(500)
+    const shot = await send('Page.captureScreenshot', { format: 'png' })
+    writeFileSync(`${out}/tilt-${name}-360x800.png`, Buffer.from(shot.result.data, 'base64'))
+  }
+  console.log('tilt shots written')
+}
 ws.close()
 chrome.kill()
