@@ -7,6 +7,7 @@ from PIL import Image
 shots = sys.argv[1] if len(sys.argv) > 1 else '/workspace/solgo-console-shots/v2'
 mock = '/workspace/solgo-design/mockups/console'
 pairs = [(f'console-{m}-360x800@3x.png', f'console-{m}-360x800.png') for m in ['updown', 'range', 'lucky', 'moonshot', 'arcade']]
+pairs.append(('console-updown-lowdata-360x800@3x.png', 'console-updown-lowdata-360x800.png'))
 pairs.append(('console-updown-seeker-1080x2400.png', 'console-updown-seeker-1080x2400.png'))
 for mk, ours in pairs:
     a, b = Image.open(f'{mock}/{mk}').convert('RGB'), Image.open(f'{shots}/{ours}').convert('RGB')

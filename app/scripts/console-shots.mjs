@@ -69,8 +69,10 @@ if (!process.env.SKIP_INTERACT) {
   await sleep(250)
   shot = await send('Page.captureScreenshot', { format: 'png' })
   writeFileSync(`${out}/interact-2-press-down-360x800.png`, Buffer.from(shot.result.data, 'base64'))
-  await mouse('mouseReleased', 179, 730)
-  await sleep(2500)
+  // Release off the key (cancels the press) so the headless preview doesn't fire CONNECT WALLET (no wallet in web preview; it leaves the page unresponsive).
+  await mouse('mouseMoved', 179, 500)
+  await mouse('mouseReleased', 179, 500)
+  await sleep(1500)
   // Mode knob: tap right half of the knob -> next mode on release.
   await mouse('mousePressed', 100, 624)
   await sleep(80)
@@ -79,6 +81,19 @@ if (!process.env.SKIP_INTERACT) {
   shot = await send('Page.captureScreenshot', { format: 'png' })
   writeFileSync(`${out}/interact-3-modeknob-next-360x800.png`, Buffer.from(shot.result.data, 'base64'))
   console.log('interaction shots written')
+}
+// Low-data variant (lowData pref via the web AsyncStorage key): static shell asset, no gradients/fx.
+{
+  await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 3, mobile: false })
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(1500)
+  await send('Runtime.evaluate', { expression: `localStorage.setItem('solgo.onboarding.v1', JSON.stringify({ done: true, prefs: { lowData: true } }))` })
+  await send('Page.navigate', { url: `${base}/mode/updown` })
+  await sleep(5000)
+  const shot = await send('Page.captureScreenshot', { format: 'png' })
+  writeFileSync(`${out}/console-updown-lowdata-360x800.png`, Buffer.from(shot.result.data, 'base64'))
+  await send('Runtime.evaluate', { expression: `localStorage.removeItem('solgo.onboarding.v1')` })
+  console.log('lowdata shot written')
 }
 ws.close()
 chrome.kill()
