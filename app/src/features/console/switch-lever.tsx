@@ -13,12 +13,12 @@ import { sfx } from '../solgo/modes/sfx'
 import { LEVER_TRAVEL } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { Grain } from './grain'
+import { useReduceMotion } from './motion'
 
 /** Opt-in Three.js lever (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
 const LEVER_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const Lever3D: typeof import('./lever-3d').Lever3D | null = LEVER_3D ? require('./lever-3d').Lever3D : null
-import { useReduceMotion } from './motion'
 
 export type LeverPos = 'up' | 'neutral' | 'down'
 export type LeverFire = Exclude<LeverPos, 'neutral'>
@@ -94,6 +94,7 @@ export function SwitchLever(props: SwitchLeverProps) {
       }
     }, 80)
 
+  // eslint-disable-next-line react-hooks/refs -- gesture callbacks read the latest props via refs only when the user interacts, never during render
   const [responder] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,

@@ -27,6 +27,15 @@ interface GrainProps {
   strength?: number
 }
 
+/** Same overlay for flex-sized surfaces (Pill, chips, the big CTA): fills its parent and clips to its radius. */
+export function GrainFill({ kind, radius, strength }: { kind: GrainKind; radius: number; strength?: number }) {
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+      <Image source={SOURCES[kind]} resizeMode="repeat" style={[StyleSheet.absoluteFill, { opacity: strength ?? STRENGTH[kind] }]} />
+    </View>
+  )
+}
+
 export function Grain({ kind, width, height, radius, strength }: GrainProps) {
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { width, height, borderRadius: radius, overflow: 'hidden' }]}>

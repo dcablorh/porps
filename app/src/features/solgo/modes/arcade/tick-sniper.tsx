@@ -7,6 +7,9 @@ import { C, F, R } from '../tokens'
 import { Display, Tag } from '../ui'
 import { makeTickRounds, mulberry32, scoreTick, TICK_ROUNDS, type TickRound } from './arcade-logic'
 
+/** Game 1: TAP when the tick lands in the slot. 10 rounds, shrinking slot, faster tick, combo. */
+import { useConsoleLever, useConsolePress, useInConsole } from '../../../console/console-context'
+
 const GAME_W = 330
 const H = 150
 
@@ -23,9 +26,6 @@ function chartPath(seed: number, W: number) {
 }
 
 type RoundState = 'ready' | 'running' | 'result'
-
-/** Game 1: TAP when the tick lands in the slot. 10 rounds, shrinking slot, faster tick, combo. */
-import { useConsoleLever, useConsolePress, useInConsole } from '../../../console/console-context'
 
 export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => void; onExit: () => void }) {
   const inConsole = useInConsole()

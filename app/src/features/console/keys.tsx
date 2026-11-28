@@ -20,7 +20,7 @@ const INK = '#1a1a1a'
 /** Specular highlight of a domed key. With tilt it slides a few dp the way a real gloss would; static otherwise. */
 function KeyGloss({ left, top, w, h, rotate = 0, dx, dy }: { left: number; top: number; w: number; h: number; rotate?: number; dx: number; dy: number }) {
   const tilt = useTilt()
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+   
   const transform: any[] = []
   if (tilt) {
     transform.push({ translateX: tilt.roll.interpolate({ inputRange: [-1, 1], outputRange: [-dx, dx] }) })

@@ -12,7 +12,7 @@ import { AppState } from 'react-native'
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio'
 import { soundsEnabled } from '../data-access/player-prefs'
 
-/* eslint-disable @typescript-eslint/no-require-imports */
+ 
 const FILES = {
   'key-thock-down': require('../../../../assets/sfx/key-thock-down.wav'),
   'key-thock-up': require('../../../../assets/sfx/key-thock-up.wav'),
@@ -36,7 +36,7 @@ const FILES = {
   'wheel-land': require('../../../../assets/sfx/wheel-land.wav'),
   'ink-roll': require('../../../../assets/sfx/ink-roll.wav'),
 } as const
-/* eslint-enable @typescript-eslint/no-require-imports */
+ 
 
 export type SfxCue = keyof typeof FILES
 

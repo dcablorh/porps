@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery , useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Address, Signature } from '@solana/kit'
 import {
   fetchMaybeConfig,
@@ -8,7 +8,7 @@ import {
   getSettlePositionInstructionAsync,
 } from '@project/anchor'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+
 import { fetchPushFeedPrice, SOL_USD_PUSH_FEED } from '../data-access/pyth-push-feed'
 import { findPositionEvents } from '../data-access/solgo-events'
 import { useSendInstructions } from '../data-access/use-send-instruction'
