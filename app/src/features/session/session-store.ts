@@ -128,6 +128,25 @@ export async function forgetSession() {
 }
 
 export const getSessionState = () => state
+
+// Preview builds only (EXPO_PUBLIC_CONSOLE_PREVIEW=1, web): lets the screenshot script fake a session state.
+if (Platform.OS === 'web' && process.env.EXPO_PUBLIC_CONSOLE_PREVIEW === '1') {
+  ;(globalThis as unknown as { __solgoSession?: (s: SessionStatus) => void }).__solgoSession = (status) =>
+    set({
+      loaded: true,
+      status,
+      record:
+        status === 'none'
+          ? null
+          : {
+              address: 'SeSs1onKey111111111111111111111111111111111' as Address,
+              owner: 'OwnerWa11et11111111111111111111111111111111' as Address,
+              budgetLamports: '250000000',
+              startedAt: Date.now(),
+              status,
+            },
+    })
+}
 /** The signer only while bets should use it (active). */
 export const getActiveSessionSigner = (): SessionSigner | null => (state.status === 'active' ? signer : null)
 /** The signer for sweeping (active, suspended or ending). */

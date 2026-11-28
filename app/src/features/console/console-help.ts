@@ -5,7 +5,7 @@
 import type { ConsoleModeKey } from './console-modes'
 import type { LeverPos } from './switch-lever'
 
-export type ControlId = 'mode' | 'stake' | 'lever' | 'press' | 'menu' | 'sound' | 'help'
+export type ControlId = 'mode' | 'stake' | 'lever' | 'press' | 'menu' | 'sound' | 'help' | 'session'
 
 /** Long-press tooltips (what the control does, in one or two short sentences). */
 export const CONTROL_TIPS: Record<ControlId, string> = {
@@ -16,6 +16,7 @@ export const CONTROL_TIPS: Record<ControlId, string> = {
   menu: 'MENU: your wallet, your bets, ranks and settings (haptics, limits).',
   sound: 'SOUND: tap to turn sound effects on or off. Haptics live in Menu → Settings.',
   help: 'HELP: how to play this game, and a replay of the quick tour.',
+  session: 'SESSION: your trading budget sits on a key on this phone, so bets need no wallet popup. Tap it to END the session and get the balance back, or to RESUME it.',
 }
 
 export interface TourStep {
@@ -29,7 +30,7 @@ export const TOUR_STEPS: TourStep[] = [
   { target: 'lever', title: '2 · MAKE YOUR CALL', body: 'Pull the lever UP if you think SOL rises, DOWN if it falls.' },
   { target: 'stake', title: '3 · SET YOUR STAKE', body: 'Turn the STAKE dial to choose how much to bet. The amount in SOL shows on screen.' },
   { target: 'press', title: '4 · BET', body: 'Press the big yellow key to place the bet. Its label tells you what it will do.' },
-  { target: 'menu', title: '5 · WALLET & HELP', body: 'MENU has your wallet, bets and settings. ? HELP replays this tour. Long-press any control to see what it does.' },
+  { target: 'menu', title: '5 · WALLET & HELP', body: 'MENU has your wallet, bets and settings. Start a session to sign once and trade without popups. ? HELP replays this tour. Long-press any control to see what it does.' },
 ]
 
 export const HOW_TO_PLAY: Record<ConsoleModeKey, { title: string; steps: string[] }> = {

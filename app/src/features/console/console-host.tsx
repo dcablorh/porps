@@ -4,7 +4,8 @@
  * behaviour through console-context. The whole device sits in `deviceRoot`, which carries the
  * win shake and loss wobble (spec §8 rows 15–16).
  */
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet } from '../session/use-player-wallet'
+import { useSession } from '../session/session-store'
 import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -113,7 +114,9 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   const price = useOnChainPrice()
   const config = useFeeBps()
   const [menu, setMenu] = useState(false)
-  const { account } = useMobileWallet()
+  // Session-aware: with an active session `account` is the session key, so no "connect wallet" nag.
+  const { account } = usePlayerWallet()
+  const session = useSession()
 
   // Discoverability: long-press tooltips, the first-run tour and the per-mode help sheet.
   const [tip, setTip] = useState<TipState | null>(null)
@@ -176,7 +179,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 
   // One plain-words line under the screen: why the BET key is grey, else what to do next.
   const reason = 'disabled' in press && press.disabled ? disabledReason(press.label) : null
-  const needWallet = !account && mode !== 'arcade' && enabled
+  const needWallet = !account && session.status === 'none' && mode !== 'arcade' && enabled
   const hint = reason
     ? { text: reason, warn: true }
     : needWallet
@@ -204,10 +207,12 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
                 </View>
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <SessionPill />
-                <View style={s.devnet}>
-                  <Text style={s.devnetText}>DEVNET</Text>
-                </View>
+                <SessionPill onHold={(x, y) => showTip('session', x, y)} />
+                {session.status === 'none' ? (
+                  <View style={s.devnet}>
+                    <Text style={s.devnetText}>DEVNET</Text>
+                  </View>
+                ) : null}
                 <View style={{ transform: [{ scale: 0.82 }], marginRight: -6 }}>
                   <BalanceChip lamports={balance.data ?? null} />
                 </View>

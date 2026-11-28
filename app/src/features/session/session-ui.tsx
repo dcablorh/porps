@@ -70,7 +70,7 @@ function useEndSession() {
 }
 
 /** Header pill: "SESSION · 0.21 SOL · END", "RESUME SESSION", or "ENDING…". */
-export function SessionPill() {
+export function SessionPill({ onHold }: { onHold?: (x: number, y: number) => void } = {}) {
   const s = useSession()
   const bal = useSessionBalance()
   const { resume } = useSessionActions()
@@ -88,6 +88,8 @@ export function SessionPill() {
       accessibilityLabel={label}
       disabled={busy || s.status === 'ending'}
       onPress={() => (s.status === 'suspended' ? void resume() : void confirm())}
+      onLongPress={onHold ? (e) => onHold(e.nativeEvent.pageX, e.nativeEvent.pageY) : undefined}
+      hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
       style={{ backgroundColor: s.status === 'active' ? C.matchaCream : C.hiVisYellow, borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1.5, borderColor: C.inkBlack }}
     >
       <Text style={[mono, { fontSize: 9, color: C.inkBlack }]}>{busy ? 'ENDING…' : label}</Text>
@@ -198,6 +200,11 @@ export function SessionLayer() {
   const { confirm } = useEndSession()
   const [open, setOpen] = useState(false)
   const offered = useRef<string | null>(null)
+  // Preview builds only (web): the screenshot script opens the sheet without a wallet.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || process.env.EXPO_PUBLIC_CONSOLE_PREVIEW !== '1') return
+    ;(globalThis as unknown as { __solgoStartSheet?: () => void }).__solgoStartSheet = () => setOpen(true)
+  }, [])
   useEffect(() => {
     if (!s.loaded || !account) return
     const key = `${account.address}:${s.status}`

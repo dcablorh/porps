@@ -71,10 +71,13 @@ export function ControlTip({ tip, W, H }: { tip: TipState | null; W: number; H: 
   if (!tip) return null
   const w = Math.min(280, W - 24)
   const left = Math.max(12, Math.min(W - w - 12, tip.x - w / 2))
+  // Controls in the top third (the session pill) get the bubble below them instead of above.
+  const below = tip.y < H * 0.3
+  const arrowLeft = Math.max(10, Math.min(w - 22, tip.x - left - 6))
   return (
-    <View pointerEvents="none" testID="console-tip" style={[s.tip, { position: 'absolute', left, width: w, bottom: H - tip.y + 12 }]}>
+    <View pointerEvents="none" testID="console-tip" style={[s.tip, { position: 'absolute', left, width: w }, below ? { top: tip.y + 14 } : { bottom: H - tip.y + 12 }]}>
       <Text style={s.tipText}>{tip.text}</Text>
-      <View style={[s.tipArrow, { left: Math.max(10, Math.min(w - 22, tip.x - left - 6)) }]} />
+      <View style={[s.tipArrow, below ? { top: -7, transform: [{ rotate: '225deg' }] } : null, { left: arrowLeft }]} />
     </View>
   )
 }
@@ -166,7 +169,8 @@ export function HelpSheet({ mode, visible, onClose, onReplay }: { mode: ConsoleM
           <Text style={s.sheetStep}>{t}</Text>
         </View>
       ))}
-      <Text style={[s.sheetStep, { marginTop: 14, opacity: 0.75 }]}>Tip: long-press any key, dial or the lever to see what it does.</Text>
+      <Text style={[s.sheetStep, { marginTop: 14 }]}>Start a session to sign once and trade without popups. It begins after you connect, or from Menu → Settings.</Text>
+      <Text style={[s.sheetStep, { marginTop: 8, opacity: 0.75 }]}>Tip: long-press any key, dial, the lever or the session pill to see what it does.</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         <Pressable onPress={onReplay} accessibilityRole="button" testID="help-replay" style={[s.sheetBtn, { backgroundColor: C.boneWhite }]}>
           <Text style={s.sheetBtnText}>REPLAY TOUR</Text>
