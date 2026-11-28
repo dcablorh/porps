@@ -40,6 +40,8 @@ export interface SwitchLeverProps {
   lowData?: boolean
   onChange?: (p: LeverPos) => void
   onFire?: (p: LeverFire) => void
+  /** Long-press (~450ms without moving): explain the lever. */
+  onHold?: () => void
 }
 
 const STEM_L = 2 * (TRAVEL + OVER)
@@ -48,6 +50,11 @@ export function SwitchLever(props: SwitchLeverProps) {
   const th = useConsoleTheme()
   const p = useRef(props)
   p.current = props
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+    holdTimer.current = null
+  }
   const y = useRef(new Animated.Value(props.momentary ? 0 : POS_Y[props.value])).current
   const grab = useRef(new Animated.Value(1)).current
   const reduce = useReduceMotion()
@@ -90,6 +97,8 @@ export function SwitchLever(props: SwitchLeverProps) {
       onMoveShouldSetPanResponder: (_, gs) => Math.abs(gs.dy) > 3,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
+        clearHold()
+        if (p.current.onHold) holdTimer.current = setTimeout(() => p.current.onHold?.(), 450)
         if (p.current.disabled) {
           hWarn()
           sfx('key-locked-thud')
@@ -102,6 +111,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         startY.current = jsY.current
       },
       onPanResponderMove: (_, gs) => {
+        if (Math.abs(gs.dy) > 6) clearHold()
         if (p.current.disabled) return
         const v = rubberBand(startY.current + gs.dy)
         jsY.current = v
@@ -119,6 +129,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         }
       },
       onPanResponderRelease: () => {
+        clearHold()
         if (p.current.disabled) return
         const z = zone.current
         if (p.current.momentary) {
@@ -138,6 +149,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         }
       },
       onPanResponderTerminate: () => {
+        clearHold()
         zone.current = p.current.momentary ? 'neutral' : p.current.value
         settle(zone.current)
       },
@@ -224,8 +236,8 @@ export function SwitchLever(props: SwitchLeverProps) {
           </Svg>
         </Animated.View>
       </View>
-      <Pressable accessibilityLabel="Lever up" onPress={() => tapSet('up')} style={[s.label, { left: g.cx + 24, top: g.up - 16 }]} />
-      <Pressable accessibilityLabel="Lever down" onPress={() => tapSet('down')} style={[s.label, { left: g.cx + 24, top: g.down - 16 }]} />
+      <Pressable accessibilityLabel="Lever up" onPress={() => tapSet('up')} hitSlop={4} style={[s.label, { left: g.cx + 24, top: g.up - 22 }]} />
+      <Pressable accessibilityLabel="Lever down" onPress={() => tapSet('down')} hitSlop={4} style={[s.label, { left: g.cx + 24, top: g.down - 22 }]} />
     </>
   )
 }
@@ -236,5 +248,5 @@ const s = StyleSheet.create({
   stem: { position: 'absolute', left: 32 - 4.5, top: 74 - STEM_L / 2, width: 9, height: STEM_L, borderRadius: 4.5, backgroundColor: INK },
   stemHi: { position: 'absolute', left: 1.5, top: 3, bottom: 3, width: 2, borderRadius: 1, backgroundColor: '#6b6a8a' },
   ball: { position: 'absolute', left: 32 - 25, top: 74 - 25, width: 50, height: 50 },
-  label: { position: 'absolute', width: 48, height: 32 },
+  label: { position: 'absolute', width: 48, height: 44 },
 })
