@@ -4,6 +4,7 @@
  * behaviour through console-context. The whole device sits in `deviceRoot`, which carries the
  * win shake and loss wobble (spec §8 rows 15–16).
  */
+import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -12,7 +13,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isEnabled } from '../../config/features'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { updatePrefs, usePrefsState } from '../solgo/data-access/player-prefs'
-import { hLight, hMedium, hSelect } from '../solgo/modes/haptic'
+import { hDetent, hLight, hSelect } from '../solgo/modes/haptic'
+import { LAMPORTS_PER_PLAY } from '../solgo/modes/units'
 import { preloadSfx, sfx } from '../solgo/modes/sfx'
 import { C, F, R } from '../solgo/modes/tokens'
 import { BalanceChip } from '../solgo/modes/ui'
@@ -21,6 +23,8 @@ import { ComingSoonCard } from '../solgo/ui/solgo-ui-coming-soon'
 import { ConsoleProvider, rememberMode, useConsoleProviderState } from './console-context'
 import { onResultFx } from './console-fx'
 import { consoleGeometry } from './console-geometry'
+import { CoachTour, ControlTip, DeckCaptions, HelpSheet, HintStrip, useTourSeen, type TipState } from './console-guide'
+import { CONTROL_TIPS, TOUR_STEPS, defaultHint, disabledReason, type ControlId } from './console-help'
 import { ConsoleMenu } from './console-menu'
 import { CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey } from './console-modes'
 import { ConsoleShell } from './console-shell'
@@ -108,6 +112,28 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   const price = useOnChainPrice()
   const config = useFeeBps()
   const [menu, setMenu] = useState(false)
+  const { account } = useMobileWallet()
+
+  // Discoverability: long-press tooltips, the first-run tour and the per-mode help sheet.
+  const [tip, setTip] = useState<TipState | null>(null)
+  const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showTip = (id: ControlId, x: number, y: number) => {
+    hDetent()
+    setTip({ text: CONTROL_TIPS[id], x, y })
+    if (tipTimer.current) clearTimeout(tipTimer.current)
+    tipTimer.current = setTimeout(() => setTip(null), 3600)
+  }
+  const [help, setHelp] = useState(false)
+  const [tourSeen, setTourSeen] = useTourSeen()
+  const [tourStep, setTourStep] = useState<number | null>(null)
+  useEffect(() => {
+    if (tourSeen === false && tourStep === null) setTourStep(0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourSeen])
+  const endTour = () => {
+    setTourStep(null)
+    setTourSeen(true)
+  }
 
   const modeIndex = Math.max(0, CONSOLE_MODES.findIndex((m) => m.value === mode))
   const [preview, setPreview] = useState(modeIndex)
@@ -132,6 +158,10 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   const stakeValue = mode === 'lucky' ? LUCKY_FIXED_STAKE : ctx.stakes[mode]
   const stakeIndex = Math.max(0, STAKE_ITEMS.findIndex((s) => s.value === stakeValue))
   const stakeOff = mode === 'arcade' || !enabled
+  const stakeLine =
+    mode === 'arcade'
+      ? 'FREE PRACTICE · NO STAKE'
+      : `STAKE ${stakeValue} PLAY = ${((stakeValue * LAMPORTS_PER_PLAY) / 1e9).toFixed(3)} SOL · GH₵ —`
 
   const lever = slots.lever
   const press =
@@ -143,13 +173,24 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
           ? { label: 'WAITING FOR PRICES', disabled: true }
           : (slots.press ?? { label: CONSOLE_MODES[modeIndex].title, disabled: true })
 
+  // One plain-words line under the screen: why the BET key is grey, else what to do next.
+  const reason = 'disabled' in press && press.disabled ? disabledReason(press.label) : null
+  const needWallet = !account && mode !== 'arcade' && enabled
+  const hint = reason
+    ? { text: reason, warn: true }
+    : needWallet
+      ? { text: 'Connect a wallet to bet: press CONNECT WALLET below.', warn: true }
+      : { text: slots.hint?.text ?? defaultHint(mode, lever?.kind === 'latched' ? lever.value : null), warn: slots.hint?.tone === 'warn' }
+  const tipAt = (id: ControlId, x: number, y: number) => () => showTip(id, x, y)
+
   return (
     <ConsoleThemeProvider theme={DEFAULT_CONSOLE_THEME}>
-      <View style={{ flex: 1, backgroundColor: C.duskViolet, overflow: 'hidden' }} testID={`console-${mode}`}>
+      <View style={{ flex: 1, backgroundColor: C.duskViolet, overflow: 'hidden' }} testID={`console-${mode}`} onTouchStart={() => tip && setTip(null)}>
         <TiltProvider tilt={tilt}>
         <Animated.View style={[StyleSheet.absoluteFill, tiltStyle]} {...touchProps}>
         <Animated.View style={[StyleSheet.absoluteFill, fx.style]}>
           <ConsoleShell g={g} lowData={lowData} />
+          <DeckCaptions g={g} />
           {!lowData && !reduce ? <DeckSheen left={g.fx + 8} top={g.deckY + 8} width={g.fw - 16} height={g.bb - g.deckY - 16} radius={16} /> : null}
 
           <View style={[s.screen, { left: g.screen.x, top: g.screen.y, width: g.screen.w, height: g.screen.h, borderRadius: g.screen.r }]}>
@@ -183,6 +224,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
                 </ScreenBody>
               </Animated.View>
             </ConsoleProvider>
+            <HintStrip text={hint.text} warn={hint.warn} stake={stakeLine} onHelp={() => setHelp(true)} />
             </Animated.View>
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(26,26,26,0.25)', opacity: fx.veil }]} />
           </View>
@@ -196,6 +238,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
             index={preview}
             lowData={lowData}
             onIndex={setPreview}
+            onHold={tipAt('mode', g.mode.cx, g.mode.cy - 56)}
             onCommit={(i) => {
               const key = CONSOLE_MODES[i].value
               if (key !== mode) {
@@ -213,6 +256,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
             disabled={!lever || locked || !enabled}
             onChange={(p) => (lever?.kind === 'latched' ? lever.onChange(p) : undefined)}
             onFire={(p) => (lever?.kind === 'momentary' ? lever.onFire(p) : undefined)}
+            onHold={tipAt('lever', g.lever.cx, g.lever.slotY - 4)}
           />
           <DetentDial
             testID="console-stake-dial"
@@ -226,10 +270,11 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
             disabled={stakeOff || locked || mode === 'lucky'}
             isAllowed={stakeAllowed}
             onIndex={(i) => ctx.setStake(mode, STAKE_ITEMS[i].value)}
+            onHold={tipAt('stake', g.stake.cx, g.stake.cy - 56)}
           />
 
-          <RoundKey testID="console-menu" k={g.menuKey} tone="menu" glyph="☰" lowData={lowData} a11y="Menu: bets, ranks, settings" onPress={() => setMenu(true)} />
-          <PressKey testID="console-press" rect={g.press} lowData={lowData} a11y={press.a11y ?? (press.pill ? `${press.label}, ${press.pill}` : press.label)} {...press} />
+          <RoundKey testID="console-menu" k={g.menuKey} tone="menu" glyph="☰" lowData={lowData} a11y="Menu: wallet, bets, ranks, settings" onPress={() => setMenu(true)} onLongPress={tipAt('menu', g.menuKey.cx, g.menuKey.cy - g.menuKey.r)} />
+          <PressKey testID="console-press" rect={g.press} lowData={lowData} a11y={press.a11y ?? (press.pill ? `${press.label}, ${press.pill}` : press.label)} {...press} onLongPress={tipAt('press', g.press.x + g.press.w / 2, g.press.y)} />
           <RoundKey
             testID="console-sound"
             k={g.soundKey}
@@ -237,23 +282,33 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
             glyph="♪"
             dim={!prefs.sounds}
             lowData={lowData}
-            a11y={`Sound ${prefs.sounds ? 'on' : 'off'}. Long press toggles haptics, now ${prefs.haptics ? 'on' : 'off'}`}
+            a11y={`Sound effects ${prefs.sounds ? 'on' : 'off'}. Tap to toggle`}
             onPress={() => {
               hSelect()
               updatePrefs({ sounds: !prefs.sounds })
               // Turning sound on: a short marimba confirm once the players have loaded (off → silent, the key blip already played).
               if (!prefs.sounds) setTimeout(() => sfx('boot-chime'), 350)
             }}
-            onLongPress={() => {
-              if (!prefs.haptics) hMedium() // turning haptics back on: confirm with a buzz
-              updatePrefs({ haptics: !prefs.haptics })
-            }}
+            onLongPress={tipAt('sound', g.soundKey.cx, g.soundKey.cy - g.soundKey.r)}
           />
         </Animated.View>
         </Animated.View>
         </TiltProvider>
+        <ControlTip tip={tip} W={g.W} H={g.H} />
+        {tourStep !== null ? (
+          <CoachTour g={g} step={tourStep} onSkip={endTour} onNext={() => (tourStep + 1 >= TOUR_STEPS.length ? endTour() : setTourStep(tourStep + 1))} />
+        ) : null}
 
         <ConsoleMenu visible={menu} onClose={() => setMenu(false)} />
+        <HelpSheet
+          mode={mode}
+          visible={help}
+          onClose={() => setHelp(false)}
+          onReplay={() => {
+            setHelp(false)
+            setTourStep(0)
+          }}
+        />
         <StatusBar style="dark" />
       </View>
     </ConsoleThemeProvider>
