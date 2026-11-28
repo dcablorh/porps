@@ -196,7 +196,9 @@ export class History {
     const tx = await rpc
       .getTransaction(sig as Signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
       .send()
-    if (tx?.meta?.logMessages && !tx.meta.err) this.ingestLogs(sig, tx.meta.logMessages, tx.blockTime ? Number(tx.blockTime) : null)
+    // A null result is a lagging RPC node, not "no events": surface it so the caller retries.
+    if (!tx) throw new Error(`transaction ${sig} not available yet`)
+    if (tx.meta?.logMessages && !tx.meta.err) this.ingestLogs(sig, tx.meta.logMessages, tx.blockTime ? Number(tx.blockTime) : null)
     this.checked.add(sig)
   }
 
@@ -206,13 +208,13 @@ export class History {
     for (const s of [...sigs].reverse()) {
       if (s.err) continue
       // Public RPCs rate-limit bursts (429); retry a few times so a cold serverless instance converges in one pass.
-      for (let attempt = 1; attempt <= 4; attempt++) {
+      for (let attempt = 1; attempt <= 6; attempt++) {
         try {
           await this.ingestSignature(rpc, s.signature)
           break
         } catch (e) {
           log('debug', 'backfill tx failed', { sig: s.signature, attempt, error: String(e) })
-          await new Promise((r) => setTimeout(r, 300 * attempt))
+          await new Promise((r) => setTimeout(r, 400 * attempt))
         }
       }
     }
