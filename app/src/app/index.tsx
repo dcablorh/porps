@@ -1,16 +1,12 @@
 import { StatusBar } from 'expo-status-bar'
-import { ScrollView, Text, View } from 'react-native'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { View } from 'react-native'
 import { SolgoFeature } from '../features/solgo/solgo-feature'
 
+// Safe-area insets (spec §30) are applied inside SolgoFeature's ScrollView.
 export default function App() {
-  const insets = useSafeAreaInsets()
-
   return (
-    <View className="flex-1 bg-canvas" style={{ paddingTop: insets.top }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
-        <SolgoFeature />
-      </ScrollView>
+    <View className="flex-1 bg-dusk-violet">
+      <SolgoFeature />
       <StatusBar style="light" />
     </View>
   )

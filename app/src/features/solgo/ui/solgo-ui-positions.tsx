@@ -5,7 +5,17 @@
  */
 import { Linking, Pressable, Text, View } from 'react-native'
 import type { LiveBetRow, SettledBetRow } from '../data-access/bet-view-model'
-import { BalanceChip, CountdownBadge, Plate, ResultAvatar, Segmented, StatCard, StatusPill, tabular } from './solgo-ui-primitives'
+import { EmptyBets } from './solgo-ui-states'
+import {
+  BalanceChip,
+  CountdownBadge,
+  Plate,
+  ResultAvatar,
+  Segmented,
+  StatCard,
+  StatusPill,
+  tabular,
+} from './solgo-ui-primitives'
 
 export type BetsTab = 'live' | 'settled'
 
@@ -23,9 +33,21 @@ export interface PositionsViewProps {
   explorerUrl: (sig: string) => string
 }
 
-function LiveRow({ row, last, onSettle, busy }: { row: LiveBetRow; last: boolean; onSettle: () => void; busy: boolean }) {
+function LiveRow({
+  row,
+  last,
+  onSettle,
+  busy,
+}: {
+  row: LiveBetRow
+  last: boolean
+  onSettle: () => void
+  busy: boolean
+}) {
   return (
-    <View className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b-[1.5px] border-dashed border-ink-black/25'}`}>
+    <View
+      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b-[1.5px] border-dashed border-ink-black/25'}`}
+    >
       <CountdownBadge secondsLeft={row.secondsLeft} progress={row.progress} accent={row.accent} />
       <View className="flex-1">
         <Text className="font-ui text-[16px] font-extrabold text-ink-black">{row.title}</Text>
@@ -42,7 +64,9 @@ function LiveRow({ row, last, onSettle, busy }: { row: LiveBetRow; last: boolean
             accessibilityLabel={`Settle ${row.title}`}
             className="rounded-full border-2 border-ink-black bg-bone-white px-3 py-1.5 active:bg-hi-vis-yellow"
           >
-            <Text className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink-black">{busy ? 'SETTLING…' : 'SETTLE'}</Text>
+            <Text className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink-black">
+              {busy ? 'SETTLING…' : 'SETTLE'}
+            </Text>
           </Pressable>
         ) : (
           <StatusPill label={row.pill.label} tone={row.pill.tone} />
@@ -55,7 +79,15 @@ function LiveRow({ row, last, onSettle, busy }: { row: LiveBetRow; last: boolean
   )
 }
 
-function SettledRow({ row, last, explorerUrl }: { row: SettledBetRow; last: boolean; explorerUrl: (s: string) => string }) {
+function SettledRow({
+  row,
+  last,
+  explorerUrl,
+}: {
+  row: SettledBetRow
+  last: boolean
+  explorerUrl: (s: string) => string
+}) {
   const color = row.tone === 'up' ? 'text-matcha-ink' : row.tone === 'down' ? 'text-red-ink' : 'text-ink-black'
   return (
     <Pressable
@@ -86,7 +118,11 @@ export function PositionsView(p: PositionsViewProps) {
         <BalanceChip amount={p.balancePlay} />
       </View>
       <View className="mb-4 flex-row gap-2">
-        <StatCard label="TODAY P/L" value={p.stats.todayPl} tone={p.stats.todayTone === 'plain' ? 'plain' : p.stats.todayTone} />
+        <StatCard
+          label="TODAY P/L"
+          value={p.stats.todayPl}
+          tone={p.stats.todayTone === 'plain' ? 'plain' : p.stats.todayTone}
+        />
         <StatCard label="WIN RATE" value={p.stats.winRate} />
         <StatCard label="STREAK" value={p.stats.streak} highlight />
       </View>
@@ -103,19 +139,29 @@ export function PositionsView(p: PositionsViewProps) {
       {p.tab === 'live' ? (
         <Plate>
           {p.live.length === 0 ? (
-            <Text className="py-3 font-ui text-[15px] text-ink-black/70">No live bets. Call the next tick.</Text>
+            <EmptyBets />
           ) : (
             p.live.map((r, i) => (
-              <LiveRow key={r.key} row={r} last={i === p.live.length - 1} onSettle={() => p.onSettle(r)} busy={p.settlingKey === r.key} />
+              <LiveRow
+                key={r.key}
+                row={r}
+                last={i === p.live.length - 1}
+                onSettle={() => p.onSettle(r)}
+                busy={p.settlingKey === r.key}
+              />
             ))
           )}
         </Plate>
       ) : (
         <View className="rounded-md border-2 border-ink-black bg-bone-white p-[14px]">
           {p.settled.length === 0 ? (
-            <Text className="py-3 font-ui text-[15px] text-ink-black/70">{p.settledNote ?? 'No settled bets yet.'}</Text>
+            <Text className="py-3 font-ui text-[15px] text-ink-black/70">
+              {p.settledNote ?? 'No settled bets yet.'}
+            </Text>
           ) : (
-            p.settled.map((r, i) => <SettledRow key={r.key} row={r} last={i === p.settled.length - 1} explorerUrl={p.explorerUrl} />)
+            p.settled.map((r, i) => (
+              <SettledRow key={r.key} row={r} last={i === p.settled.length - 1} explorerUrl={p.explorerUrl} />
+            ))
           )}
         </View>
       )}
