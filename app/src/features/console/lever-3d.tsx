@@ -8,7 +8,7 @@
  */
 import { Canvas, useFrame, useLoader } from '@react-three/fiber/native'
 import { Component, useEffect, useRef, type ReactNode } from 'react'
-import { Animated, StyleSheet } from 'react-native'
+import type { Animated } from 'react-native'
 import { RepeatWrapping, TextureLoader, type Group, type Mesh } from 'three'
 
 const LEATHER_NORMAL = require('../../../assets/textures/leather-normal.png')
@@ -114,7 +114,7 @@ export function Lever3D({ width, height, onFail, ...scene }: Props) {
     <Boundary onFail={onFail}>
       <Canvas
         pointerEvents="none"
-        style={{ ...StyleSheet.absoluteFillObject, width, height }}
+        style={{ position: 'absolute', left: 0, top: 0, width, height }}
         orthographic
         camera={{ position: [0, 0, 100], zoom: 1, near: 0.1, far: 400 }}
         gl={{ alpha: true, antialias: true }}

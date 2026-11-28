@@ -13,12 +13,15 @@ import { sfx } from '../solgo/modes/sfx'
 import { LEVER_TRAVEL } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { Grain } from './grain'
-
-/** Opt-in Three.js lever (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
-const LEVER_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const Lever3D: typeof import('./lever-3d').Lever3D | null = LEVER_3D ? require('./lever-3d').Lever3D : null
 import { useReduceMotion } from './motion'
+
+/**
+ * Opt-in Three.js lever (native only, EXPO_PUBLIC_CONSOLE_3D=1 at build time). The flag is a literal
+ * env comparison so Metro drops the require (and three / expo-gl never enter the JS bundle) when it is off.
+ * Even when on, the SVG lever stays in use for Low-data and reduce-motion, and if GL fails to start.
+ */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Lever3D: typeof import('./lever-3d').Lever3D | null = process.env.EXPO_PUBLIC_CONSOLE_3D === '1' && Platform.OS !== 'web' ? require('./lever-3d').Lever3D : null
 
 export type LeverPos = 'up' | 'neutral' | 'down'
 export type LeverFire = Exclude<LeverPos, 'neutral'>
@@ -55,7 +58,6 @@ const STEM_L = 2 * (TRAVEL + OVER)
 export function SwitchLever(props: SwitchLeverProps) {
   const th = useConsoleTheme()
   const [failed3d, setFailed3d] = useState(false)
-  const use3d = !!Lever3D && !failed3d && !props.lowData
   const p = useRef(props)
   p.current = props
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -66,6 +68,7 @@ export function SwitchLever(props: SwitchLeverProps) {
   const y = useRef(new Animated.Value(props.momentary ? 0 : POS_Y[props.value])).current
   const grab = useRef(new Animated.Value(1)).current
   const reduce = useReduceMotion()
+  const use3d = !!Lever3D && !failed3d && !props.lowData && !reduce
   const instant = useRef(false)
   instant.current = !!props.lowData || reduce
   const jsY = useRef(props.momentary ? 0 : POS_Y[props.value])
