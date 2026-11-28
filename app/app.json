@@ -3,7 +3,7 @@
     "name": "SOLGO",
     "slug": "solgo",
     "scheme": "solgo",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "icon": "./assets/brand/icon.png",
     "splash": {
       "image": "./assets/brand/splash.png",
@@ -19,7 +19,7 @@
         "backgroundImage": "./assets/brand/adaptive-background.png",
         "backgroundColor": "#8584bd"
       },
-      "versionCode": 4
+      "versionCode": 5
     },
     "ios": {
       "bundleIdentifier": "xyz.solgo.app"
