@@ -9,6 +9,7 @@ import {
   MobileWalletProvider,
 } from '@wallet-ui/react-native-kit'
 import { NetworkProvider } from '../features/network/network-provider'
+import { SessionLayer } from '../features/session/session-ui'
 
 // Localnet: run `npx solana-mobile@latest localnet` to start it and forward it to the device.
 const networks = [createSolanaDevnet(), createSolanaLocalnet({ url: 'http://localhost:8899' })]
@@ -25,6 +26,7 @@ export default function Layout() {
         render={({ selectedNetwork }) => (
           <MobileWalletProvider cluster={selectedNetwork} identity={identity}>
             <Slot />
+            <SessionLayer />
           </MobileWalletProvider>
         )}
       />

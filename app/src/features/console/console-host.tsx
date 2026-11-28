@@ -18,6 +18,7 @@ import { LAMPORTS_PER_PLAY } from '../solgo/modes/units'
 import { preloadSfx, sfx } from '../solgo/modes/sfx'
 import { C, F, R } from '../solgo/modes/tokens'
 import { BalanceChip } from '../solgo/modes/ui'
+import { SessionPill } from '../session/session-ui'
 import { useFeeBps, useOnChainPrice } from '../solgo/modes/use-mode-chain'
 import { ComingSoonCard } from '../solgo/ui/solgo-ui-coming-soon'
 import { ConsoleProvider, rememberMode, useConsoleProviderState } from './console-context'
@@ -203,6 +204,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
                 </View>
               ) : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <SessionPill />
                 <View style={s.devnet}>
                   <Text style={s.devnetText}>DEVNET</Text>
                 </View>
