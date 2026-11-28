@@ -1,40 +1,86 @@
 /**
- * The Press Deck host (console-spec §1.2 composition): shell art, the screen rect with a
- * compact header, and the four deck keys. Mode screens render as children and register
- * their key behaviour through console-context.
+ * The TickBox host (console-spec §1.2 composition): body art, the screen rect with a compact
+ * header, knobs, lever and keys. Mode screens render as children and register their key
+ * behaviour through console-context. The whole device sits in `deviceRoot`, which carries the
+ * win shake and loss wobble (spec §8 rows 15–16).
  */
 import { router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isEnabled } from '../../config/features'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
-import { usePrefsState } from '../solgo/data-access/player-prefs'
+import { updatePrefs, usePrefsState } from '../solgo/data-access/player-prefs'
+import { hLight, hMedium, hSelect } from '../solgo/modes/haptic'
 import { C, F, R } from '../solgo/modes/tokens'
 import { BalanceChip } from '../solgo/modes/ui'
 import { useFeeBps, useOnChainPrice } from '../solgo/modes/use-mode-chain'
 import { ComingSoonCard } from '../solgo/ui/solgo-ui-coming-soon'
-import { consoleGeometry } from './console-geometry'
 import { ConsoleProvider, rememberMode, useConsoleProviderState } from './console-context'
+import { onResultFx } from './console-fx'
+import { consoleGeometry } from './console-geometry'
 import { ConsoleMenu } from './console-menu'
 import { CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey } from './console-modes'
 import { ConsoleShell } from './console-shell'
 import { ConsoleThemeProvider, DEFAULT_CONSOLE_THEME } from './console-theme'
 import { DetentDial } from './detent-dial'
-import { PressBar } from './press-bar'
+import { PressKey, RoundKey } from './keys'
+import { useReduceMotion } from './motion'
 import { SwitchLever } from './switch-lever'
 
 const ScreenBody = memo(function ScreenBody({ children }: { children: ReactNode }) {
   return <View style={{ flex: 1 }}>{children}</View>
 })
 
+/** Win shake (420ms) and loss wobble (620ms) on the whole device, plus the loss desaturate overlay. */
+function useResultFx(enabled: boolean) {
+  const shake = useRef(new Animated.Value(0)).current
+  const wobble = useRef(new Animated.Value(0)).current
+  const veil = useRef(new Animated.Value(0)).current
+  const on = useRef(enabled)
+  on.current = enabled
+  useEffect(
+    () =>
+      onResultFx((won) => {
+        if (!on.current) return
+        if (won) {
+          shake.setValue(0)
+          Animated.timing(shake, { toValue: 7, duration: 420, easing: Easing.linear, useNativeDriver: true }).start()
+        } else {
+          wobble.setValue(0)
+          veil.setValue(0)
+          Animated.timing(wobble, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start()
+          Animated.sequence([
+            Animated.timing(veil, { toValue: 1, duration: 120, useNativeDriver: true }),
+            Animated.timing(veil, { toValue: 0, duration: 500, useNativeDriver: true }),
+          ]).start()
+        }
+      }),
+    [shake, wobble, veil],
+  )
+  const k7 = [0, 1, 2, 3, 4, 5, 6, 7]
+  const k5 = [0, 0.2, 0.4, 0.6, 0.8, 1]
+  const style = {
+    transform: [
+      { translateX: shake.interpolate({ inputRange: k7, outputRange: [0, 0, -6, 6, -4, 4, -2, 0] }) },
+      { rotate: shake.interpolate({ inputRange: k7, outputRange: ['0deg', '0deg', '-1deg', '1deg', '-0.6deg', '0.6deg', '-0.2deg', '0deg'] }) },
+      { translateY: wobble.interpolate({ inputRange: k5, outputRange: [0, 2, 2, 1, 0.5, 0] }) },
+      { rotate: wobble.interpolate({ inputRange: k5, outputRange: ['0deg', '-2.4deg', '1.8deg', '-1deg', '0.4deg', '0deg'] }) },
+    ],
+  }
+  return { style, veil }
+}
+
 export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children: ReactNode }) {
   const { width: W, height: H } = useWindowDimensions()
   const insets = useSafeAreaInsets()
   const g = useMemo(() => consoleGeometry(W, H, { top: insets.top, bottom: insets.bottom }), [W, H, insets.top, insets.bottom])
   const { slots, ctx } = useConsoleProviderState()
-  const lowData = usePrefsState().prefs.lowData
+  const prefs = usePrefsState().prefs
+  const lowData = prefs.lowData
+  const reduce = useReduceMotion()
+  const fx = useResultFx(!lowData && !reduce)
   const balance = useBalanceQuery()
   const price = useOnChainPrice()
   const config = useFeeBps()
@@ -42,10 +88,15 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 
   const modeIndex = Math.max(0, CONSOLE_MODES.findIndex((m) => m.value === mode))
   const [preview, setPreview] = useState(modeIndex)
+  // Row 12: screen crossfade 140ms when the mode changes.
+  const fade = useRef(new Animated.Value(1)).current
   useEffect(() => {
     setPreview(modeIndex)
     void rememberMode(mode)
-  }, [modeIndex, mode])
+    if (lowData || reduce) return
+    fade.setValue(0)
+    Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }).start()
+  }, [modeIndex, mode, fade, lowData, reduce])
 
   const enabled = isEnabled(mode)
   const locked = !!slots.locked?.on
@@ -53,9 +104,8 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   const paused = !!config.data?.paused
   const lamports = balance.data != null ? Number(balance.data) : null
 
-  // StakeDial (spec §4.1): skip stakes above balance + fee buffer; Lucky = 25 chip only; Arcade off.
+  // StakeKnob (spec §4.1): skip stakes above balance + fee buffer; Lucky = 25 chip only; Arcade off.
   const stakeAllowed = (i: number) => lamports === null || STAKE_ITEMS[i].value * 1_000_000 + FEE_BUFFER_LAMPORTS <= lamports
-  const maxAllowed = STAKE_ITEMS.reduce((m, _, i) => (stakeAllowed(i) ? i : m), -1)
   const stakeValue = mode === 'lucky' ? LUCKY_FIXED_STAKE : ctx.stakes[mode]
   const stakeIndex = Math.max(0, STAKE_ITEMS.findIndex((s) => s.value === stakeValue))
   const stakeOff = mode === 'arcade' || !enabled
@@ -72,76 +122,103 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 
   return (
     <ConsoleThemeProvider theme={DEFAULT_CONSOLE_THEME}>
-      <View style={{ flex: 1, backgroundColor: C.duskViolet }} testID={`console-${mode}`}>
-        <ConsoleShell g={g} lowData={lowData} stakeMaxAllowed={stakeOff || lamports === null ? undefined : maxAllowed} />
+      <View style={{ flex: 1, backgroundColor: C.duskViolet, overflow: 'hidden' }} testID={`console-${mode}`}>
+        <Animated.View style={[StyleSheet.absoluteFill, fx.style]}>
+          <ConsoleShell g={g} lowData={lowData} />
 
-        <View style={[s.screen, { left: g.screen.x, top: g.screen.y, width: g.screen.w, height: g.screen.h, borderRadius: g.screen.r }]}>
-          <View style={s.header}>
-            <Text style={s.wordmark}>SOLGO</Text>
-            {preview !== modeIndex ? (
-              <View style={s.preview}>
-                <Text style={s.previewText}>{`→ ${CONSOLE_MODES[preview].title}`}</Text>
-              </View>
-            ) : null}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <View style={{ transform: [{ scale: 0.78 }], marginRight: -10 }}>
-                <BalanceChip lamports={balance.data ?? null} />
-              </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Menu: bets, ranks, settings" onPress={() => setMenu(true)} style={s.burger} testID="console-menu">
-                <Text style={{ fontSize: 14, fontWeight: '900', color: C.inkBlack }}>☰</Text>
-              </Pressable>
-            </View>
-          </View>
-          <ConsoleProvider value={ctx}>
-            <ScreenBody>
-              {enabled ? (
-                children
-              ) : (
-                <View style={{ padding: 14 }}>
-                  <ComingSoonCard full title={CONSOLE_MODES[modeIndex].title} />
+          <View style={[s.screen, { left: g.screen.x, top: g.screen.y, width: g.screen.w, height: g.screen.h, borderRadius: g.screen.r }]}>
+            <View style={s.header}>
+              <Text style={s.wordmark}>SOLGO</Text>
+              {preview !== modeIndex ? (
+                <View style={s.preview}>
+                  <Text style={s.previewText}>{`→ ${CONSOLE_MODES[preview].title}`}</Text>
                 </View>
-              )}
-            </ScreenBody>
-          </ConsoleProvider>
-        </View>
+              ) : null}
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <View style={s.devnet}>
+                  <Text style={s.devnetText}>DEVNET</Text>
+                </View>
+                <View style={{ transform: [{ scale: 0.82 }], marginRight: -6 }}>
+                  <BalanceChip lamports={balance.data ?? null} />
+                </View>
+              </View>
+            </View>
+            <ConsoleProvider value={ctx}>
+              <Animated.View style={{ flex: 1, opacity: fade }}>
+                <ScreenBody>
+                  {enabled ? (
+                    children
+                  ) : (
+                    <View style={{ padding: 14 }}>
+                      <ComingSoonCard full title={CONSOLE_MODES[modeIndex].title} />
+                    </View>
+                  )}
+                </ScreenBody>
+              </Animated.View>
+            </ConsoleProvider>
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(26,26,26,0.25)', opacity: fx.veil }]} />
+          </View>
 
-        <DetentDial
-          testID="console-mode-dial"
-          a11yLabel="Mode dial"
-          face="mode"
-          center={g.mode}
-          items={CONSOLE_MODES}
-          index={preview}
-          lowData={lowData}
-          onIndex={setPreview}
-          onCommit={(i) => {
-            const key = CONSOLE_MODES[i].value
-            if (key !== mode) router.replace(`/mode/${key}`)
-          }}
-        />
-        <SwitchLever
-          g={g.lever}
-          lowData={lowData}
-          momentary={lever?.kind === 'momentary'}
-          value={lever?.kind === 'latched' ? lever.value : 'neutral'}
-          disabled={!lever || locked || !enabled}
-          onChange={(p) => (lever?.kind === 'latched' ? lever.onChange(p) : undefined)}
-          onFire={(p) => (lever?.kind === 'momentary' ? lever.onFire(p) : undefined)}
-        />
-        <DetentDial
-          testID="console-stake-dial"
-          a11yLabel="Stake dial"
-          face="stake"
-          center={g.stake}
-          items={STAKE_ITEMS}
-          index={stakeIndex}
-          lowData={lowData}
-          off={stakeOff}
-          disabled={stakeOff || locked || mode === 'lucky'}
-          isAllowed={stakeAllowed}
-          onIndex={(i) => ctx.setStake(mode, STAKE_ITEMS[i].value)}
-        />
-        <PressBar rect={g.press} lowData={lowData} {...press} />
+          <DetentDial
+            testID="console-mode-dial"
+            a11yLabel="Mode knob"
+            kind="mode"
+            center={g.mode}
+            items={CONSOLE_MODES}
+            index={preview}
+            lowData={lowData}
+            onIndex={setPreview}
+            onCommit={(i) => {
+              const key = CONSOLE_MODES[i].value
+              if (key !== mode) {
+                hLight()
+                router.replace(`/mode/${key}`)
+              }
+            }}
+          />
+          <SwitchLever
+            g={g.lever}
+            lowData={lowData}
+            momentary={lever?.kind === 'momentary'}
+            value={lever?.kind === 'latched' ? lever.value : 'neutral'}
+            disabled={!lever || locked || !enabled}
+            onChange={(p) => (lever?.kind === 'latched' ? lever.onChange(p) : undefined)}
+            onFire={(p) => (lever?.kind === 'momentary' ? lever.onFire(p) : undefined)}
+          />
+          <DetentDial
+            testID="console-stake-dial"
+            a11yLabel="Stake knob"
+            kind="stake"
+            center={g.stake}
+            items={STAKE_ITEMS}
+            index={stakeIndex}
+            lowData={lowData}
+            off={stakeOff}
+            disabled={stakeOff || locked || mode === 'lucky'}
+            isAllowed={stakeAllowed}
+            onIndex={(i) => ctx.setStake(mode, STAKE_ITEMS[i].value)}
+          />
+
+          <RoundKey testID="console-menu" k={g.menuKey} tone="menu" glyph="☰" lowData={lowData} a11y="Menu: bets, ranks, settings" onPress={() => setMenu(true)} />
+          <PressKey testID="console-press" rect={g.press} lowData={lowData} a11y={press.a11y ?? (press.pill ? `${press.label}, ${press.pill}` : press.label)} {...press} />
+          <RoundKey
+            testID="console-sound"
+            k={g.soundKey}
+            tone="sound"
+            glyph="♪"
+            dim={!prefs.sounds}
+            lowData={lowData}
+            a11y={`Sound ${prefs.sounds ? 'on' : 'off'}. Long press toggles haptics, now ${prefs.haptics ? 'on' : 'off'}`}
+            onPress={() => {
+              hSelect()
+              updatePrefs({ sounds: !prefs.sounds })
+            }}
+            onLongPress={() => {
+              if (!prefs.haptics) hMedium() // turning haptics back on: confirm with a buzz
+              updatePrefs({ haptics: !prefs.haptics })
+            }}
+          />
+        </Animated.View>
 
         <ConsoleMenu visible={menu} onClose={() => setMenu(false)} />
         <StatusBar style="dark" />
@@ -152,9 +229,10 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 
 const s = StyleSheet.create({
   screen: { position: 'absolute', overflow: 'hidden', backgroundColor: C.duskViolet },
-  header: { height: 40, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { height: 40, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   wordmark: { fontFamily: F.display, fontWeight: '900', fontSize: 20, color: C.hiVisYellow, letterSpacing: -0.5, textShadowColor: C.inkBlack, textShadowOffset: { width: 1.5, height: 1.5 }, textShadowRadius: 0 },
-  burger: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: C.inkBlack, backgroundColor: C.boneWhite, alignItems: 'center', justifyContent: 'center' },
+  devnet: { backgroundColor: C.hiVisYellow, borderRadius: R.full, borderWidth: 2, borderColor: C.inkBlack, paddingHorizontal: 8, paddingVertical: 3 },
+  devnetText: { fontFamily: F.mono, fontSize: 9, fontWeight: '700', letterSpacing: 0.8, color: C.inkBlack },
   preview: { backgroundColor: C.inkBlack, borderRadius: R.full, paddingHorizontal: 8, paddingVertical: 3 },
   previewText: { fontFamily: F.mono, fontSize: 10, fontWeight: '700', color: C.hiVisYellow, letterSpacing: 0.6 },
 })

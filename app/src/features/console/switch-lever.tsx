@@ -1,25 +1,35 @@
 /**
- * SwitchLever (console-spec §3): UP / NEUTRAL / DOWN with PanResponder + Reanimated 4.
- * Latched modes keep the detent (Up/Down, Moonshot); momentary modes fire and spring back
- * (Range nudges, Lucky spin, Arcade tap). No gesture-handler dependency; RN Animated springs
- * (native driver) stand in for Reanimated, which is not installed (see motion.ts).
+ * SwitchLever (console-spec §3, §8 rows 4–8): UP / NEUTRAL / DOWN, PanResponder + RN Animated
+ * (native driver; Reanimated is not installed, see motion.ts). TickBox v2 visual: a yellow ball
+ * on an ink stem from the slot centre. Thrown, the ball reads slightly further away and the stem
+ * stretches. Latched modes keep the detent (Up/Down, Moonshot); momentary modes fire and spring
+ * back (Range nudges, Lucky spin, Arcade tap). Past ±46 the ball rubber-bands.
  */
 import { useEffect, useRef } from 'react'
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
-import { springTo, useReduceMotion } from './motion'
-import { hHeavy, hMedium, hSelect, hWarn } from '../solgo/modes/haptic'
+import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg'
+import { hHeavy, hLight, hMedium, hSelect, hWarn } from '../solgo/modes/haptic'
+import { LEVER_TRAVEL } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
+import { useReduceMotion } from './motion'
 
 export type LeverPos = 'up' | 'neutral' | 'down'
 export type LeverFire = Exclude<LeverPos, 'neutral'>
 
-const TRAVEL = 44
+const TRAVEL = LEVER_TRAVEL
 const ENGAGE = 30
 const OVER = 6
 const POS_Y: Record<LeverPos, number> = { up: -TRAVEL, neutral: 0, down: TRAVEL }
-const SPRING = { damping: 18, stiffness: 320, mass: 0.6 }
+/** v2 snap spring: overshoots ~4dp past the detent and settles in ≈260ms. */
+const SPRING = { damping: 14, stiffness: 420, mass: 0.6 }
+const INK = '#1a1a1a'
 export const leverZoneOf = (y: number): LeverPos => (y <= -ENGAGE ? 'up' : y >= ENGAGE ? 'down' : 'neutral')
-const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
+/** 46 + 6·tanh(over/6) past the travel; 1:1 inside it. */
+export const rubberBand = (raw: number) => {
+  const a = Math.abs(raw)
+  if (a <= TRAVEL) return raw
+  return Math.sign(raw) * (TRAVEL + OVER * Math.tanh((a - TRAVEL) / OVER))
+}
 
 export interface SwitchLeverProps {
   g: { cx: number; mid: number; up: number; down: number }
@@ -31,10 +41,14 @@ export interface SwitchLeverProps {
   onFire?: (p: LeverFire) => void
 }
 
+const STEM_L = 2 * (TRAVEL + OVER)
+
 export function SwitchLever(props: SwitchLeverProps) {
+  const th = useConsoleTheme()
   const p = useRef(props)
   p.current = props
   const y = useRef(new Animated.Value(props.momentary ? 0 : POS_Y[props.value])).current
+  const grab = useRef(new Animated.Value(1)).current
   const reduce = useReduceMotion()
   const instant = useRef(false)
   instant.current = !!props.lowData || reduce
@@ -42,13 +56,15 @@ export function SwitchLever(props: SwitchLeverProps) {
   const startY = useRef(0)
   const zone = useRef<LeverPos>(props.momentary ? 'neutral' : props.value)
 
-  const animateTo = (to: number) => {
-    springTo(y, to, SPRING, instant.current)
-  }
   const settle = (to: LeverPos) => {
     jsY.current = POS_Y[to]
-    animateTo(POS_Y[to])
+    if (instant.current) {
+      y.stopAnimation()
+      y.setValue(POS_Y[to])
+    } else Animated.spring(y, { toValue: POS_Y[to], ...SPRING, useNativeDriver: true }).start()
+    setGrab(1)
   }
+  const setGrab = (v: number) => Animated.timing(grab, { toValue: v, duration: instant.current ? 0 : 80, useNativeDriver: true }).start()
 
   useEffect(() => {
     const to: LeverPos = props.momentary ? 'neutral' : props.value
@@ -77,11 +93,14 @@ export function SwitchLever(props: SwitchLeverProps) {
           hWarn()
           return
         }
+        hLight()
+        setGrab(1.04)
+        y.stopAnimation()
         startY.current = jsY.current
       },
       onPanResponderMove: (_, gs) => {
         if (p.current.disabled) return
-        const v = clamp(startY.current + gs.dy, -TRAVEL - OVER, TRAVEL + OVER)
+        const v = rubberBand(startY.current + gs.dy)
         jsY.current = v
         y.setValue(v)
         const z = leverZoneOf(v)
@@ -135,9 +154,16 @@ export function SwitchLever(props: SwitchLeverProps) {
     }
   }
 
-  const knob = { transform: [{ translateY: y }] }
   const { g } = props
-  const t = useConsoleTheme().lever
+  const throwScale = y.interpolate({ inputRange: [-TRAVEL - OVER, -TRAVEL, 0, TRAVEL, TRAVEL + OVER], outputRange: [0.94, 0.94, 1, 0.94, 0.94] })
+  const ball = { transform: [{ translateY: y }, { scale: Animated.multiply(grab, throwScale) }] }
+  const stem = {
+    transform: [
+      { translateY: Animated.divide(y, 2) },
+      { scaleY: y.interpolate({ inputRange: [-TRAVEL - OVER, 0, TRAVEL + OVER], outputRange: [0.5, 0.001, 0.5] }) },
+    ],
+  }
+  const tone = th.leverBall
   return (
     <>
       <View
@@ -160,12 +186,24 @@ export function SwitchLever(props: SwitchLeverProps) {
         }}
         testID="console-lever"
       >
-        <Animated.View style={[s.knobWrap, knob]} pointerEvents="none">
-          {!props.lowData && t.plate ? <View style={[s.knobPlate, { left: t.plateOffset, top: t.plateOffset, backgroundColor: t.plate }]} /> : null}
-          <View style={[s.knob, { backgroundColor: t.face, borderColor: t.border }]}>
-            {t.dome && !props.lowData ? <View style={[s.dome, { backgroundColor: t.dome }]} /> : null}
-            <View style={[s.grip, { backgroundColor: t.grip }]} />
-          </View>
+        {/* pivot shadow, stem, ball: all anchored at the slot centre */}
+        <View pointerEvents="none" style={s.pivotShadow} />
+        <Animated.View pointerEvents="none" style={[s.stem, stem]}>
+          <View style={s.stemHi} />
+        </Animated.View>
+        <Animated.View pointerEvents="none" style={[s.ball, ball]}>
+          <Svg width={50} height={50} viewBox="-25 -25 50 50">
+            <Ellipse cx={3} cy={6} rx={19} ry={17} fill={INK} fillOpacity={0.3} />
+            <Circle r={19} fill={tone.top} stroke={INK} strokeWidth={2.5} />
+            {th.domed && !props.lowData ? (
+              <>
+                <Path d="M-19 0 A19 19 0 0 0 19 0 A19 13 0 0 1 -19 0Z" fill={tone.side} fillOpacity={0.7} />
+                <G rotation={-30} originX={-6.5} originY={-7.5}>
+                  <Ellipse cx={-6.5} cy={-7.5} rx={6.5} ry={4.2} fill="#fff" fillOpacity={0.8} />
+                </G>
+              </>
+            ) : null}
+          </Svg>
         </Animated.View>
       </View>
       <Pressable accessibilityLabel="Lever up" onPress={() => tapSet('up')} style={[s.label, { left: g.cx + 24, top: g.up - 16 }]} />
@@ -176,10 +214,9 @@ export function SwitchLever(props: SwitchLeverProps) {
 
 const s = StyleSheet.create({
   hit: { position: 'absolute', width: 64, height: 148, alignItems: 'center', justifyContent: 'center' },
-  knobWrap: { width: 44, height: 44 },
-  knobPlate: { position: 'absolute', left: 3, top: 3, width: 44, height: 44, borderRadius: 22, backgroundColor: '#ac4f98' },
-  knob: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#f4ed36', borderWidth: 3, borderColor: '#1a1a1a', alignItems: 'center', justifyContent: 'center' },
-  dome: { position: 'absolute', top: 4, left: 8, width: 18, height: 10, borderRadius: 6 },
-  grip: { width: 20, height: 5, borderRadius: 3, backgroundColor: '#1a1a1a' },
+  pivotShadow: { position: 'absolute', left: 32 - 9, top: 74 - 5, width: 18, height: 10, borderRadius: 9, backgroundColor: '#000' },
+  stem: { position: 'absolute', left: 32 - 4.5, top: 74 - STEM_L / 2, width: 9, height: STEM_L, borderRadius: 4.5, backgroundColor: INK },
+  stemHi: { position: 'absolute', left: 1.5, top: 3, bottom: 3, width: 2, borderRadius: 1, backgroundColor: '#6b6a8a' },
+  ball: { position: 'absolute', left: 32 - 25, top: 74 - 25, width: 50, height: 50 },
   label: { position: 'absolute', width: 48, height: 32 },
 })
