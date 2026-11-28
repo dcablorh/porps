@@ -6,13 +6,18 @@
  * rotate (fixed light). ModeKnob = tick-ball face tilting 0.25× the dial; StakeKnob = value.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Animated, PanResponder, StyleSheet, View } from 'react-native'
+import { Animated, PanResponder, Platform, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { hDetent, hRigid, hWarn } from '../solgo/modes/haptic'
 import { dialRate, sfx } from '../solgo/modes/sfx'
 import { DIAL_ANGLES } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { springTo, useReduceMotion } from './motion'
+
+/** Opt-in Three.js knob body (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
+const KNOB_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Knob3D: typeof import('./knob-3d').Knob3D | null = KNOB_3D ? require('./knob-3d').Knob3D : null
 
 const STEP = 28
 const SPRING = { damping: 16, stiffness: 280, mass: 0.6 }
@@ -116,6 +121,10 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
   const { center, items, index, disabled, off, kind, lowData } = props
   const [rot] = useState(() => new Animated.Value(DIAL_ANGLES[index] ?? 0))
   const [sink] = useState(() => new Animated.Value(0))
+  const th = useConsoleTheme()
+  const [failed3d, setFailed3d] = useState(false)
+  const use3d = !!Knob3D && !failed3d && !lowData
+  const tone3d = off ? GREY : kind === 'mode' ? th.modeKnob : th.stakeKnob
   const reduce = useReduceMotion()
   const p = useRef(props)
   const instant = useRef(false)
@@ -258,11 +267,13 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
         style={[s.hit, { left: center.cx - 50, top: center.cy - 50, opacity: disabled && !off ? 0.5 : 1 }]}
       >
         <View pointerEvents="none" style={s.box}>
-          <KnobArt {...art} layer="base" />
+          {use3d && Knob3D ? <Knob3D rot={rot} sink={sink} kind={kind} top={tone3d.top} side={tone3d.side} onFail={() => setFailed3d(true)} /> : <KnobArt {...art} layer="base" />}
           <Animated.View style={[StyleSheet.absoluteFill, press]}>
-            <Animated.View style={[StyleSheet.absoluteFill, spin]}>
-              <KnobArt {...art} layer="spin" />
-            </Animated.View>
+            {use3d ? null : (
+              <Animated.View style={[StyleSheet.absoluteFill, spin]}>
+                <KnobArt {...art} layer="spin" />
+              </Animated.View>
+            )}
             {kind === 'mode' ? (
               <Animated.View style={[StyleSheet.absoluteFill, tilt]}>
                 <KnobArt {...art} layer="face" />

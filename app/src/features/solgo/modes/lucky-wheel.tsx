@@ -1,10 +1,15 @@
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
 import { LUCKY_TABLE } from '../data-access/modes'
 import { hHeavy, hSelect } from './haptic'
 import { sfx } from './sfx'
 import { C, F } from './tokens'
+
+/** Opt-in Three.js rim, hub ring and glass sheen (native only). Required lazily so three / expo-gl never load otherwise. */
+const WHEEL_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const Wheel3D: typeof import('./wheel-3d').Wheel3D | null = WHEEL_3D ? require('./wheel-3d').Wheel3D : null
 
 const N = LUCKY_TABLE.length // 16 equally likely slots (same table as the program)
 const SEG = 360 / N
@@ -37,6 +42,7 @@ export interface WheelHandle {
  */
 export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hubLabel: string; hubDisabled?: boolean }>(function LuckyWheel({ onPressHub, hubLabel, hubDisabled }, ref) {
   const [angle] = useState(() => new Animated.Value(0))
+  const [failed3d, setFailed3d] = useState(false)
   const current = useRef(0)
   const lastSeg = useRef(0)
   const landing = useRef(false)
@@ -137,6 +143,11 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
           {segments}
         </Svg>
       </Animated.View>
+      {Wheel3D && !failed3d ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Wheel3D size={SIZE} onFail={() => setFailed3d(true)} />
+        </View>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={hubLabel}

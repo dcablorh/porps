@@ -7,9 +7,10 @@
  * (ball r=19, stem 9 wide, pivot at the slot centre). +Y is up in three, the lever's Y is down, so it is negated.
  */
 import { Canvas, useFrame, useLoader } from '@react-three/fiber/native'
-import { Component, useEffect, useRef, type ReactNode } from 'react'
-import type { Animated } from 'react-native'
-import { RepeatWrapping, TextureLoader, type Group, type Mesh } from 'three'
+import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { Animated, StyleSheet } from 'react-native'
+import { TextureLoader, type Group, type Mesh } from 'three'
+import { tiled } from './three-textures'
 
 const LEATHER_NORMAL = require('../../../assets/textures/leather-normal.png')
 const METAL_NORMAL = require('../../../assets/textures/metal-normal.png')
@@ -38,12 +39,9 @@ function useAnimatedRef(v: Animated.Value, initial: number) {
 }
 
 function Scene({ y, grab, ball, travel }: Pick<Props, 'y' | 'grab' | 'ball' | 'travel'>) {
-  const [leather, metal] = useLoader(TextureLoader, [LEATHER_NORMAL, METAL_NORMAL])
-  for (const t of [leather, metal]) {
-    t.wrapS = t.wrapT = RepeatWrapping
-  }
-  leather.repeat.set(1.5, 1.5)
-  metal.repeat.set(0.5, 2)
+  const [leatherBase, metalBase] = useLoader(TextureLoader, [LEATHER_NORMAL, METAL_NORMAL])
+  const leather = useMemo(() => tiled(leatherBase, 1.5, 1.5), [leatherBase])
+  const metal = useMemo(() => tiled(metalBase, 0.5, 2), [metalBase])
   const yRef = useAnimatedRef(y, 0)
   const grabRef = useAnimatedRef(grab, 1)
   const ballRef = useRef<Group>(null)
@@ -114,7 +112,7 @@ export function Lever3D({ width, height, onFail, ...scene }: Props) {
     <Boundary onFail={onFail}>
       <Canvas
         pointerEvents="none"
-        style={{ position: 'absolute', left: 0, top: 0, width, height }}
+        style={{ ...StyleSheet.absoluteFill, width, height }}
         orthographic
         camera={{ position: [0, 0, 100], zoom: 1, near: 0.1, far: 400 }}
         gl={{ alpha: true, antialias: true }}
