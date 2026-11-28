@@ -10,7 +10,7 @@ overrides:
 
 patchedDependencies:
   '@solana-mobile/mobile-wallet-adapter-protocol@3.0.2':
-    hash: 8939184700a813bb0b34e672858f6b0f3c180792e42adcfd62fb9553e07cc064
+    hash: eb137bfe317f914af55f9521e05ef24971706807f0bb158a480e94b48565cb95
     path: patches/@solana-mobile__mobile-wallet-adapter-protocol@3.0.2.patch
 
 importers:
@@ -6574,7 +6574,7 @@ snapshots:
 
   '@solana-mobile/mobile-wallet-adapter-protocol-kit@3.0.2(@solana/kit@8.6.0(typescript@6.0.3))(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)':
     dependencies:
-      '@solana-mobile/mobile-wallet-adapter-protocol': 3.0.2(patch_hash=8939184700a813bb0b34e672858f6b0f3c180792e42adcfd62fb9553e07cc064)(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)
+      '@solana-mobile/mobile-wallet-adapter-protocol': 3.0.2(patch_hash=eb137bfe317f914af55f9521e05ef24971706807f0bb158a480e94b48565cb95)(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)
       '@solana/kit': 8.6.0(typescript@6.0.3)
       '@solana/transaction-messages': 8.6.0(typescript@6.0.3)
       '@solana/transactions': 8.6.0(typescript@6.0.3)
@@ -6585,7 +6585,7 @@ snapshots:
       - typescript
       - utf-8-validate
 
-  '@solana-mobile/mobile-wallet-adapter-protocol@3.0.2(patch_hash=8939184700a813bb0b34e672858f6b0f3c180792e42adcfd62fb9553e07cc064)(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)':
+  '@solana-mobile/mobile-wallet-adapter-protocol@3.0.2(patch_hash=eb137bfe317f914af55f9521e05ef24971706807f0bb158a480e94b48565cb95)(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)':
     dependencies:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
@@ -7498,7 +7498,7 @@ snapshots:
     dependencies:
       '@nanostores/react': 1.1.0(nanostores@1.5.5)(react@19.3.0)
       '@react-native-async-storage/async-storage': 2.2.0(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))
-      '@solana-mobile/mobile-wallet-adapter-protocol': 3.0.2(patch_hash=8939184700a813bb0b34e672858f6b0f3c180792e42adcfd62fb9553e07cc064)(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)
+      '@solana-mobile/mobile-wallet-adapter-protocol': 3.0.2(patch_hash=eb137bfe317f914af55f9521e05ef24971706807f0bb158a480e94b48565cb95)(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)
       '@solana-mobile/mobile-wallet-adapter-protocol-kit': 3.0.2(@solana/kit@8.6.0(typescript@6.0.3))(react-native@0.88.0(@babel/core@7.29.13)(@react-native/metro-config@0.88.1(@babel/core@7.29.13))(@types/react@19.3.3)(react@19.3.0))(typescript@6.0.3)
       '@solana/kit': 8.6.0(typescript@6.0.3)
       '@solana/wallet-standard-features': 1.3.0

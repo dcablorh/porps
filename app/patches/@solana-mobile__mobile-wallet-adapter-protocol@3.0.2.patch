@@ -1,8 +1,16 @@
 diff --git a/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt b/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt
-index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..5f3c16094e8611a987ea5754070cd2875da1e6ec 100644
+index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..a9824339fff478e5d048c781e25b36d419bda2e3 100644
 --- a/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt
 +++ b/android/src/main/java/com/solanamobile/mobilewalletadapter/reactnative/SolanaMobileWalletAdapterModule.kt
-@@ -37,6 +37,12 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+@@ -15,6 +15,7 @@ import com.solana.mobilewalletadapter.clientlib.scenario.LocalAssociationScenari
+ import com.solana.mobilewalletadapter.common.protocol.SessionProperties.ProtocolVersion
+ import com.solanamobile.mobilewalletadapter.reactnative.JSONSerializationUtils.convertJsonToMap
+ import com.solanamobile.mobilewalletadapter.reactnative.JSONSerializationUtils.convertMapToJson
++import java.util.concurrent.CancellationException
+ import java.util.concurrent.ExecutionException
+ import java.util.concurrent.TimeUnit
+ import java.util.concurrent.TimeoutException
+@@ -37,14 +38,26 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
          const val NAME = "SolanaMobileWalletAdapter"
          private const val TAG = "SolanaMobileWalletAdapterModule"
          private const val ASSOCIATION_TIMEOUT_MS = 10000
@@ -13,9 +21,36 @@ index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..5f3c16094e8611a987ea5754070cd287
 +        // was still coming up and left it open with no authorize request.
 +        private const val SESSION_ESTABLISH_TIMEOUT_MS = 45000
          private const val CLIENT_TIMEOUT_MS = 90000
-         private const val REQUEST_LOCAL_ASSOCIATION = 0
+-        private const val REQUEST_LOCAL_ASSOCIATION = 0
++        private const val REQUEST_LOCAL_ASSOCIATION = 0x5300
      }
-@@ -95,12 +101,14 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+ 
+     // Used to ensure that you can't start more than one session at a time.
+     private val mutex: Mutex = Mutex()
+     private var sessionState: SessionState? = null
+     private var associationResultCallback: ((Int) -> Unit)? = null
++    // SOLGO patch: every association gets its own activity request code. A wallet activity left
++    // over from an earlier (cancelled) request can deliver its RESULT_CANCELED late; with one fixed
++    // request code that stale result closed the NEW session the moment the wallet opened, so the
++    // wallet showed its home screen and never got the request.
++    private var requestSeq = 0
++    private var currentRequestCode = -1
+ 
+     private val mActivityEventListener: ActivityEventListener =
+         object : BaseActivityEventListener() {
+@@ -54,8 +67,10 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+                 resultCode: Int,
+                 data: Intent?
+             ) {
+-                if (requestCode == REQUEST_LOCAL_ASSOCIATION)
++                if (requestCode == currentRequestCode)
+                     associationResultCallback?.invoke(resultCode)
++                else if (requestCode >= REQUEST_LOCAL_ASSOCIATION && requestCode < REQUEST_LOCAL_ASSOCIATION + 256)
++                    Log.d(TAG, "Ignoring stale association result for request $requestCode")
+             }
+         }
+ 
+@@ -95,12 +110,14 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
                      Log.w(TAG, "Failed to finish headless JS task", e)
                  }
              }
@@ -30,7 +65,17 @@ index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..5f3c16094e8611a987ea5754070cd287
                  val intent =
                      LocalAssociationIntentCreator.createAssociationIntent(
                          uriPrefix,
-@@ -131,7 +139,7 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+@@ -125,13 +142,16 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+                     // stop the headless js task, regardless if the association was successful or not
+                     finishHeadlessTask(sessionTaskId)
+                 }
++                requestSeq = (requestSeq + 1) % 256
++                val requestCode = REQUEST_LOCAL_ASSOCIATION + requestSeq
++                currentRequestCode = requestCode
+                 reactApplicationContext.currentActivity?.apply {
+-                    startActivityForResult(intent, REQUEST_LOCAL_ASSOCIATION)
++                    startActivityForResult(intent, requestCode)
+                 } ?: throw NullPointerException(
                      "Could not find a current activity from which to launch a local association"
                  )
                  val client = localAssociation.start()
@@ -39,7 +84,7 @@ index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..5f3c16094e8611a987ea5754070cd287
                  sessionState = SessionState(client, localAssociation)
                  val sessionPropertiesMap: WritableMap = WritableNativeMap()
                  sessionPropertiesMap.putString(
-@@ -150,8 +158,9 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+@@ -150,8 +170,9 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
              } catch (e: TimeoutException) {
                  Log.e(TAG, "Timed out waiting for local association to be ready", e)
                  finishHeadlessTask(sessionTaskId)
@@ -50,7 +95,7 @@ index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..5f3c16094e8611a987ea5754070cd287
              } catch (e: InterruptedException) {
                  Log.w(TAG, "Interrupted while waiting for local association to be ready", e)
                  finishHeadlessTask(sessionTaskId)
-@@ -160,6 +169,7 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+@@ -160,6 +181,7 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
              } catch (e: ExecutionException) {
                  Log.e(TAG, "Failed establishing local association with wallet", e.cause)
                  finishHeadlessTask(sessionTaskId)
@@ -58,3 +103,61 @@ index d17cdb8b87a8c40927957d7d358cb3d1ec31eb25..5f3c16094e8611a987ea5754070cd287
                  cleanup()
                  promise.reject(e)
              } catch (e: Throwable) {
+@@ -187,17 +209,22 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+                     userInfo.putInt("jsonRpcErrorCode", cause.code)
+                     promise.reject("JSON_RPC_ERROR", cause, userInfo)
+                 } else if (cause is TimeoutException) {
+-                    promise.reject("Timed out waiting for response", e)
++                    promise.reject("ERROR_SESSION_TIMEOUT", "Timed out waiting for the wallet to respond", e)
++                } else if (cause is CancellationException) {
++                    promise.reject("ERROR_SESSION_CLOSED", "The wallet closed before answering the request", e)
+                 } else {
+-                    throw e
++                    promise.reject(e)
+                 }
++            } catch (e: CancellationException) {
++                // SOLGO patch: the user closed / backed out of the wallet, which closes the
++                // association and cancels the in-flight request. Give JS a clear code.
++                Log.w(TAG, "`$method` cancelled: the wallet session closed", e)
++                promise.reject("ERROR_SESSION_CLOSED", "The wallet closed before answering the request", e)
+             } catch (e: Throwable) {
+                 Log.e(TAG, "Failed to invoke `$method` with params $params", e)
+                 promise.reject(e)
+             }
+-        } ?: throw NullPointerException(
+-            "Tried to invoke `$method` without an active session"
+-        )
++        } ?: promise.reject("ERROR_SESSION_CLOSED", "The wallet session already closed (tried to invoke `$method`)")
+ 
+     @ReactMethod
+     override fun endSession(promise: Promise): Unit {
+@@ -213,19 +240,26 @@ class SolanaMobileWalletAdapterModule(reactContext: ReactApplicationContext) :
+                 } catch (e: TimeoutException) {
+                     Log.e(TAG, "Timed out waiting for local association to close", e)
+                     cleanup()
+-                    promise.reject("Failed to end session", e)
++                    // SOLGO patch: resolve. The session is cleaned up either way, and a rejection
++                    // here would replace the request's own result (even a successful signature).
++                    promise.resolve(false)
+                 } catch (e: Throwable) {
+                     Log.e(TAG, "Failed to end session", e)
+                     cleanup()
+-                    promise.reject("Failed to end session", e)
++                    promise.resolve(false)
+                 }
+             }
+-        } ?: throw NullPointerException("Tried to end a session without an active session")
++        } ?: run {
++            // SOLGO patch: the session is already gone (wallet closed it). Ending it is a no-op;
++            // throwing here used to replace the real error from the request.
++            promise.resolve(true)
++        }
+     }
+ 
+     private fun cleanup() {
+         sessionState = null
+         associationResultCallback = null
++        currentRequestCode = -1
+         if (mutex.isLocked) {
+             mutex.unlock()
+         }
