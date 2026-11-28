@@ -64,7 +64,7 @@ export function LiveProjection({
         <Text
           className={`font-mono text-[11px] font-bold tracking-[0.06em] ${winning ? 'text-ink-black' : 'text-bone-white'}`}
         >
-          RIGHT NOW YOU'D TAKE
+          RIGHT NOW YOU&apos;D TAKE
         </Text>
         <Text
           className={`font-mono text-[11px] font-bold ${winning ? 'text-ink-black' : 'text-bone-white'}`}

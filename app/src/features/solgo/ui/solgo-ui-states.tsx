@@ -96,7 +96,7 @@ export function WalletRejectedSheet({
   return (
     <Sheet visible={visible} onClose={onClose}>
       <Text className="font-display text-[30px] font-black uppercase leading-none text-ink-black">
-        Wallet didn't connect
+        Wallet didn&apos;t connect
       </Text>
       <Text className="mt-1 font-mono text-[12px] font-bold tracking-[0.06em] text-ink-black/70">
         NOTHING WAS SIGNED
@@ -111,7 +111,7 @@ export function WalletRejectedSheet({
         accessibilityRole="link"
         className="mt-4 items-center"
       >
-        <Text className="font-mono text-[12px] text-ink-black underline">I don't have a wallet</Text>
+        <Text className="font-mono text-[12px] text-ink-black underline">I don&apos;t have a wallet</Text>
       </Pressable>
     </Sheet>
   )
@@ -139,7 +139,7 @@ export function TxFailedSheet({
   return (
     <Sheet visible={visible} onClose={onClose}>
       <Text className="font-display text-[30px] font-black uppercase leading-none text-ink-black">
-        Call didn't go through
+        Call didn&apos;t go through
       </Text>
       <Text className="mt-1 font-mono text-[12px] font-bold tracking-[0.06em] text-red-ink">
         TX FAILED · NO PLAY TAKEN
