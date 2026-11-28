@@ -27,3 +27,12 @@ pub struct PositionSettled {
 pub struct PositionRefunded {
     pub position: Pubkey,
 }
+
+#[event]
+pub struct LuckyRevealed {
+    pub position: Pubkey,
+    pub slot: u64,
+    pub table_index: u8,
+    pub strike: i64,
+    pub multiplier: u64,
+}

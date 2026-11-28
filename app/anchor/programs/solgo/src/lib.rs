@@ -1,8 +1,10 @@
-//! PIPS-style gamified price betting on Solana.
+//! SOLGO: gamified short-expiry price positions on Solana, settled against Pyth.
 //!
 //! Modes:
 //!   0 = UpDown  — bet on direction vs a strike price
-//!   1 = Range   — bet the price stays inside [lower, upper] until expiry
+//!   1 = Range   — bet the price is inside [lower, upper] at expiry
+//!   2 = Lucky   — commit-reveal spin picks strike offset + multiplier, then UpDown
+//!   3 = Moonshot — leveraged long/short with capped payout and liquidation
 //!
 //! Settlement is permissionless: anyone (our keeper) submits a fresh Pyth
 //! price update after expiry. Payout = stake * multiplier / 10_000 (fee applied
@@ -75,7 +77,41 @@ pub mod solgo {
         )
     }
 
-    /// Permissionless settlement after expiry.
+    /// Moonshot: leveraged long (0) / short (1). Leverage must be one of
+    /// MOONSHOT_LEVERAGE_STEPS; payout capped per step, liquidated at -90%.
+    pub fn open_moonshot(
+        ctx: Context<OpenMoonshot>,
+        asset_index: u8,
+        direction: u8,
+        leverage: u8,
+        duration_secs: i64,
+        stake: u64,
+        nonce: u64,
+    ) -> Result<()> {
+        crate::instructions::open::handle_open_moonshot(ctx, asset_index, direction, leverage, duration_secs, stake, nonce)
+    }
+
+    /// Lucky: commit sha256(secret || user || nonce_le) and a direction; the
+    /// spin (strike offset + multiplier) is fixed at reveal.
+    pub fn open_lucky(
+        ctx: Context<OpenLucky>,
+        asset_index: u8,
+        direction: u8,
+        commitment: [u8; 32],
+        duration_secs: i64,
+        stake: u64,
+        nonce: u64,
+    ) -> Result<()> {
+        crate::instructions::open::handle_open_lucky(ctx, asset_index, direction, commitment, duration_secs, stake, nonce)
+    }
+
+    /// Lucky reveal: within LUCKY_REVEAL_WINDOW_SECS of opening, at least one slot later.
+    pub fn reveal_lucky(ctx: Context<RevealLucky>, nonce: u64, secret: [u8; 32]) -> Result<()> {
+        crate::instructions::lucky::handle_reveal_lucky(ctx, nonce, secret)
+    }
+
+    /// Permissionless settlement after expiry (or early Moonshot liquidation).
+    /// Closes the position and returns its rent to the player.
     pub fn settle_position(ctx: Context<SettlePosition>, nonce: u64) -> Result<()> {
         crate::instructions::settle::handle_settle_position(ctx, nonce)
     }
