@@ -49,10 +49,7 @@
         {
           "image": "./assets/brand/splash.png",
           "resizeMode": "cover",
-          "backgroundColor": "#8584bd",
-          "android": {
-            "drawable": { "icon": "./assets/brand/adaptive-foreground.png" }
-          }
+          "backgroundColor": "#8584bd"
         }
       ]
     ]
