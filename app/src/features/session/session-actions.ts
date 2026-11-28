@@ -103,6 +103,7 @@ export function useSessionActions() {
       if (!owner) owner = (await mw.connect()).address
       const seed = newSessionSeed()
       const signer = await createSession(seed, owner, budgetLamports)
+      let sent: Signature | null = null
       try {
         const {
           context: { slot: minContextSlot },
@@ -117,14 +118,18 @@ export function useSessionActions() {
         )
         assertIsTransactionMessageWithSingleSendingSigner(message)
         const sig = getBase58Decoder().decode(await signAndSendTransactionMessageWithSigners(message)) as Signature
+        sent = sig
         await waitUntilAppActive()
         await waitConfirmed(rpc, sig)
         queryClient.invalidateQueries()
         return sig
       } catch (e) {
-        // Funding never landed (wallet declined, timeout): the key holds nothing, drop it.
-        const { value } = await rpc.getBalance(signer.address).send().catch(() => ({ value: 0n }))
-        if (value === 0n) await forgetSession()
+        // Wallet declined / never sent: the key holds nothing, drop it. If the transfer WAS sent
+        // (confirmation just timed out) keep the key: it may still land, and End sweeps it back.
+        if (!sent) {
+          const { value } = await rpc.getBalance(signer.address).send().catch(() => ({ value: 1n }))
+          if (value === 0n) await forgetSession()
+        }
         throw e
       }
     },
