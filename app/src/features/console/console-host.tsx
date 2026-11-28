@@ -13,6 +13,7 @@ import { isEnabled } from '../../config/features'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { updatePrefs, usePrefsState } from '../solgo/data-access/player-prefs'
 import { hLight, hMedium, hSelect } from '../solgo/modes/haptic'
+import { preloadSfx, sfx } from '../solgo/modes/sfx'
 import { C, F, R } from '../solgo/modes/tokens'
 import { BalanceChip } from '../solgo/modes/ui'
 import { useFeeBps, useOnChainPrice } from '../solgo/modes/use-mode-chain'
@@ -77,8 +78,13 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   const insets = useSafeAreaInsets()
   const g = useMemo(() => consoleGeometry(W, H, { top: insets.top, bottom: insets.bottom }), [W, H, insets.top, insets.bottom])
   const { slots, ctx } = useConsoleProviderState()
-  const prefs = usePrefsState().prefs
+  const prefsState = usePrefsState()
+  const prefs = prefsState.prefs
   const lowData = prefs.lowData
+  // Preload the cue players once the saved prefs are in and sounds are on (no-op while off / Low-data).
+  useEffect(() => {
+    if (prefsState.loaded && prefs.sounds && !prefs.lowData) preloadSfx()
+  }, [prefsState.loaded, prefs.sounds, prefs.lowData])
   const reduce = useReduceMotion()
   const fx = useResultFx(!lowData && !reduce)
   const balance = useBalanceQuery()
@@ -172,6 +178,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
               const key = CONSOLE_MODES[i].value
               if (key !== mode) {
                 hLight()
+                sfx('mode-switch-whoosh')
                 router.replace(`/mode/${key}`)
               }
             }}
@@ -212,6 +219,8 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
             onPress={() => {
               hSelect()
               updatePrefs({ sounds: !prefs.sounds })
+              // Turning sound on: a short marimba confirm once the players have loaded (off → silent, the key blip already played).
+              if (!prefs.sounds) setTimeout(() => sfx('boot-chime'), 350)
             }}
             onLongPress={() => {
               if (!prefs.haptics) hMedium() // turning haptics back on: confirm with a buzz

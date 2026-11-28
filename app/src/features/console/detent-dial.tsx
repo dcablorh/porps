@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react'
 import { Animated, PanResponder, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Defs, Ellipse, G, Line, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { hDetent, hRigid, hWarn } from '../solgo/modes/haptic'
+import { dialRate, sfx } from '../solgo/modes/sfx'
 import { DIAL_ANGLES } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { springTo, useReduceMotion } from './motion'
@@ -147,6 +148,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
       if (!bumped.current) {
         bumped.current = true
         hRigid()
+        sfx('knob-end-bump')
         bump(raw > i ? 1 : -1)
       }
       if (i === cur.current) return
@@ -155,6 +157,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
     const allowed = p.current.isAllowed ?? (() => true)
     if (!allowed(i)) {
       hWarn()
+      sfx('knob-locked')
       if (!bumped.current) {
         bumped.current = true
         bump(i > cur.current ? 1 : -1)
@@ -163,6 +166,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
     }
     cur.current = i
     hDetent()
+    sfx('dial-tick', dialRate(i))
     p.current.onIndex(i)
   }
 
@@ -178,6 +182,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
         sinkTo(1)
         if (p.current.disabled) {
           hWarn()
+          sfx('knob-locked')
           bump(1)
         }
         start.current = cur.current

@@ -4,6 +4,7 @@
  * win shake (420ms) or loss wobble (620ms) with RN Animated.
  */
 import { hHeavyAfter, hLossReject, hWinConfirm } from '../solgo/modes/haptic'
+import { sfx } from '../solgo/modes/sfx'
 
 type Listener = (won: boolean) => void
 const listeners = new Set<Listener>()
@@ -23,6 +24,10 @@ export function playResultFx(won: boolean) {
   if (won) {
     hWinConfirm()
     hHeavyAfter(140)
-  } else hLossReject()
+    sfx('win-stamp') // confetti-flutter stays unused: there is no confetti visual to match
+  } else {
+    hLossReject()
+    sfx('loss-boop')
+  }
   listeners.forEach((l) => l(won))
 }

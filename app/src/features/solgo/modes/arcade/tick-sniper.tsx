@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import Svg, { Path, Rect } from 'react-native-svg'
 import { hLight, hMedium, hSuccess, hWarn } from '../haptic'
+import { sfx } from '../sfx'
 import { C, F, R } from '../tokens'
 import { Display, Tag } from '../ui'
 import { makeTickRounds, mulberry32, scoreTick, TICK_ROUNDS, type TickRound } from './arcade-logic'
@@ -67,9 +68,11 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
     setState('result')
     if (r.hit) {
       r.accuracy > 0.8 ? hSuccess() : hLight()
+      sfx(r.accuracy > 0.8 ? 'wheel-land' : 'lever-return-tick')
       setFeedback({ text: `${r.accuracy > 0.8 ? 'PERFECT' : 'HIT'} +${r.points}`, good: true })
     } else {
       hWarn()
+      sfx('key-locked-thud')
       setFeedback({ text: tapPos === null ? 'TOO LATE' : 'MISSED', good: false })
     }
     timer.current = setTimeout(() => {

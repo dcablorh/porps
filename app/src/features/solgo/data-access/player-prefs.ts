@@ -73,6 +73,8 @@ AsyncStorage.getItem(KEY)
 
 export const getPrefsState = () => (state = resolve(state))
 export const hapticsEnabled = () => state.prefs.haptics
+/** Sound cues play only when the ♪ pref is on and Low-data is off (console-spec §8.2 + S7). */
+export const soundsEnabled = () => state.prefs.sounds && !state.prefs.lowData
 export const effectiveLimitPlay = () => getPrefsState().prefs.lossLimitPlay
 
 export function usePrefsState(): PrefsState {

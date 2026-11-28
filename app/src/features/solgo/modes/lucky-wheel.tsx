@@ -3,6 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-nativ
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
 import { LUCKY_TABLE } from '../data-access/modes'
 import { hHeavy, hSelect } from './haptic'
+import { sfx } from './sfx'
 import { C, F } from './tokens'
 
 const N = LUCKY_TABLE.length // 16 equally likely slots (same table as the program)
@@ -39,6 +40,7 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
   const current = useRef(0)
   const lastSeg = useRef(0)
   const landing = useRef(false)
+  const lastTick = useRef(0)
 
   useEffect(() => {
     const id = angle.addListener(({ value }) => {
@@ -48,6 +50,10 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
       if (seg !== lastSeg.current) {
         lastSeg.current = seg
         hSelect()
+        // Row 17: pitch follows the wheel's speed (shorter gap between ticks = higher).
+        const t = Date.now()
+        sfx('wheel-ratchet', Math.min(1.5, Math.max(0.75, 0.7 + 40 / Math.max(20, t - lastTick.current))))
+        lastTick.current = t
       }
     })
     return () => angle.removeListener(id)
@@ -76,6 +82,7 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
           }).start(() => {
             landing.current = false
             hHeavy()
+            sfx('wheel-land')
             resolve()
           })
         })

@@ -7,6 +7,7 @@ import { useRef, type ReactNode } from 'react'
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { hKeyLight, hKeyMedium, hSoft, hWarn } from '../solgo/modes/haptic'
+import { sfx, type SfxCue } from '../solgo/modes/sfx'
 import { useConsoleTheme, type Tone } from './console-theme'
 import { useReduceMotion } from './motion'
 
@@ -35,7 +36,7 @@ interface KeyBase {
   instant?: boolean
 }
 
-function usePressHandlers(k: KeyBase, haptic: () => void) {
+function usePressHandlers(k: KeyBase, haptic: () => void, cue: SfxCue) {
   const reduce = useReduceMotion()
   const sink = useKeySink(!!k.lowData || reduce)
   return {
@@ -49,13 +50,20 @@ function usePressHandlers(k: KeyBase, haptic: () => void) {
       delayLongPress: 500,
       onPressIn: () => {
         sink.down()
-        if (k.disabled) return hWarn()
+        if (k.disabled) {
+          sfx('key-locked-thud')
+          return hWarn()
+        }
         haptic()
+        sfx(cue)
         if (k.instant) k.onPress?.()
       },
       onPressOut: () => {
         sink.up()
-        if (!k.disabled) hSoft()
+        if (!k.disabled) {
+          hSoft()
+          sfx('key-thock-up')
+        }
       },
       onPress: k.disabled || k.instant ? undefined : k.onPress,
       onLongPress: k.disabled ? undefined : k.onLongPress,
@@ -74,7 +82,7 @@ export function PressKey(props: PressKeyProps) {
   const { rect: r, label, pill, busy } = props
   const t = useConsoleTheme()
   const off = !!props.disabled || !!busy
-  const { cap, props: pp } = usePressHandlers({ ...props, disabled: off, onPress: props.onPress }, hKeyMedium)
+  const { cap, props: pp } = usePressHandlers({ ...props, disabled: off, onPress: props.onPress }, hKeyMedium, 'key-thock-down')
   const top = off ? t.press.disabledTop : t.press.top
   const side = off ? t.press.disabledSide : t.press.side
   const d = t.domed ? r.depth : 2
@@ -136,7 +144,7 @@ export function RoundKey(props: RoundKeyProps) {
   const { k, glyph } = props
   const t = useConsoleTheme()
   const tone: Tone = props.tone === 'menu' ? t.menuKey : t.soundKey
-  const { cap, props: pp } = usePressHandlers(props, hKeyLight)
+  const { cap, props: pp } = usePressHandlers(props, hKeyLight, 'key-tick-down')
   const c = k.r + 4
   const d = t.domed ? k.depth : 2
   const gid = `dk${props.tone}`

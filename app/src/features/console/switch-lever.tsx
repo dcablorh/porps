@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react'
 import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Ellipse, G, Path } from 'react-native-svg'
 import { hHeavy, hLight, hMedium, hSelect, hWarn } from '../solgo/modes/haptic'
+import { sfx } from '../solgo/modes/sfx'
 import { LEVER_TRAVEL } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { useReduceMotion } from './motion'
@@ -91,9 +92,11 @@ export function SwitchLever(props: SwitchLeverProps) {
       onPanResponderGrant: () => {
         if (p.current.disabled) {
           hWarn()
+          sfx('key-locked-thud')
           return
         }
         hLight()
+        sfx('lever-grab')
         setGrab(1.04)
         y.stopAnimation()
         startY.current = jsY.current
@@ -106,8 +109,13 @@ export function SwitchLever(props: SwitchLeverProps) {
         const z = leverZoneOf(v)
         if (z !== zone.current) {
           zone.current = z
-          if (z === 'neutral') hSelect()
-          else hHeavy()
+          if (z === 'neutral') {
+            hSelect()
+            sfx('lever-return-tick')
+          } else {
+            hHeavy()
+            sfx(z === 'up' ? 'lever-clack-up' : 'lever-clack-down')
+          }
         }
       },
       onPanResponderRelease: () => {
@@ -116,6 +124,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         if (p.current.momentary) {
           if (z !== 'neutral') {
             hMedium()
+            sfx('lever-fire')
             p.current.onFire?.(z)
           }
           zone.current = 'neutral'
@@ -137,15 +146,24 @@ export function SwitchLever(props: SwitchLeverProps) {
 
   /** Tap-to-set from the ▲ UP / ▼ DN labels, and TalkBack actions. */
   const tapSet = (to: LeverPos) => {
-    if (p.current.disabled) return hWarn()
+    if (p.current.disabled) {
+      sfx('key-locked-thud')
+      return hWarn()
+    }
     if (p.current.momentary) {
       if (to === 'neutral') return
       hMedium()
+      sfx('lever-fire')
       p.current.onFire?.(to)
       return
     }
-    if (to === 'neutral') hSelect()
-    else hHeavy()
+    if (to === 'neutral') {
+      hSelect()
+      sfx('lever-return-tick')
+    } else {
+      hHeavy()
+      sfx(to === 'up' ? 'lever-clack-up' : 'lever-clack-down')
+    }
     zone.current = to
     settle(to)
     if (to !== p.current.value) {
