@@ -13,7 +13,7 @@ const DURATIONS = [
   { label: '15M', secs: 900 },
 ]
 const STAKES = [0.01, 0.05, 0.2]
-const BAND_PCTS = [0.5, 1, 2] // range width as % of price
+const BAND_PCTS = [0.05, 0.1, 0.25] // range half-width as % of price
 
 /** Mono Label Tag — stamped micro label, Bergen Mono 12px. */
 function Tag({ children, dark = false }: { children: string; dark?: boolean }) {
@@ -41,7 +41,7 @@ export function SolgoFeature() {
 
   const price = priceQuery.data?.price ?? 0
   const halfWidthBps = Math.round(bandPct * 100)
-  const multiplier = mode === MODE_UPDOWN ? UPDOWN_MULTIPLIER : rangeMultiplier(halfWidthBps)
+  const multiplier = mode === MODE_UPDOWN ? UPDOWN_MULTIPLIER : rangeMultiplier(halfWidthBps, duration.secs)
   const stakeLamports = Math.round(stakeSol * 1_000_000_000)
   const potentialPayout = (stakeLamports * multiplier) / 10_000 / 1_000_000_000
 
@@ -64,7 +64,7 @@ export function SolgoFeature() {
             return { strike, lower: 0n, upper: 0n, multiplier: UPDOWN_MULTIPLIER }
           }
           const { lower, upper } = rangeBounds(onChainPrice, halfWidthBps)
-          return { strike: 0n, lower, upper, multiplier: rangeMultiplier(halfWidthBps) }
+          return { strike: 0n, lower, upper, multiplier: rangeMultiplier(halfWidthBps, duration.secs) }
         },
         durationSecs: duration.secs,
         stakeLamports: BigInt(stakeLamports),
