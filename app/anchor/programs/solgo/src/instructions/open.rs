@@ -10,7 +10,18 @@ use crate::{
 };
 
 #[derive(Accounts)]
-#[instruction(nonce: u64)]
+#[instruction(
+    asset_index: u8,
+    mode: u8,
+    direction: u8,
+    strike: i64,
+    lower: i64,
+    upper: i64,
+    multiplier: u64,
+    duration_secs: i64,
+    stake: u64,
+    nonce: u64
+)]
 pub struct OpenPosition<'info> {
     #[account(mut)]
     pub user: Signer<'info>,
@@ -64,7 +75,7 @@ pub fn handle_open_position(
     // can anchor the strike/bounds to the live price and record it.
     let clock = Clock::get()?;
     let price_update = &ctx.accounts.price_update;
-    require_keys!(
+    require!(
         price_update.price_message.feed_id == asset.feed_id,
         SolgoError::FeedMismatch
     );

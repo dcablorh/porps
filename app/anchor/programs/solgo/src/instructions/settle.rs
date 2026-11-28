@@ -12,9 +12,9 @@ use crate::{
 #[derive(Accounts)]
 #[instruction(nonce: u64)]
 pub struct SettlePosition<'info> {
-    /// The original bettor; receives any payout/refund.
+    /// CHECK: the original bettor (checked against position.user); receives any payout/refund.
     #[account(mut, constraint = user.key() == position.user @ SolgoError::Unauthorized)]
-    pub user: AccountInfo<'info>,
+    pub user: UncheckedAccount<'info>,
     #[account(seeds = [CONFIG_SEED], bump)]
     pub config: Account<'info, Config>,
     #[account(
@@ -32,7 +32,7 @@ pub struct SettlePosition<'info> {
 
 pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Result<()> {
     let config = &ctx.accounts.config;
-    let position = &mut ctx.accounts.position;
+    let position = &ctx.accounts.position;
     require!(position.status == STATUS_OPEN, SolgoError::AlreadySettled);
 
     let clock = Clock::get()?;
@@ -44,7 +44,7 @@ pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Resu
         .get(position.asset_index as usize)
         .ok_or(SolgoError::UnknownAsset)?;
     let price_update = &ctx.accounts.price_update;
-    require_keys!(
+    require!(
         price_update.price_message.feed_id == asset.feed_id,
         SolgoError::FeedMismatch
     );
@@ -54,7 +54,7 @@ pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Resu
     let price =
         price_update.get_price_no_older_than(&clock, asset.max_staleness_secs, &asset.feed_id);
     if price.is_err() && now >= position.expiry + REFUND_GRACE_SECS {
-        return refund(&ctx.accounts, position);
+        return refund(ctx.accounts);
     }
     let price = price?;
     require!(
@@ -74,27 +74,30 @@ pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Resu
         _ => return err!(SolgoError::BadMode),
     };
 
+    let position_key = ctx.accounts.position.key();
     if won {
         let gross = (position.stake as u128)
             .checked_mul(position.multiplier as u128)
             .ok_or(SolgoError::Overflow)?
             / 10_000;
-        let fee = (gross * config.fee_bps as u128 / 10_000) as u64;
-        let payout = (gross - fee as u128) as u64;
+        let fee = gross * config.fee_bps as u128 / 10_000;
+        let payout = u64::try_from(gross - fee).map_err(|_| SolgoError::Overflow)?;
+        payout_lamports(ctx.accounts, payout)?;
+        let position = &mut ctx.accounts.position;
         position.status = STATUS_WON;
         position.payout = payout;
-        payout_lamports(&ctx.accounts, payout)?;
-        emit!(PositionSettled { position: position.key(), won: true, payout });
+        emit!(PositionSettled { position: position_key, won: true, payout });
     } else {
+        let position = &mut ctx.accounts.position;
         position.status = STATUS_LOST;
         position.payout = 0;
-        emit!(PositionSettled { position: position.key(), won: false, payout: 0 });
+        emit!(PositionSettled { position: position_key, won: false, payout: 0 });
     }
     Ok(())
 }
 
 pub fn handle_refund_expired(ctx: Context<SettlePosition>, _nonce: u64) -> Result<()> {
-    let position = &mut ctx.accounts.position;
+    let position = &ctx.accounts.position;
     require!(position.status == STATUS_OPEN, SolgoError::AlreadySettled);
     let now = Clock::get()?.unix_timestamp;
     require!(now >= position.expiry + REFUND_GRACE_SECS, SolgoError::GraceNotOver);
@@ -110,18 +113,21 @@ pub fn handle_refund_expired(ctx: Context<SettlePosition>, _nonce: u64) -> Resul
         .get_price_no_older_than(&Clock::get()?, asset.max_staleness_secs, &asset.feed_id)
         .is_ok();
     require!(!price_ok, SolgoError::OracleAlive);
-    refund(&ctx.accounts, position)
+    refund(ctx.accounts)
 }
 
-fn refund(accounts: &SettlePosition<'_, '_, '_, '_>, position: &mut Position) -> Result<()> {
+fn refund(accounts: &mut SettlePosition<'_>) -> Result<()> {
+    let stake = accounts.position.stake;
+    payout_lamports(accounts, stake)?;
+    let position_key = accounts.position.key();
+    let position = &mut accounts.position;
     position.status = STATUS_REFUNDED;
-    position.payout = position.stake;
-    payout_lamports(accounts, position.stake)?;
-    emit!(PositionRefunded { position: position.key() });
+    position.payout = stake;
+    emit!(PositionRefunded { position: position_key });
     Ok(())
 }
 
-fn payout_lamports(accounts: &SettlePosition<'_, '_, '_, '_>, amount: u64) -> Result<()> {
+fn payout_lamports(accounts: &SettlePosition<'_>, amount: u64) -> Result<()> {
     let bump = accounts.config.treasury_bump;
     let transfer = system_instruction::transfer(
         &accounts.treasury.key(),
