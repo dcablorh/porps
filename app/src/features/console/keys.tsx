@@ -3,7 +3,7 @@
  * The side stays put while the cap sinks translateY 0→5 and scale 1→0.96 with a stiff spring,
  * so the visible side shrinks from 6 to 1dp. Faces come from the theme.
  */
-import { useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode, useState } from 'react'
 import { ActivityIndicator, Animated, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Circle, Defs, Line, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { hKeyLight, hKeyMedium, hSoft, hWarn } from '../solgo/modes/haptic'
@@ -31,7 +31,7 @@ function KeyGloss({ left, top, w, h, rotate = 0, dx, dy }: { left: number; top: 
 }
 
 function useKeySink(instant: boolean) {
-  const p = useRef(new Animated.Value(0)).current
+  const [p] = useState(() => new Animated.Value(0))
   const to = (v: number) => {
     if (instant) p.setValue(v)
     else Animated.spring(p, { toValue: v, ...(v ? SINK : RISE), useNativeDriver: true }).start()

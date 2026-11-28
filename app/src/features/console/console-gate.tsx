@@ -26,6 +26,7 @@ export function ConsoleGate({ mode, children }: { mode: ConsoleModeKey; children
 
 function LossLimitLock({ used, limit, unlocksAt }: { used: number; limit: number; unlocksAt: number }) {
   const insets = useSafeAreaInsets()
+  // eslint-disable-next-line react-hooks/purity -- wall-clock time is the point here; re-evaluated on each render
   const hrs = Math.max(0, Math.ceil((unlocksAt - Date.now()) / 3_600_000))
   return (
     <View style={{ flex: 1, backgroundColor: C.duskViolet, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, justifyContent: 'space-between' }}>

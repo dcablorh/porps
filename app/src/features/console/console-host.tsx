@@ -45,11 +45,13 @@ const ScreenBody = memo(function ScreenBody({ children }: { children: ReactNode 
 
 /** Win shake (420ms) and loss wobble (620ms) on the whole device, plus the loss desaturate overlay. */
 function useResultFx(enabled: boolean) {
-  const shake = useRef(new Animated.Value(0)).current
-  const wobble = useRef(new Animated.Value(0)).current
-  const veil = useRef(new Animated.Value(0)).current
+  const [shake] = useState(() => new Animated.Value(0))
+  const [wobble] = useState(() => new Animated.Value(0))
+  const [veil] = useState(() => new Animated.Value(0))
   const on = useRef(enabled)
-  on.current = enabled
+  useEffect(() => {
+    on.current = enabled
+  }, [enabled])
   useEffect(
     () =>
       onResultFx((won) => {
@@ -142,10 +144,14 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 
   const modeIndex = Math.max(0, CONSOLE_MODES.findIndex((m) => m.value === mode))
   const [preview, setPreview] = useState(modeIndex)
-  // Row 12: screen crossfade 140ms when the mode changes.
-  const fade = useRef(new Animated.Value(1)).current
-  useEffect(() => {
+  const [seenIndex, setSeenIndex] = useState(modeIndex)
+  if (seenIndex !== modeIndex) {
+    setSeenIndex(modeIndex)
     setPreview(modeIndex)
+  }
+  // Row 12: screen crossfade 140ms when the mode changes.
+  const [fade] = useState(() => new Animated.Value(1))
+  useEffect(() => {
     void rememberMode(mode)
     if (lowData || reduce) return
     fade.setValue(0)
