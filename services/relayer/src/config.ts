@@ -26,6 +26,8 @@ export const config = {
   feePayerKeypairPath: expand(env.FEE_PAYER_KEYPAIR ?? '/home/box/solgo-keys/relayer.json'),
   /** Keeper signer; defaults to the fee payer. */
   keeperKeypairPath: env.KEEPER_KEYPAIR ? expand(env.KEEPER_KEYPAIR) : undefined,
+  /** Serverless: the fee-payer keypair JSON array as an env var (Vercel Sensitive). Takes precedence over the file. */
+  feePayerSecret: env.FEE_PAYER_SECRET_KEY,
   runRelayer: bool('RUN_RELAYER', true),
   runKeeper: bool('RUN_KEEPER', true),
 
@@ -57,6 +59,11 @@ export const config = {
   /** Optional JSON file to persist bet history across restarts (e.g. ./data/history.json). */
   historyFile: env.HISTORY_FILE ? expand(env.HISTORY_FILE) : undefined,
   logLevel: env.LOG_LEVEL ?? 'info',
+}
+
+export async function loadSignerFromEnv(): Promise<KeyPairSigner | undefined> {
+  if (!config.feePayerSecret) return undefined
+  return createKeyPairSignerFromBytes(new Uint8Array(JSON.parse(config.feePayerSecret)))
 }
 
 export async function loadSigner(path: string): Promise<KeyPairSigner> {

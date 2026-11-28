@@ -60,6 +60,8 @@ const startsWith = (a: Uint8Array, b: ArrayLike<number>) => {
 export class History {
   private entries = new Map<string, HistoryEntry>()
   private seenSigs = new Set<string>()
+  /** Signatures already fetched that carried no SOLGO events (avoids refetching on every refresh). */
+  private checked = new Set<string>()
   private dirty = false
 
   constructor(private file?: string) {
@@ -190,11 +192,12 @@ export class History {
   }
 
   async ingestSignature(rpc: Rpc, sig: string) {
-    if (this.seenSigs.has(sig)) return
+    if (this.seenSigs.has(sig) || this.checked.has(sig)) return
     const tx = await rpc
       .getTransaction(sig as Signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
       .send()
     if (tx?.meta?.logMessages && !tx.meta.err) this.ingestLogs(sig, tx.meta.logMessages, tx.blockTime ? Number(tx.blockTime) : null)
+    this.checked.add(sig)
   }
 
   /** Replay the program's recent transactions (oldest first). */

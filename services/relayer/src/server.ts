@@ -53,7 +53,8 @@ export function createServer(feePayer: KeyPairSigner, keeper?: Keeper, history?:
       sponsored,
       keeper: keeper
         ? { running: true, recent: keeper.events.slice(-10) }
-        : { running: false },
+        : { running: false, ...(process.env.VERCEL ? { note: 'serverless relayer; the settlement keeper runs on a separate worker' } : {}) },
+      runtime: process.env.VERCEL ? 'vercel' : 'node',
       historyEntries: history?.size ?? 0,
     })
   })
