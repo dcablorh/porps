@@ -5,11 +5,6 @@
     "scheme": "solgo",
     "version": "0.7.0",
     "icon": "./assets/brand/icon.png",
-    "splash": {
-      "image": "./assets/brand/splash.png",
-      "resizeMode": "cover",
-      "backgroundColor": "#8584bd"
-    },
     "userInterfaceStyle": "light",
     "orientation": "default",
     "android": {
@@ -48,7 +43,18 @@
         }
       ],
       "./plugins/with-mwa-queries.js",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#8584bd",
+          "android": {
+            "drawable": { "icon": "./assets/brand/adaptive-foreground.png" }
+          }
+        }
+      ]
     ]
   }
 }
