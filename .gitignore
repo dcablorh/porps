@@ -15,3 +15,9 @@ program/target/
 .env.*
 app/android/app/.cxx/
 .agents/
+
+# example env files are documentation, keep them
+!.env.example
+
+# APKs are published from the deploy dir, never committed
+*.apk

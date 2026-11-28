@@ -6,19 +6,23 @@ use crate::{
     constants::*,
     error::SolgoError,
     events::*,
+    instructions::open::check_price_account,
     state::*,
 };
 
 #[derive(Accounts)]
 #[instruction(nonce: u64)]
 pub struct SettlePosition<'info> {
-    /// The original bettor; receives any payout/refund.
+    /// CHECK: the original bettor (checked against position.user); receives any payout/refund
+    /// and the position's rent when it is closed.
     #[account(mut, constraint = user.key() == position.user @ SolgoError::Unauthorized)]
-    pub user: AccountInfo<'info>,
+    pub user: UncheckedAccount<'info>,
     #[account(seeds = [CONFIG_SEED], bump)]
     pub config: Account<'info, Config>,
+    /// Closed on settle/refund; rent goes back to the player.
     #[account(
         mut,
+        close = user,
         seeds = [POSITION_SEED, position.user.as_ref(), &nonce.to_le_bytes()],
         bump = position.bump
     )]
@@ -32,69 +36,110 @@ pub struct SettlePosition<'info> {
 
 pub fn handle_settle_position(ctx: Context<SettlePosition>, _nonce: u64) -> Result<()> {
     let config = &ctx.accounts.config;
-    let position = &mut ctx.accounts.position;
-    require!(position.status == STATUS_OPEN, SolgoError::AlreadySettled);
-
+    let position = &ctx.accounts.position;
+    let position_key = position.key();
     let clock = Clock::get()?;
     let now = clock.unix_timestamp;
-    require!(now >= position.expiry, SolgoError::NotYetExpired);
+
+    // Lucky that was never revealed: stake is forfeit once the reveal window closes.
+    if position.mode == MODE_LUCKY && position.status == STATUS_PENDING_REVEAL {
+        require!(
+            now > position.opened_at + LUCKY_REVEAL_WINDOW_SECS,
+            SolgoError::NotRevealed
+        );
+        emit!(PositionSettled { position: position_key, won: false, payout: 0 });
+        return Ok(());
+    }
+    require!(position.status == STATUS_OPEN, SolgoError::AlreadySettled);
 
     let asset = config
         .assets
         .get(position.asset_index as usize)
         .ok_or(SolgoError::UnknownAsset)?;
     let price_update = &ctx.accounts.price_update;
-    require_keys!(
-        price_update.price_message.feed_id == asset.feed_id,
-        SolgoError::FeedMismatch
-    );
+    check_price_account(asset, price_update)?;
 
     // Grace: if we cannot get a fresh-enough price within the grace window
     // after expiry, the position becomes refundable instead.
     let price =
         price_update.get_price_no_older_than(&clock, asset.max_staleness_secs, &asset.feed_id);
     if price.is_err() && now >= position.expiry + REFUND_GRACE_SECS {
-        return refund(&ctx.accounts, position);
+        return refund(ctx.accounts);
     }
     let price = price?;
-    require!(
-        price.publish_time >= position.expiry - asset.max_staleness_secs as i64,
-        SolgoError::StalePrice
-    );
 
-    let won = match position.mode {
-        MODE_UPDOWN => {
-            if position.direction == 0 {
-                price.price > position.strike
+    let payout: u64 = match position.mode {
+        MODE_UPDOWN | MODE_LUCKY | MODE_RANGE => {
+            require!(now >= position.expiry, SolgoError::NotYetExpired);
+            // Settle only against a price published at or after expiry.
+            require!(price.publish_time >= position.expiry, SolgoError::StalePrice);
+            let won = match position.mode {
+                MODE_RANGE => price.price >= position.lower && price.price <= position.upper,
+                _ if position.direction == 0 => price.price > position.strike,
+                _ => price.price < position.strike,
+            };
+            if won {
+                let gross = (position.stake as u128)
+                    .checked_mul(position.multiplier as u128)
+                    .ok_or(SolgoError::Overflow)?
+                    / 10_000;
+                let fee = gross * config.fee_bps as u128 / 10_000;
+                u64::try_from(gross - fee).map_err(|_| SolgoError::Overflow)?
             } else {
-                price.price < position.strike
+                0
             }
         }
-        MODE_RANGE => price.price >= position.lower && price.price <= position.upper,
+        MODE_MOONSHOT => {
+            let value = moonshot_value(position, price.price)?;
+            let liquidated = value * 10_000 <= position.stake as u128 * MOONSHOT_LIQ_REMAINING_BPS as u128;
+            // Before expiry only a liquidation may be settled (price must post-date the open).
+            if now < position.expiry {
+                require!(liquidated, SolgoError::NotYetExpired);
+                require!(price.publish_time >= position.opened_at, SolgoError::StalePrice);
+            } else {
+                require!(price.publish_time >= position.expiry, SolgoError::StalePrice);
+            }
+            if liquidated {
+                0
+            } else {
+                let profit = value.saturating_sub(position.stake as u128);
+                let fee = profit * config.fee_bps as u128 / 10_000;
+                u64::try_from(value - fee).map_err(|_| SolgoError::Overflow)?
+            }
+        }
         _ => return err!(SolgoError::BadMode),
     };
 
-    if won {
-        let gross = (position.stake as u128)
-            .checked_mul(position.multiplier as u128)
-            .ok_or(SolgoError::Overflow)?
-            / 10_000;
-        let fee = (gross * config.fee_bps as u128 / 10_000) as u64;
-        let payout = (gross - fee as u128) as u64;
-        position.status = STATUS_WON;
-        position.payout = payout;
-        payout_lamports(&ctx.accounts, payout)?;
-        emit!(PositionSettled { position: position.key(), won: true, payout });
-    } else {
-        position.status = STATUS_LOST;
-        position.payout = 0;
-        emit!(PositionSettled { position: position.key(), won: false, payout: 0 });
+    // Never pay more than the treasury can spare (keeps it rent-exempt).
+    let rent_min = Rent::get()?.minimum_balance(0);
+    let payout = payout.min(ctx.accounts.treasury.lamports().saturating_sub(rent_min));
+    if payout > 0 {
+        payout_lamports(ctx.accounts, payout)?;
     }
+    let position = &mut ctx.accounts.position;
+    position.status = if payout > 0 { STATUS_WON } else { STATUS_LOST };
+    position.payout = payout;
+    emit!(PositionSettled { position: position_key, won: payout > 0, payout });
     Ok(())
 }
 
+/// Moonshot value in lamports: stake * (1 + leverage * signed_move), floored at 0
+/// and capped at stake * multiplier (the per-leverage cap stored at open).
+pub fn moonshot_value(position: &Position, price: i64) -> Result<u128> {
+    let leverage = position.ext[EXT_LEVERAGE] as i128;
+    let entry = position.strike as i128;
+    require!(entry > 0, SolgoError::BadBounds);
+    let mut move_bps = (price as i128 - entry) * 10_000 / entry;
+    if position.direction == 1 {
+        move_bps = -move_bps;
+    }
+    let value_bps = (10_000i128 + leverage * move_bps).max(0) as u128;
+    let value_bps = value_bps.min(position.multiplier as u128);
+    Ok(position.stake as u128 * value_bps / 10_000)
+}
+
 pub fn handle_refund_expired(ctx: Context<SettlePosition>, _nonce: u64) -> Result<()> {
-    let position = &mut ctx.accounts.position;
+    let position = &ctx.accounts.position;
     require!(position.status == STATUS_OPEN, SolgoError::AlreadySettled);
     let now = Clock::get()?.unix_timestamp;
     require!(now >= position.expiry + REFUND_GRACE_SECS, SolgoError::GraceNotOver);
@@ -103,6 +148,7 @@ pub fn handle_refund_expired(ctx: Context<SettlePosition>, _nonce: u64) -> Resul
         .assets
         .get(position.asset_index as usize)
         .ok_or(SolgoError::UnknownAsset)?;
+    check_price_account(asset, &ctx.accounts.price_update)?;
     // Only refundable if the oracle genuinely cannot serve a price.
     let price_ok = ctx
         .accounts
@@ -110,18 +156,21 @@ pub fn handle_refund_expired(ctx: Context<SettlePosition>, _nonce: u64) -> Resul
         .get_price_no_older_than(&Clock::get()?, asset.max_staleness_secs, &asset.feed_id)
         .is_ok();
     require!(!price_ok, SolgoError::OracleAlive);
-    refund(&ctx.accounts, position)
+    refund(ctx.accounts)
 }
 
-fn refund(accounts: &SettlePosition<'_, '_, '_, '_>, position: &mut Position) -> Result<()> {
+fn refund(accounts: &mut SettlePosition<'_>) -> Result<()> {
+    let stake = accounts.position.stake;
+    payout_lamports(accounts, stake)?;
+    let position_key = accounts.position.key();
+    let position = &mut accounts.position;
     position.status = STATUS_REFUNDED;
-    position.payout = position.stake;
-    payout_lamports(accounts, position.stake)?;
-    emit!(PositionRefunded { position: position.key() });
+    position.payout = stake;
+    emit!(PositionRefunded { position: position_key });
     Ok(())
 }
 
-fn payout_lamports(accounts: &SettlePosition<'_, '_, '_, '_>, amount: u64) -> Result<()> {
+fn payout_lamports(accounts: &SettlePosition<'_>, amount: u64) -> Result<()> {
     let bump = accounts.config.treasury_bump;
     let transfer = system_instruction::transfer(
         &accounts.treasury.key(),

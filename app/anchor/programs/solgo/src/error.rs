@@ -44,4 +44,22 @@ pub enum SolgoError {
     BadConfig,
     #[msg("overflow")]
     Overflow,
+    #[msg("leverage not in the allowed steps")]
+    BadLeverage,
+    #[msg("treasury cannot cover the max payout")]
+    TreasuryTooSmall,
+    #[msg("price account is not the pinned feed account")]
+    PriceAccountMismatch,
+    #[msg("wrong position mode for this instruction")]
+    WrongMode,
+    #[msg("position is not waiting for a reveal")]
+    NotPendingReveal,
+    #[msg("reveal window has passed")]
+    RevealWindowOver,
+    #[msg("reveal does not match the commitment")]
+    BadReveal,
+    #[msg("no slot hash after the commit slot yet")]
+    RevealTooEarly,
+    #[msg("lucky position not revealed yet")]
+    NotRevealed,
 }

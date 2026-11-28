@@ -1,38 +1,35 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { findPositionPda } from '@project/anchor'
+import { FEATURES } from '../../config/features'
+import { hMedium, hSelect } from './modes/haptic'
+import { errorReason } from './data-access/error-reason'
+import { SolgoCurrentRound, type RoundTicket } from './solgo-current-round'
+import { Banner, Skeleton, TxFailedSheet, WalletRejectedSheet } from './ui/solgo-ui-states'
+import { DigitRoll } from './ui/solgo-ui-motion'
+import { PlaySettingsCard } from './ui/solgo-ui-limit'
+import { useLossLimit } from './data-access/loss-limit'
+import { setLossLimit, updatePrefs, usePrefsState } from './data-access/player-prefs'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { useBalanceQuery } from '../../account/data-access/use-balance-query'
-import { formatError } from '../../utils/format-error'
+import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { usePythPrice } from './data-access/use-pyth-price'
 import { MODE_RANGE, MODE_UPDOWN, useSolgoProgram } from './data-access/use-solgo-program'
-
-/** v1 pricing: house edge 5%, multiplier = 0.95 / implied probability (1e4 units). */
-function upDownMultiplier(): number {
-  return 19_000 // ~1.9x at-market bet
-}
-function rangeMultiplier(price: number, bandPct: number): number {
-  const p = Math.min(0.9, Math.max(0.08, bandPct * 0.055))
-  return Math.round((0.95 / p) * 10_000)
-}
+import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from './data-access/pricing'
+import { formatPlay, playToLamports } from './data-access/play-units'
+import { RELAYER_URL } from './data-access/relayer'
+import { SolgoPositions } from './solgo-positions'
+import { ModeGrid } from './ui/solgo-ui-mode-grid'
+import { Tag } from './ui/solgo-ui-primitives'
 
 const DURATIONS = [
   { label: '1M', secs: 60 },
   { label: '5M', secs: 300 },
   { label: '15M', secs: 900 },
 ]
-const STAKES = [0.01, 0.05, 0.2]
-const BAND_PCTS = [0.5, 1, 2] // range width as % of price
-
-/** Mono Label Tag — stamped micro label, Bergen Mono 12px. */
-function Tag({ children, dark = false }: { children: string; dark?: boolean }) {
-  return (
-    <Text
-      className={`font-mono text-[12px] leading-none tracking-[0.05em] ${dark ? 'text-bone-white' : 'text-ink-black'}`}
-    >
-      {children}
-    </Text>
-  )
-}
+/** 0.01 · 0.025 · 0.05 · 0.1 · 0.25 SOL. 1 PLAY = 0.001 devnet SOL (display convention). */
+const STAKES_PLAY = [10, 25, 50, 100, 250]
+const BAND_PCTS = [0.05, 0.1, 0.25] // range half-width as % of price
 
 export function SolgoFeature() {
   const { account, connect, disconnect } = useMobileWallet()
@@ -43,53 +40,138 @@ export function SolgoFeature() {
   const [mode, setMode] = useState<number>(MODE_UPDOWN)
   const [direction, setDirection] = useState<0 | 1>(0)
   const [duration, setDuration] = useState(DURATIONS[1])
-  const [stakeSol, setStakeSol] = useState(STAKES[1])
+  const [stakePlay, setStakePlay] = useState(STAKES_PLAY[1])
   const [bandPct, setBandPct] = useState(BAND_PCTS[1])
   const [lastSig, setLastSig] = useState<string | null>(null)
+  const [ticket, setTicket] = useState<RoundTicket | null>(null)
+  const [walletSheet, setWalletSheet] = useState(false)
+  const [failSheet, setFailSheet] = useState(false)
+  const insets = useSafeAreaInsets()
+  const limit = useLossLimit()
+  const prefs = usePrefsState().prefs
+  const paused = !!(configQuery.data?.exists && configQuery.data.data.paused)
+  const feeBps = configQuery.data?.exists ? Number(configQuery.data.data.feeBps) : 200
+  const offline = priceQuery.isError
+  const staleMin = priceQuery.dataUpdatedAt ? Math.floor((Date.now() - priceQuery.dataUpdatedAt) / 60_000) : 0
+  const modeTabs = [
+    { id: MODE_UPDOWN, label: 'UP / DOWN', on: FEATURES.updown },
+    { id: MODE_RANGE, label: 'RANGE', on: FEATURES.range },
+  ].filter((t) => t.on)
 
   const price = priceQuery.data?.price ?? 0
-  const multiplier = mode === MODE_UPDOWN ? upDownMultiplier() : rangeMultiplier(price, bandPct)
-  const stakeLamports = Math.round(stakeSol * 1_000_000_000)
-  const potentialPayout = (stakeLamports * multiplier) / 10_000 / 1_000_000_000
+  const halfWidthBps = Math.round(bandPct * 100)
+  const multiplier = mode === MODE_UPDOWN ? UPDOWN_MULTIPLIER : rangeMultiplier(halfWidthBps, duration.secs)
+  const stakeLamports = Number(playToLamports(stakePlay))
+  const potentialPayoutLamports = Math.floor((stakeLamports * multiplier) / 10_000)
 
   const isBusy = openPositionMutation.isPending || settleMutation.isPending || initializeMutation.isPending
-  const error = openPositionMutation.error ?? settleMutation.error ?? initializeMutation.error
+  const fail = openPositionMutation.error ? errorReason(openPositionMutation.error) : null
   const connected = !!account
+  const canBet = connected && !!price && !offline && !paused && !isBusy && !limit.locked
+
+  async function connectWallet() {
+    try {
+      await connect()
+      setWalletSheet(false)
+    } catch (e) {
+      console.warn('wallet connect failed', e)
+      setWalletSheet(true)
+    }
+  }
 
   function placeBet() {
-    if (!account || !price) return
-    const nonce = Math.floor(Date.now() / 1000)
-    const strike = Math.round(direction === 0 ? price * 1.001 : price * 0.999) // ±0.1% threshold
-    const band = (price * bandPct) / 100
+    if (!account || !price || !canBet) return
+    hMedium()
+    const betMode = mode
+    const betDirection = direction
+    const nonce = BigInt(Date.now())
+    let built: { strike: bigint; lower: bigint; upper: bigint; multiplier: number } | null = null
     openPositionMutation.mutate(
       {
-        mode,
-        direction,
-        strike,
-        lower: Math.round(price - band),
-        upper: Math.round(price + band),
-        multiplier,
+        mode: betMode,
+        direction: betDirection,
+        // Strike and bounds are anchored to the same on-chain Pyth price the program checks.
+        build: (onChainPrice) => {
+          if (betMode === MODE_UPDOWN) {
+            const strike = upDownStrike(onChainPrice, betDirection)
+            built = { strike, lower: 0n, upper: 0n, multiplier: UPDOWN_MULTIPLIER }
+          } else {
+            const { lower, upper } = rangeBounds(onChainPrice, halfWidthBps)
+            built = { strike: 0n, lower, upper, multiplier: rangeMultiplier(halfWidthBps, duration.secs) }
+          }
+          return built
+        },
         durationSecs: duration.secs,
-        stake: stakeLamports,
+        stakeLamports: BigInt(stakeLamports),
         nonce,
       },
-      { onSuccess: (sig) => setLastSig(sig) },
+      {
+        onSuccess: async (sig) => {
+          setLastSig(sig)
+          const [position] = await findPositionPda({ user: account.address, nonce })
+          if (built)
+            setTicket({
+              position,
+              mode: betMode,
+              direction: betDirection,
+              ...built,
+              stake: BigInt(stakeLamports),
+              // Close enough for the countdown; the program's clock decides.
+              expiry: Math.floor(Date.now() / 1000) + duration.secs,
+            })
+        },
+        onError: () => setFailSheet(true),
+      },
     )
   }
 
   return (
-    <ScrollView className="flex-1 bg-dusk-violet" contentContainerClassName="items-center px-4 pt-14 pb-10">
+    <ScrollView
+      className="flex-1 bg-dusk-violet"
+      contentContainerClassName="items-center px-4"
+      contentContainerStyle={{ paddingTop: Math.max(insets.top, 36) + 8, paddingBottom: insets.bottom + 24 }}
+    >
       {/* Brand wordmark — the name IS the mark */}
       <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">SOLGO</Text>
-      <Tag dark>DON'T TRADE · JUST PLAY</Tag>
+      <Tag dark>CALL THE NEXT TICK</Tag>
+
+      {/* System banners (spec §25) */}
+      <View className="mt-4 w-full items-center">
+        {offline ? (
+          <Banner
+            tone="warn"
+            text="No connection · prices paused"
+            action="RETRY"
+            onAction={() => priceQuery.refetch()}
+          />
+        ) : null}
+        {limit.locked ? (
+          <Banner tone="ink" text="Daily limit reached · games unlock at 00:00 Accra · Arcade stays open" />
+        ) : null}
+        {paused ? <Banner tone="ink" text="New calls paused by the house · open calls still settle" /> : null}
+      </View>
 
       {/* Live price — the hero number */}
-      <View className="mt-8 mb-6 items-center">
-        <Tag dark>SOL/USD · PYTH · LIVE</Tag>
-        <Text className="font-display text-[72px] font-black leading-[0.85] text-hi-vis-yellow">
-          {price ? `$${price.toFixed(2)}` : '···'}
-        </Text>
+      <View className="mb-6 mt-4 items-center">
+        <Tag dark>
+          {priceQuery.isLoading ? 'CONNECTING TO PYTH…' : offline ? `STALE · ${staleMin} MIN` : 'SOL/USD · PYTH · LIVE'}
+        </Tag>
+        {priceQuery.isLoading ? (
+          <Skeleton className="mt-2 h-[62px] w-56" />
+        ) : (
+          <DigitRoll
+            value={price ? `$${price.toFixed(2)}` : '···'}
+            className={`font-display text-[72px] font-black leading-[0.85] ${offline ? 'text-lilac-shadow' : 'text-hi-vis-yellow'}`}
+          />
+        )}
       </View>
+
+      {/* Current round: live projection → inking → result */}
+      {ticket ? (
+        <View className="mb-6 w-full max-w-sm">
+          <SolgoCurrentRound key={ticket.position} ticket={ticket} feeBps={feeBps} />
+        </View>
+      ) : null}
 
       {/* Wallet chip — bone white card */}
       <View className="w-full max-w-sm mb-6 rounded-md bg-bone-white p-[17px]">
@@ -103,7 +185,7 @@ export function SolgoFeature() {
           <View className="items-end">
             <Tag>BALANCE</Tag>
             <Text className="font-ui text-[16px] font-bold text-ink-black">
-              {balanceQuery.data !== undefined ? `${(Number(balanceQuery.data) / 1e9).toFixed(3)} SOL` : '—'}
+              {balanceQuery.data != null ? `${formatPlay(balanceQuery.data)} PLAY` : '—'}
             </Text>
           </View>
         </View>
@@ -111,12 +193,8 @@ export function SolgoFeature() {
         <Pressable
           disabled={isBusy}
           onPress={async () => {
-            try {
-              if (connected) await disconnect()
-              else await connect()
-            } catch (e) {
-              console.error('wallet action cancelled', e)
-            }
+            if (connected) await disconnect().catch(() => undefined)
+            else await connectWallet()
           }}
           className="mt-4 rounded-full bg-bone-white border-[2px] border-ink-black px-[17px] py-3 active:bg-hi-vis-yellow"
         >
@@ -126,12 +204,12 @@ export function SolgoFeature() {
         </Pressable>
       </View>
 
+      {/* More modes: Lucky, Moonshot, Arcade, Ranks (routes in src/app/mode/[mode].tsx) */}
+      <ModeGrid paused={paused} />
+
       {/* Mode tags */}
       <View className="w-full max-w-sm flex-row gap-3 mb-6">
-        {[
-          { id: MODE_UPDOWN, label: 'UP / DOWN' },
-          { id: MODE_RANGE, label: 'RANGE' },
-        ].map((t) => (
+        {modeTabs.map((t) => (
           <Pressable
             key={t.id}
             onPress={() => setMode(t.id)}
@@ -191,7 +269,9 @@ export function SolgoFeature() {
                     bandPct === b ? 'border-ink-black bg-lilac-shadow' : 'border-ink-black/20'
                   }`}
                 >
-                  <Text className={`font-ui text-[16px] font-bold ${bandPct === b ? 'text-bone-white' : 'text-ink-black/40'}`}>
+                  <Text
+                    className={`font-ui text-[16px] font-bold ${bandPct === b ? 'text-bone-white' : 'text-ink-black/40'}`}
+                  >
                     ±{b}%
                   </Text>
                 </Pressable>
@@ -211,7 +291,9 @@ export function SolgoFeature() {
                 duration.secs === d.secs ? 'border-hi-vis-yellow bg-hi-vis-yellow' : 'border-ink-black/20'
               }`}
             >
-              <Text className={`font-mono text-[12px] leading-none ${duration.secs === d.secs ? 'text-pure-black' : 'text-ink-black/40'}`}>
+              <Text
+                className={`font-mono text-[12px] leading-none ${duration.secs === d.secs ? 'text-pure-black' : 'text-ink-black/40'}`}
+              >
                 {d.label}
               </Text>
             </Pressable>
@@ -219,17 +301,24 @@ export function SolgoFeature() {
         </View>
 
         {/* Stake */}
-        <Tag>STAKE · SOL</Tag>
+        <Tag>STAKE · PLAY</Tag>
         <View className="mt-2 mb-4 flex-row gap-3">
-          {STAKES.map((s) => (
+          {STAKES_PLAY.map((s) => (
             <Pressable
               key={s}
-              onPress={() => setStakeSol(s)}
+              onPress={() => {
+                hSelect()
+                setStakePlay(s)
+              }}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: stakePlay === s }}
               className={`flex-1 items-center rounded-full border-[2px] py-3 ${
-                stakeSol === s ? 'border-hi-vis-yellow bg-hi-vis-yellow' : 'border-ink-black/20'
+                stakePlay === s ? 'border-hi-vis-yellow bg-hi-vis-yellow' : 'border-ink-black/20'
               }`}
             >
-              <Text className={`font-mono text-[12px] leading-none ${stakeSol === s ? 'text-pure-black' : 'text-ink-black/40'}`}>
+              <Text
+                className={`font-mono text-[12px] leading-none ${stakePlay === s ? 'text-pure-black' : 'text-ink-black/40'}`}
+              >
                 {s}
               </Text>
             </Pressable>
@@ -248,7 +337,7 @@ export function SolgoFeature() {
             <View className="items-end">
               <Tag dark>WIN PAYS</Tag>
               <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">
-                {potentialPayout.toFixed(3)}
+                {formatPlay(potentialPayoutLamports)}
               </Text>
             </View>
           </View>
@@ -256,38 +345,67 @@ export function SolgoFeature() {
 
         {/* BET — outlined hi-vis action */}
         <Pressable
-          disabled={isBusy || !connected || !price}
+          disabled={!canBet}
           onPress={placeBet}
-          className={`rounded-full border-[3px] border-hi-vis-yellow px-[17px] py-4 ${
-            isBusy || !connected || !price ? 'opacity-40' : ''
-          }`}
+          className={`rounded-full border-[3px] border-hi-vis-yellow px-[17px] py-4 ${!canBet ? 'opacity-40' : ''}`}
         >
           <Text className="text-center font-cta text-[16px] leading-none tracking-[0.05em] text-hi-vis-yellow">
-            {isBusy ? 'SENDING…' : 'PLACE BET'}
+            {isBusy
+              ? 'SENDING…'
+              : offline
+                ? 'WAITING FOR PRICES'
+                : paused
+                  ? 'PAUSED'
+                  : !connected
+                    ? 'CONNECT TO PLAY'
+                    : 'PLACE BET'}
           </Text>
         </Pressable>
 
-        {lastSig ? <Text className="mt-3 text-center font-mono text-[12px] text-ink-black/60">sent {lastSig.slice(0, 16)}…</Text> : null}
-        {error ? <Text className="mt-3 text-center font-mono text-[12px] text-firecracker-red">{formatError(error)}</Text> : null}
-        {configQuery.data?.data.paused ? (
-          <Text className="mt-3 text-center font-mono text-[12px] text-firecracker-red">PLATFORM PAUSED</Text>
+        {lastSig ? (
+          <Text className="mt-3 text-center font-mono text-[12px] text-ink-black/60">sent {lastSig.slice(0, 16)}…</Text>
+        ) : null}
+        {fail && !failSheet ? (
+          <Text className="mt-3 text-center font-mono text-[12px] text-firecracker-red">{fail.title}</Text>
         ) : null}
       </View>
 
-      {/* Positions — lilac shadow block */}
-      <View className="w-full max-w-sm rounded-md bg-lilac-shadow p-[17px]">
-        <Tag dark>MY POSITIONS</Tag>
-        <Text className="mt-2 font-ui text-[16px] leading-tight text-bone-white">
-          Bets settle automatically after expiry against the Pyth price. History lands with the indexer.
-        </Text>
-      </View>
+      {/* My Bets (mockup 13): live from chain, settled from the relayer's event index */}
+      <SolgoPositions />
 
-      {/* Footer block */}
+      <PlaySettingsCard
+        used={limit.usedPlay}
+        limit={limit.limitPlay}
+        locked={limit.locked}
+        pendingRaise={limit.pendingRaise}
+        haptics={prefs.haptics}
+        onLimit={setLossLimit}
+        onHaptics={(v) => updatePrefs({ haptics: v })}
+      />
+
+      {/* Responsible play: play money only */}
       <View className="mt-8 w-full max-w-sm rounded-md bg-pure-black p-[17px]">
-        <Text className="font-mono text-[12px] leading-[0.8] text-bone-white">
-          SOLGO HAS NO TOKEN. ANY COIN CLAIMING TO BE SOLGO IS A SCAM.
+        <Text className="font-mono text-[12px] leading-[16px] text-bone-white">
+          PLAY CREDITS ON SOLANA DEVNET · NO CASH VALUE · 18+.{' '}
+          {RELAYER_URL
+            ? 'NETWORK FEES SPONSORED · BETS SETTLE AUTOMATICALLY AT EXPIRY.'
+            : 'SETTLE YOUR BETS FROM MY BETS AFTER EXPIRY.'}
         </Text>
       </View>
+      <WalletRejectedSheet visible={walletSheet} onRetry={connectWallet} onClose={() => setWalletSheet(false)} />
+      <TxFailedSheet
+        visible={failSheet && !!fail && fail.kind !== 'rejected'}
+        title={fail?.title ?? ''}
+        detail={fail?.detail ?? ''}
+        raw={fail?.raw ?? ''}
+        needsFunds={fail?.kind === 'funds'}
+        onRetry={() => {
+          setFailSheet(false)
+          openPositionMutation.reset()
+          placeBet()
+        }}
+        onClose={() => setFailSheet(false)}
+      />
     </ScrollView>
   )
 }

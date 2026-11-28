@@ -22,6 +22,8 @@ pub struct Config {
     pub paused: bool,
     #[max_len(MAX_ASSETS)]
     pub assets: Vec<AssetConfig>,
+    /// Reserved for future config (e.g. per-mode caps, sponsor/relayer key).
+    pub reserved: [u8; 64],
 }
 
 #[account]
@@ -42,4 +44,8 @@ pub struct Position {
     pub status: u8,
     pub payout: u64,
     pub bump: u8,
+    /// Mode-specific extension data for future position kinds (e.g. Lucky's
+    /// randomness seed/commit, Moonshot's leverage); zeroed for UpDown/Range.
+    pub ext: [u8; 32],
+    pub reserved: [u8; 32],
 }

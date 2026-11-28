@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::{error::SolgoError, events::*, state::*};
+use crate::{constants::*, error::SolgoError, events::*, state::*};
 
 #[derive(Accounts)]
 pub struct Initialize<'info> {

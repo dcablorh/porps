@@ -6,4 +6,5 @@
  * @see https://github.com/codama-idl/codama
  */
 
-export * from './counter'
+export * from './config'
+export * from './position'

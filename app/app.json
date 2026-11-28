@@ -1,15 +1,32 @@
 {
   "expo": {
-    "scheme": "expo-kit-anchor",
-    "userInterfaceStyle": "automatic",
-    "orientation": "default",
-    "web": {
-      "output": "static"
+    "name": "SOLGO",
+    "slug": "solgo",
+    "scheme": "solgo",
+    "version": "0.1.0",
+    "icon": "./assets/brand/icon-1024.png",
+    "splash": {
+      "image": "./assets/brand/splash-1284x2778.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#8584bd"
     },
-    "name": "expo-kit-anchor",
-    "slug": "expo-kit-anchor",
+    "userInterfaceStyle": "light",
+    "orientation": "default",
     "android": {
-      "package": "com.anonymous.expo_kit_anchor"
+      "package": "xyz.solgo.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-foreground-1024.png",
+        "backgroundImage": "./assets/brand/adaptive-background-1024.png",
+        "backgroundColor": "#8584bd"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "xyz.solgo.app"
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/brand/icon-1024.png"
     },
     "plugins": [
       [
@@ -19,7 +36,8 @@
           "skipOnboarding": true
         }
       ],
-      "expo-router"
+      "expo-router",
+      "expo-secure-store"
     ]
   }
 }
