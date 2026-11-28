@@ -64,6 +64,8 @@ export type Config = {
   maxMultiplier: bigint
   paused: boolean
   assets: Array<AssetConfig>
+  /** Reserved for future config (e.g. per-mode caps, sponsor/relayer key). */
+  reserved: ReadonlyUint8Array
 }
 
 export type ConfigArgs = {
@@ -75,6 +77,8 @@ export type ConfigArgs = {
   maxMultiplier: number | bigint
   paused: boolean
   assets: Array<AssetConfigArgs>
+  /** Reserved for future config (e.g. per-mode caps, sponsor/relayer key). */
+  reserved: ReadonlyUint8Array
 }
 
 /** Gets the encoder for {@link ConfigArgs} account data. */
@@ -90,6 +94,7 @@ export function getConfigEncoder(): Encoder<ConfigArgs> {
       ['maxMultiplier', getU64Encoder()],
       ['paused', getBooleanEncoder()],
       ['assets', getArrayEncoder(getAssetConfigEncoder())],
+      ['reserved', fixEncoderSize(getBytesEncoder(), 64)],
     ]),
     (value) => ({ ...value, discriminator: CONFIG_DISCRIMINATOR }),
   )
@@ -107,6 +112,7 @@ export function getConfigDecoder(): Decoder<Config> {
     ['maxMultiplier', getU64Decoder()],
     ['paused', getBooleanDecoder()],
     ['assets', getArrayDecoder(getAssetConfigDecoder())],
+    ['reserved', fixDecoderSize(getBytesDecoder(), 64)],
   ])
 }
 

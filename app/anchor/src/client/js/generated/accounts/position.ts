@@ -68,6 +68,12 @@ export type Position = {
   status: number
   payout: bigint
   bump: number
+  /**
+   * Mode-specific extension data for future position kinds (e.g. Lucky's
+   * randomness seed/commit, Moonshot's leverage); zeroed for UpDown/Range.
+   */
+  ext: ReadonlyUint8Array
+  reserved: ReadonlyUint8Array
 }
 
 export type PositionArgs = {
@@ -86,6 +92,12 @@ export type PositionArgs = {
   status: number
   payout: number | bigint
   bump: number
+  /**
+   * Mode-specific extension data for future position kinds (e.g. Lucky's
+   * randomness seed/commit, Moonshot's leverage); zeroed for UpDown/Range.
+   */
+  ext: ReadonlyUint8Array
+  reserved: ReadonlyUint8Array
 }
 
 /** Gets the encoder for {@link PositionArgs} account data. */
@@ -108,6 +120,8 @@ export function getPositionEncoder(): FixedSizeEncoder<PositionArgs> {
       ['status', getU8Encoder()],
       ['payout', getU64Encoder()],
       ['bump', getU8Encoder()],
+      ['ext', fixEncoderSize(getBytesEncoder(), 32)],
+      ['reserved', fixEncoderSize(getBytesEncoder(), 32)],
     ]),
     (value) => ({ ...value, discriminator: POSITION_DISCRIMINATOR }),
   )
@@ -132,6 +146,8 @@ export function getPositionDecoder(): FixedSizeDecoder<Position> {
     ['status', getU8Decoder()],
     ['payout', getU64Decoder()],
     ['bump', getU8Decoder()],
+    ['ext', fixDecoderSize(getBytesDecoder(), 32)],
+    ['reserved', fixDecoderSize(getBytesDecoder(), 32)],
   ])
 }
 
@@ -199,5 +215,5 @@ export async function fetchAllMaybePosition(
 }
 
 export function getPositionSize(): number {
-  return 117
+  return 181
 }

@@ -1,6 +1,9 @@
 /// Mode and status enums as plain constants (stored as u8 for space).
 pub const MODE_UPDOWN: u8 = 0;
 pub const MODE_RANGE: u8 = 1;
+// Reserved for upcoming position kinds (not yet accepted by open_position).
+pub const MODE_LUCKY: u8 = 2;
+pub const MODE_MOONSHOT: u8 = 3;
 
 pub const STATUS_OPEN: u8 = 0;
 pub const STATUS_WON: u8 = 1;
