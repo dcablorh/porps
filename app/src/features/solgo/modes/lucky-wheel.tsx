@@ -70,7 +70,7 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
           landing.current = true
           Animated.timing(angle, {
             toValue: to,
-            duration: opts?.reducedMotion ? 120 : 2200,
+            duration: opts?.reducedMotion ? 120 : 1800 /* spec §28: 1.8s landing */,
             easing: Easing.bezier(0.12, 0.8, 0.2, 1),
             useNativeDriver: true,
           }).start(() => {

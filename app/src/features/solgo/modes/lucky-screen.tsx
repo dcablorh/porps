@@ -38,8 +38,9 @@ const DURATIONS = [
 ]
 /** Wait before the reveal so the SlotHashes entry is strictly after the commit slot. */
 const REVEAL_DELAY_MS = 2_000
-/** Design: stop the loop and say "still confirming" after 20s. */
-const CONFIRM_TIMEOUT_MS = 20_000
+/** Design: keep looping; say "still confirming" at 20s; stop at the 30s on-chain reveal window. */
+const CONFIRM_NOTICE_MS = 20_000
+const REVEAL_WINDOW_MS = 30_000
 
 type Phase = 'setup' | 'committing' | 'revealing' | 'landing' | 'live' | 'pending' | 'done'
 
@@ -108,12 +109,16 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
     async (sp: Spin, startedAt: number) => {
       setPhase('revealing')
       wheel.current?.loop()
+      const confirming = setTimeout(
+        () => setNotice('STILL CONFIRMING · THE WHEEL KEEPS TURNING UNTIL THE CHAIN ANSWERS'),
+        Math.max(0, CONFIRM_NOTICE_MS - (Date.now() - startedAt)),
+      )
       try {
         await sleep(Math.max(0, REVEAL_DELAY_MS - (Date.now() - startedAt)))
         let sig: Signature | null = null
         let lastErr: unknown = null
         // RevealTooEarly can happen if the cluster is slow; retry inside the 30s on-chain window.
-        for (let attempt = 0; attempt < 4 && Date.now() - startedAt < CONFIRM_TIMEOUT_MS + 8_000; attempt++) {
+        while (Date.now() - startedAt < REVEAL_WINDOW_MS) {
           try {
             sig = await send((revealer) => [getRevealLuckyInstruction({ revealer, position: sp.position, nonce: sp.nonce, secret: sp.secret })])
             break
@@ -144,6 +149,8 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
         }
         if (index < 0 || !pos) throw new Error('could not read the revealed result')
 
+        clearTimeout(confirming)
+        setNotice(null)
         setPhase('landing')
         await wheel.current?.land(index)
         await removePendingLucky(sp.position)
@@ -153,10 +160,16 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
         hSuccess()
         setPhase('live')
       } catch (e) {
+        clearTimeout(confirming)
         wheel.current?.reset()
-        // Secret stays in SecureStore: the player can retry the reveal until the on-chain window closes.
         setError(e)
-        setNotice('STILL CONFIRMING. YOUR SPIN IS SAFE. TAP RETRY REVEAL BEFORE THE 30S WINDOW ENDS.')
+        // Secret stays in SecureStore: the player can retry the reveal until the on-chain window closes.
+        // Truthful copy: the program forfeits a spin that is never revealed (the keeper settles it as a loss).
+        setNotice(
+          Date.now() - startedAt >= REVEAL_WINDOW_MS
+            ? 'SPIN TIMED OUT AT 30S · UNREVEALED SPINS DO NOT PAY OUT · SEE MY BETS'
+            : 'REVEAL DID NOT LAND. YOUR SPIN IS SAFE. TAP RETRY REVEAL BEFORE THE 30S WINDOW ENDS.',
+        )
         setPhase('pending')
       }
     },
