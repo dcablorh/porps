@@ -174,7 +174,7 @@ export function TopBar({ title, onBack, balance, titleColor = C.inkBlack, right 
   const inConsole = useInConsole()
   if (inConsole)
     return (
-      <View style={[s.topBar, { height: 44, marginBottom: 8, gap: 10 }]}>
+      <View style={[s.topBar, { height: undefined, minHeight: 44, marginBottom: 8, gap: 10 }]}>
         <Display size={24} color={titleColor}>
           {title}
         </Display>
