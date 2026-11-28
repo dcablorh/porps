@@ -49,23 +49,35 @@ for (const s of SIZES) {
     console.log(file)
   }
 }
-// Interaction check at 360x800: drag the lever to UP (latches), then tap the ModeDial's right half (→ RANGE on release).
+// Interaction check at 360x800 (TickBox v2 geometry: lever cx 177 mid y 624, ▲ at 578; mode knob cx 73 cy 624).
 if (!process.env.SKIP_INTERACT) {
   await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 3, mobile: false })
   await send('Page.navigate', { url: `${base}/mode/updown` })
   await sleep(5000)
   const mouse = (type, x, y) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 })
-  await mouse('mousePressed', 180, 640)
-  for (let y = 636; y >= 592; y -= 4) await mouse('mouseMoved', 180, y)
-  await mouse('mouseReleased', 180, 592)
-  await sleep(800)
+  await mouse('mousePressed', 177, 624)
+  for (let y = 620; y >= 574; y -= 4) await mouse('mouseMoved', 177, y)
+  await sleep(200)
   let shot = await send('Page.captureScreenshot', { format: 'png' })
+  writeFileSync(`${out}/interact-0-lever-held-360x800.png`, Buffer.from(shot.result.data, 'base64'))
+  await mouse('mouseReleased', 177, 574)
+  await sleep(800)
+  shot = await send('Page.captureScreenshot', { format: 'png' })
   writeFileSync(`${out}/interact-1-lever-up-360x800.png`, Buffer.from(shot.result.data, 'base64'))
-  await mouse('mousePressed', 100, 640)
-  await mouse('mouseReleased', 100, 640)
+  // PRESS key held (sink state): pill key spans x 74..284, y 704..756 at 360x800.
+  await mouse('mousePressed', 179, 730)
+  await sleep(250)
+  shot = await send('Page.captureScreenshot', { format: 'png' })
+  writeFileSync(`${out}/interact-2-press-down-360x800.png`, Buffer.from(shot.result.data, 'base64'))
+  await mouse('mouseReleased', 179, 730)
+  await sleep(2500)
+  // Mode knob: tap right half of the knob -> next mode on release.
+  await mouse('mousePressed', 100, 624)
+  await sleep(80)
+  await mouse('mouseReleased', 100, 624)
   await sleep(4000)
   shot = await send('Page.captureScreenshot', { format: 'png' })
-  writeFileSync(`${out}/interact-2-modedial-to-range-360x800.png`, Buffer.from(shot.result.data, 'base64'))
+  writeFileSync(`${out}/interact-3-modeknob-next-360x800.png`, Buffer.from(shot.result.data, 'base64'))
   console.log('interaction shots written')
 }
 ws.close()
