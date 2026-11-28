@@ -13,6 +13,27 @@ export function errorReason(e: unknown): { kind: FailKind; title: string; detail
       detail: 'Games unlock at 00:00 Accra. Arcade stays open.',
       raw,
     }
+  if (/wallet request is already open/.test(m))
+    return {
+      kind: 'other',
+      title: 'Wallet request already open',
+      detail: 'Finish or close it in your wallet, then tap again.',
+      raw,
+    }
+  if (/cancellationexception|wallet closed|session already closed|cancelled by user/.test(m))
+    return {
+      kind: 'rejected',
+      title: 'You closed the wallet request',
+      detail: 'Nothing was signed. Tap again to retry.',
+      raw,
+    }
+  if (/timed out waiting for the wallet/.test(m))
+    return {
+      kind: 'other',
+      title: 'The wallet did not answer',
+      detail: 'Open your wallet, unlock it, then tap again.',
+      raw,
+    }
   if (/cancel|declin|reject|user denied|authoriz/.test(m))
     return { kind: 'rejected', title: 'You cancelled in the wallet', detail: 'Nothing was signed.', raw }
   if (/insufficient|lamports|0x1\b|debit an account|not enough/.test(m))

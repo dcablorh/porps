@@ -17,6 +17,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
+import { getWalletBlockhash, walletRequest } from '../solgo/data-access/wallet-request'
 import {
   buildSigned,
   newSessionSeed,
@@ -100,15 +101,16 @@ export function useSessionActions() {
   const start = useCallback(
     async (budgetLamports: bigint): Promise<Signature> => {
       let owner = mw.account?.address
-      if (!owner) owner = (await mw.connect()).address
+      if (!owner) owner = (await walletRequest(() => mw.connect())).address
       const seed = newSessionSeed()
       const signer = await createSession(seed, owner, budgetLamports)
       let sent: Signature | null = null
       try {
+        // 'finalized' so Solflare's simulation recognises the blockhash as devnet (see wallet-request.ts).
         const {
           context: { slot: minContextSlot },
           value: latestBlockhash,
-        } = await rpc.getLatestBlockhash().send()
+        } = await getWalletBlockhash(rpc)
         const walletSigner = mw.getTransactionSigner(owner, minContextSlot)
         const message = pipe(
           createTransactionMessage({ version: 0 }),
@@ -117,7 +119,7 @@ export function useSessionActions() {
           (m) => appendTransactionMessageInstructions([transferSolInstruction(owner!, signer.address, sessionFundingLamports(budgetLamports))], m),
         )
         assertIsTransactionMessageWithSingleSendingSigner(message)
-        const sig = getBase58Decoder().decode(await signAndSendTransactionMessageWithSigners(message)) as Signature
+        const sig = getBase58Decoder().decode(await walletRequest(() => signAndSendTransactionMessageWithSigners(message))) as Signature
         sent = sig
         await waitUntilAppActive()
         await waitConfirmed(rpc, sig)
