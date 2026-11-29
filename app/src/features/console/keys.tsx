@@ -81,7 +81,7 @@ function usePressHandlers(k: KeyBase, haptic: () => void, cue: SfxCue) {
         }
       },
       onPress: k.disabled || k.instant ? undefined : k.onPress,
-      onLongPress: k.disabled ? undefined : k.onLongPress,
+      onLongPress: k.onLongPress,
     },
   }
 }

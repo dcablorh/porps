@@ -14,10 +14,13 @@ import { DIAL_ANGLES } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
 import { springTo, useReduceMotion } from './motion'
 
-/** Opt-in Three.js knob body (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
-const KNOB_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
+/**
+ * Opt-in Three.js knob body (native only, EXPO_PUBLIC_CONSOLE_3D=1 at build time). The flag is a literal env
+ * comparison so Metro drops the require (three / expo-gl stay out of the bundle) when it is off. The SVG knob is
+ * used for Low-data, reduce-motion and if GL fails.
+ */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const Knob3D: typeof import('./knob-3d').Knob3D | null = KNOB_3D ? require('./knob-3d').Knob3D : null
+const Knob3D: typeof import('./knob-3d').Knob3D | null = process.env.EXPO_PUBLIC_CONSOLE_3D === '1' && Platform.OS !== 'web' ? require('./knob-3d').Knob3D : null
 
 const STEP = 28
 const SPRING = { damping: 16, stiffness: 280, mass: 0.6 }
@@ -45,6 +48,8 @@ export interface DetentDialProps<T> {
   lowData?: boolean
   a11yLabel: string
   testID?: string
+  /** Long-press (~450ms without turning): explain the control. The release then does nothing. */
+  onHold?: () => void
 }
 
 const KNURL = Array.from({ length: 40 }, (_, i) => {
@@ -121,9 +126,9 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
   const [sink] = useState(() => new Animated.Value(0))
   const th = useConsoleTheme()
   const [failed3d, setFailed3d] = useState(false)
-  const use3d = !!Knob3D && !failed3d && !lowData
   const tone3d = off ? GREY : kind === 'mode' ? th.modeKnob : th.stakeKnob
   const reduce = useReduceMotion()
+  const use3d = !!Knob3D && !failed3d && !lowData && !reduce
   const p = useRef(props)
   const instant = useRef(false)
   useEffect(() => {
@@ -133,6 +138,12 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
   const start = useRef(index)
   const cur = useRef(index)
   const moved = useRef(false)
+  const held = useRef(false)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+    holdTimer.current = null
+  }
   const bumped = useRef(false)
 
   useEffect(() => {
@@ -190,6 +201,14 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         moved.current = false
+        held.current = false
+        clearHold()
+        if (p.current.onHold)
+          holdTimer.current = setTimeout(() => {
+            if (moved.current) return
+            held.current = true
+            p.current.onHold?.()
+          }, 450)
         bumped.current = false
         sinkTo(1)
         if (p.current.disabled) {
@@ -201,17 +220,24 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
       },
       onPanResponderMove: (_, g) => {
         if (p.current.disabled) return
-        if (Math.abs(g.dx) >= 6 || Math.abs(g.dy) >= 6) moved.current = true
+        if (Math.abs(g.dx) >= 6 || Math.abs(g.dy) >= 6) {
+          moved.current = true
+          clearHold()
+        }
+        if (held.current) return
         go(start.current + Math.round((g.dx - g.dy) / STEP))
       },
       onPanResponderRelease: (e, g) => {
         sinkTo(0)
+        clearHold()
+        if (held.current) return
         if (p.current.disabled) return
         if (!moved.current && Math.abs(g.dx) < 6 && Math.abs(g.dy) < 6) go(cur.current + (e.nativeEvent.locationX < 50 ? -1 : 1))
         p.current.onCommit?.(cur.current)
       },
       onPanResponderTerminate: () => {
         sinkTo(0)
+        clearHold()
         if (!p.current.disabled) p.current.onCommit?.(cur.current)
       },
     }),

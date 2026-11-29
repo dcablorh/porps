@@ -11,7 +11,7 @@ import { DigitRoll } from './ui/solgo-ui-motion'
 import { PlaySettingsCard } from './ui/solgo-ui-limit'
 import { useLossLimit } from './data-access/loss-limit'
 import { setLossLimit, updatePrefs, usePrefsState } from './data-access/player-prefs'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet as useMobileWallet } from '../session/use-player-wallet'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { usePythPrice } from './data-access/use-pyth-price'
 import { MODE_RANGE, MODE_UPDOWN, useSolgoProgram } from './data-access/use-solgo-program'
@@ -22,6 +22,7 @@ import { SolgoPositions } from './solgo-positions'
 import { ModeGrid } from './ui/solgo-ui-mode-grid'
 import { Tag } from './ui/solgo-ui-primitives'
 import { reportWalletError } from './data-access/wallet-errors'
+import { connectWithTimeout } from './data-access/wallet-request'
 
 const DURATIONS = [
   { label: '1M', secs: 60 },
@@ -73,7 +74,7 @@ export function SolgoFeature() {
 
   async function connectWallet() {
     try {
-      await connect()
+      await connectWithTimeout(() => connect())
       setWalletSheet(false)
     } catch (e) {
       reportWalletError(e, 'connect')

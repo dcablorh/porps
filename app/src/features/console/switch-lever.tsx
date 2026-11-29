@@ -15,10 +15,13 @@ import { useConsoleTheme } from './console-theme'
 import { Grain } from './grain'
 import { useReduceMotion } from './motion'
 
-/** Opt-in Three.js lever (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
-const LEVER_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
+/**
+ * Opt-in Three.js lever (native only, EXPO_PUBLIC_CONSOLE_3D=1 at build time). The flag is a literal
+ * env comparison so Metro drops the require (and three / expo-gl never enter the JS bundle) when it is off.
+ * Even when on, the SVG lever stays in use for Low-data and reduce-motion, and if GL fails to start.
+ */
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const Lever3D: typeof import('./lever-3d').Lever3D | null = LEVER_3D ? require('./lever-3d').Lever3D : null
+const Lever3D: typeof import('./lever-3d').Lever3D | null = process.env.EXPO_PUBLIC_CONSOLE_3D === '1' && Platform.OS !== 'web' ? require('./lever-3d').Lever3D : null
 
 export type LeverPos = 'up' | 'neutral' | 'down'
 export type LeverFire = Exclude<LeverPos, 'neutral'>
@@ -46,6 +49,8 @@ export interface SwitchLeverProps {
   lowData?: boolean
   onChange?: (p: LeverPos) => void
   onFire?: (p: LeverFire) => void
+  /** Long-press (~450ms without moving): explain the lever. */
+  onHold?: () => void
 }
 
 const STEM_L = 2 * (TRAVEL + OVER)
@@ -53,11 +58,16 @@ const STEM_L = 2 * (TRAVEL + OVER)
 export function SwitchLever(props: SwitchLeverProps) {
   const th = useConsoleTheme()
   const [failed3d, setFailed3d] = useState(false)
-  const use3d = !!Lever3D && !failed3d && !props.lowData
   const p = useRef(props)
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const clearHold = () => {
+    if (holdTimer.current) clearTimeout(holdTimer.current)
+    holdTimer.current = null
+  }
   const [y] = useState(() => new Animated.Value(props.momentary ? 0 : POS_Y[props.value]))
   const [grab] = useState(() => new Animated.Value(1))
   const reduce = useReduceMotion()
+  const use3d = !!Lever3D && !failed3d && !props.lowData && !reduce
   const instant = useRef(false)
   useEffect(() => {
     p.current = props
@@ -101,6 +111,8 @@ export function SwitchLever(props: SwitchLeverProps) {
       onMoveShouldSetPanResponder: (_, gs) => Math.abs(gs.dy) > 3,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
+        clearHold()
+        if (p.current.onHold) holdTimer.current = setTimeout(() => p.current.onHold?.(), 450)
         if (p.current.disabled) {
           hWarn()
           sfx('key-locked-thud')
@@ -113,6 +125,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         startY.current = jsY.current
       },
       onPanResponderMove: (_, gs) => {
+        if (Math.abs(gs.dy) > 6) clearHold()
         if (p.current.disabled) return
         const v = rubberBand(startY.current + gs.dy)
         jsY.current = v
@@ -130,6 +143,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         }
       },
       onPanResponderRelease: () => {
+        clearHold()
         if (p.current.disabled) return
         const z = zone.current
         if (p.current.momentary) {
@@ -149,6 +163,7 @@ export function SwitchLever(props: SwitchLeverProps) {
         }
       },
       onPanResponderTerminate: () => {
+        clearHold()
         zone.current = p.current.momentary ? 'neutral' : p.current.value
         settle(zone.current)
       },
@@ -248,8 +263,8 @@ export function SwitchLever(props: SwitchLeverProps) {
         </Animated.View>
         )}
       </View>
-      <Pressable accessibilityLabel="Lever up" onPress={() => tapSet('up')} style={[s.label, { left: g.cx + 24, top: g.up - 16 }]} />
-      <Pressable accessibilityLabel="Lever down" onPress={() => tapSet('down')} style={[s.label, { left: g.cx + 24, top: g.down - 16 }]} />
+      <Pressable accessibilityLabel="Lever up" onPress={() => tapSet('up')} hitSlop={4} style={[s.label, { left: g.cx + 24, top: g.up - 22 }]} />
+      <Pressable accessibilityLabel="Lever down" onPress={() => tapSet('down')} hitSlop={4} style={[s.label, { left: g.cx + 24, top: g.down - 22 }]} />
     </>
   )
 }
@@ -260,5 +275,5 @@ const s = StyleSheet.create({
   stem: { position: 'absolute', left: 32 - 4.5, top: 74 - STEM_L / 2, width: 9, height: STEM_L, borderRadius: 4.5, backgroundColor: INK },
   stemHi: { position: 'absolute', left: 1.5, top: 3, bottom: 3, width: 2, borderRadius: 1, backgroundColor: '#6b6a8a' },
   ball: { position: 'absolute', left: 32 - 25, top: 74 - 25, width: 50, height: 50 },
-  label: { position: 'absolute', width: 48, height: 32 },
+  label: { position: 'absolute', width: 48, height: 44 },
 })

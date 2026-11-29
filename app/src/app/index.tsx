@@ -10,6 +10,7 @@ import { useOnboarding } from '../features/solgo/data-access/use-onboarding'
 import { SolgoWebHome } from '../features/solgo/web/solgo-web-home'
 import { OnboardingView } from '../features/solgo/ui/solgo-ui-onboarding'
 import { reportWalletError } from '../features/solgo/data-access/wallet-errors'
+import { connectWithTimeout } from '../features/solgo/data-access/wallet-request'
 
 /** Boot: onboarding (outside the shell), then the console in the last-used mode (spec §6: Home is now the ModeDial). */
 export default function App() {
@@ -33,7 +34,7 @@ function NativeBoot() {
           connected={!!account}
           onConnect={async () => {
             try {
-              await connect()
+              await connectWithTimeout(() => connect())
             } catch (e) {
               reportWalletError(e, 'onboarding connect')
               throw e

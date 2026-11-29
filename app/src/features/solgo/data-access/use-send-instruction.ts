@@ -24,8 +24,11 @@ import {
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useCallback } from 'react'
 import { AppState } from 'react-native'
-import { assertWithinLossLimit, LossLimitReached } from './loss-limit'
+import { assertWithinLossLimit } from './loss-limit'
 import { fetchRelayerConfig, RELAYER_URL, RelayerRejected, submitSponsored } from './relayer'
+import { getWalletBlockhash, walletRequest } from './wallet-request'
+import { buildSigned, sendAndConfirmWire } from '../../session/session-core'
+import { getActiveSessionSigner } from '../../session/session-store'
 
 export type SendInstructions = (
   build: (signer: TransactionSigner) => Promise<Instruction[]> | Instruction[],
@@ -66,11 +69,20 @@ export function useSendInstructions(): SendInstructions {
   const { account, client, getTransactionSigner, signTransactions } = useMobileWallet()
   return useCallback<SendInstructions>(
     async (build) => {
+      // Session wallet: the ephemeral key signs locally, so there is no wallet prompt per trade.
+      const session = getActiveSessionSigner()
+      if (session) return sendWithSession(client.rpc, session, build)
       if (!account) throw new Error('Wallet not connected')
       if (RELAYER_URL) {
+        let feePayer: Awaited<ReturnType<typeof fetchRelayerConfig>>['feePayer'] | null = null
         try {
-          const { feePayer } = await fetchRelayerConfig()
-          const { value: blockhash } = await client.rpc.getLatestBlockhash().send()
+          feePayer = (await fetchRelayerConfig()).feePayer
+        } catch (e) {
+          console.warn('[solgo] relayer unavailable, sending directly', e)
+        }
+        if (feePayer) {
+          // 'finalized' so Solflare's simulation recognises the blockhash as devnet (wallet-request.ts).
+          const { value: blockhash } = await getWalletBlockhash(client.rpc)
           const user = createNoopSigner(account.address)
           const instructions = await build(user)
           assertWithinLossLimit(instructions)
@@ -80,21 +92,24 @@ export function useSendInstructions(): SendInstructions {
             (m) => setTransactionMessageLifetimeUsingBlockhash(blockhash, m),
             (m) => appendTransactionMessageInstructions(instructions, m),
           )
-          const signed = await signTransactions(compileTransaction(message))
+          // A wallet failure (closed, declined, timed out) is final for this tap: falling through
+          // to the direct path used to open the wallet a second time right after the user closed it.
+          const signed = await walletRequest(() => signTransactions(compileTransaction(message)))
           await waitUntilAppActive()
-          const sig = signature(await submitSponsored(getBase64EncodedWireTransaction(signed)))
-          lastRoute = 'relayer'
-          return sig // the relayer only answers after the tx is confirmed
-        } catch (e) {
-          if (e instanceof RelayerRejected || e instanceof LossLimitReached) throw e
-          if (e instanceof Error && /cancel|declin|reject/i.test(e.message)) throw e // user said no in the wallet
-          console.warn('[solgo] relayer unavailable, sending directly', e)
+          try {
+            const sig = signature(await submitSponsored(getBase64EncodedWireTransaction(signed)))
+            lastRoute = 'relayer'
+            return sig // the relayer only answers after the tx is confirmed
+          } catch (e) {
+            if (e instanceof RelayerRejected) throw e
+            console.warn('[solgo] relayer failed after signing, sending directly', e)
+          }
         }
       }
       const {
         context: { slot: minContextSlot },
         value: latestBlockhash,
-      } = await client.rpc.getLatestBlockhash().send()
+      } = await getWalletBlockhash(client.rpc)
       const signer = getTransactionSigner(account.address, minContextSlot)
       const instructions = await build(signer)
       assertWithinLossLimit(instructions)
@@ -105,7 +120,9 @@ export function useSendInstructions(): SendInstructions {
         (m) => appendTransactionMessageInstructions(instructions, m),
       )
       assertIsTransactionMessageWithSingleSendingSigner(message)
-      const sig = signature(getBase58Decoder().decode(await signAndSendTransactionMessageWithSigners(message)))
+      const sig = signature(
+        getBase58Decoder().decode(await walletRequest(() => signAndSendTransactionMessageWithSigners(message))),
+      )
       await waitUntilAppActive()
       lastRoute = 'direct'
       await waitForRecentTransactionConfirmationUntilTimeout({
@@ -118,4 +135,34 @@ export function useSendInstructions(): SendInstructions {
     },
     [account, client, getTransactionSigner, signTransactions],
   )
+}
+
+/**
+ * Session path: same relayer sponsorship (relayer = fee payer, session key = the one other signer,
+ * exactly what /v1/sponsor validates), but signed on-device with the session key. If the relayer
+ * is unreachable the session key pays its own fee and sends directly.
+ */
+async function sendWithSession(
+  rpc: ReturnType<typeof useMobileWallet>['client']['rpc'],
+  session: NonNullable<ReturnType<typeof getActiveSessionSigner>>,
+  build: Parameters<SendInstructions>[0],
+): Promise<Signature> {
+  const instructions = await build(session)
+  assertWithinLossLimit(instructions)
+  if (RELAYER_URL) {
+    try {
+      const { feePayer } = await fetchRelayerConfig()
+      const { wire } = await buildSigned(rpc as never, feePayer, instructions, [session])
+      const sig = signature(await submitSponsored(wire))
+      lastRoute = 'relayer'
+      return sig
+    } catch (e) {
+      if (e instanceof RelayerRejected) throw e
+      console.warn('[solgo] relayer unavailable, session key pays its own fee', e)
+    }
+  }
+  const { wire } = await buildSigned(rpc as never, session.address, instructions, [session])
+  const sig = await sendAndConfirmWire(rpc as never, wire)
+  lastRoute = 'direct'
+  return sig
 }

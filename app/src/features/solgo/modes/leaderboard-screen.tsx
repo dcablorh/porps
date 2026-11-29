@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerAddresses } from '../../session/use-player-wallet'
 import { GHANA_SEASON_START, useLeaderboard, type LeaderEntry } from '../data-access/use-leaderboard'
 import { C, F, R } from './tokens'
 import { Display, GhsNotice, Pill, Plate, Stage, Tag, TopBar } from './ui'
@@ -28,12 +28,12 @@ function Row({ e, me }: { e: LeaderEntry; me: boolean }) {
 
 /** Ghana-season ranks by net P&L. Wallet addresses only (no usernames on-chain). */
 export function LeaderboardScreen({ onBack }: { onBack?: () => void }) {
-  const { account } = useMobileWallet()
+  const myWallets = usePlayerAddresses() as string[]
   const q = useLeaderboard()
   const [all, setAll] = useState(false)
   const rows = q.data?.rows ?? []
   const shown = all ? rows : rows.slice(0, 10)
-  const mine = rows.find((r) => r.wallet === account?.address)
+  const mine = rows.find((r) => myWallets.includes(r.wallet))
   const since = new Date(GHANA_SEASON_START * 1000).toISOString().slice(0, 10)
 
   return (
@@ -49,7 +49,7 @@ export function LeaderboardScreen({ onBack }: { onBack?: () => void }) {
       <View style={{ backgroundColor: C.boneWhite, borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, paddingHorizontal: 14, paddingVertical: 4, minHeight: 90 }}>
         {q.isLoading ? <Text style={[mono, { color: C.inkBlack, padding: 16 }]}>READING THE LEDGER…</Text> : null}
         {!q.isLoading && rows.length === 0 ? <Text style={[mono, { color: C.inkBlack, padding: 16 }]}>NO SETTLED ROUNDS YET THIS SEASON.</Text> : null}
-        {shown.map((e) => <Row key={e.wallet} e={e} me={e.wallet === account?.address} />)}
+        {shown.map((e) => <Row key={e.wallet} e={e} me={myWallets.includes(e.wallet)} />)}
       </View>
       {rows.length > 10 ? (
         <View style={{ marginTop: 10 }}>

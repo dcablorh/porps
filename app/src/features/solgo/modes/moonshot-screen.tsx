@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import type { Address } from '@solana/kit'
 import { fetchMaybePosition, findPositionPda, getOpenMoonshotInstructionAsync } from '@project/anchor'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet as useMobileWallet } from '../../session/use-player-wallet'
 import { useQueryClient } from '@tanstack/react-query'
 import { useBalanceQuery } from '../../account/data-access/use-balance-query'
 import {
@@ -24,6 +24,7 @@ import { Card, Chips, Display, ErrorLine, GhsNotice, IndicativeAmount, NoticeLin
 import { useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake, useInConsole } from '../../console/console-context'
 import { alreadySettled, useFeeBps, useOnChainPrice, usePositionOutcome, useSettleNow, useWatchPosition } from './use-mode-chain'
 import { reportWalletError } from '../data-access/wallet-errors'
+import { connectWithTimeout } from '../data-access/wallet-request'
 
 const STAKES = [10, 25, 50, 100, 250]
 const DURATIONS = [
@@ -115,7 +116,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
     setError(null)
     if (!account) {
       try {
-        await connect()
+        await connectWithTimeout(() => connect())
       } catch (e) {
         reportWalletError(e, 'connect')
         setError(e)
