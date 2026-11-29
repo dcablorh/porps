@@ -2,5 +2,5 @@
   "versionCode": 14,
   "versionName": "0.14.0",
   "apk": "https://solgo-web.vercel.app/solgo.apk",
-  "notes": "Wallet connect rolled back to the v4 wallet layer (the build that connected). Install over the top."
+  "notes": "Refined Mobile Wallet Adapter connect flow. Install over the top."
 }
