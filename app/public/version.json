@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "0.8.0",
+  "versionCode": 9,
+  "versionName": "0.9.0",
   "apk": "https://solgo-web.vercel.app/solgo.apk",
-  "notes": "New surface textures, 3D-ready knobs and lever, a smoother splash screen, and wallet fixes (Solflare 'Network mismatch', retry after closing the wallet). Install over the top; your data and session stay."
+  "notes": "Fixes the v8 crash on launch (back to the v7 splash and SDK patch level). Keeps the new textures and wallet fixes. Install over the top; your data and session stay."
 }
