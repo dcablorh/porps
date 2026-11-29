@@ -4,7 +4,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-/workspace/solgo-relayer-site}"
+# Keep the Vercel project link (.vercel/) across rebuilds so `vercel deploy` targets the same project.
+LINK=""; if [ -d "$OUT/.vercel" ]; then LINK="$(mktemp -d)"; cp -a "$OUT/.vercel" "$LINK/"; fi
 rm -rf "$OUT" && mkdir -p "$OUT/api"
+if [ -n "$LINK" ]; then cp -a "$LINK/.vercel" "$OUT/"; rm -rf "$LINK"; printf '.vercel\n' > "$OUT/.gitignore"; fi
 npx esbuild src/vercel.ts --bundle --platform=node --target=node22 --format=cjs \
   --external:bufferutil --external:utf-8-validate --minify --outfile="$OUT/api/index.js"
 cat > "$OUT/package.json" <<'J'

@@ -77,6 +77,25 @@ On-chain, not just in the UI:
 
 In the app: an 18+ gate, a play-money acknowledgement, and a daily loss limit the player chooses at onboarding (enforced in the client, not as an on-chain rule). Every console footer repeats **no cash value · 18+**.
 
+## Byte plays SOLGO (AI agent track)
+
+[Byte](https://app.bytearena.fun) is an AI streamer that plays games live over HTTP. SOLGO has a Byte game API, so Byte can play Classic UP/DOWN against the real devnet program while it narrates.
+
+- **Every move is on-chain.** `POST /byte/v1/start` creates a fresh run wallet and funds it from a house wallet with 200 PLAY (0.2 devnet SOL), in a transaction with a memo. Each `call_up` or `call_down` is an `open_position` on program `FuFawPY…7YuB9E`. Strike = the live Pyth SOL/USD oracle price.
+- **It settles itself.** Settlement is permissionless, so the API sends `settle_position` itself when the state is read after expiry and a Pyth price published after expiry exists. It doesn't depend on our keeper. When the run ends (7 rounds, bust, cash out, or 30 min), the wallet is swept back to the house.
+- **No database.** The run key is derived as HMAC(server secret, runId), and the state is rebuilt from the chain on every read: the position PDAs `[position, runWallet, round]`, plus the open-tx instruction data and the `PositionSettled` events. That makes reads side-effect-free from the agent's point of view, repeated calls safe (the round number is the PDA nonce, so a duplicate open fails), and the end of a run sticky.
+- **Spectator screen.** `/byte/v1/runs/<runId>/watch` is the stream iframe. It shows the Pyth line against the live market, the strike and the countdown, the bankroll, the round pips, and an explorer link for every open and settle.
+- **Spec for Byte:** [docs/byte/SOLGO-byte-spec.md](docs/byte/SOLGO-byte-spec.md). Code: `services/relayer/src/byte`. Local end-to-end run against devnet: `services/relayer/scripts/byte-agent-e2e.ts`.
+
+| Endpoint | |
+| --- | --- |
+| `POST /byte/v1/start` `{callsign}` | new run, returns `apiKey`, `runId`, `watchUrl` and the full state |
+| `GET /byte/v1/state` (Bearer apiKey) | full state JSON |
+| `POST /byte/v1/call` `{direction: up\|down, stake: 10\|20\|50, seconds: 30\|60}` | place the round's call |
+| `POST /byte/v1/wait` | let up to ~4 s pass, then return the state (settles when due) |
+| `POST /byte/v1/cash-out` | end the run and sweep |
+| `GET /byte/v1/runs/<runId>` / `/watch` | public spectator JSON / HTML |
+
 ## Links
 
 | | |
