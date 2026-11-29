@@ -17,7 +17,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
-import { getWalletBlockhash, walletRequest } from '../solgo/data-access/wallet-request'
+import { getWalletBlockhash, walletRequest, connectWithTimeout } from '../solgo/data-access/wallet-request'
 import {
   buildSigned,
   newSessionSeed,
@@ -101,7 +101,7 @@ export function useSessionActions() {
   const start = useCallback(
     async (budgetLamports: bigint): Promise<Signature> => {
       let owner = mw.account?.address
-      if (!owner) owner = (await walletRequest(() => mw.connect())).address
+      if (!owner) owner = (await walletRequest(() => connectWithTimeout(() => mw.connect()))).address
       const seed = newSessionSeed()
       const signer = await createSession(seed, owner, budgetLamports)
       let sent: Signature | null = null

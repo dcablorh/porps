@@ -11,7 +11,12 @@
  * devnet node knows, and keep ~50 s of validity. Session-key bets never reach the wallet.
  */
 import type { useMobileWallet } from '@wallet-ui/react-native-kit'
-import { Platform, ToastAndroid } from 'react-native'
+import { Platform, ToastAndroid, TurboModuleRegistry } from 'react-native'
+import type { TurboModule } from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+
+/** @wallet-ui/react-native-kit's default authorization cache key. */
+const WALLET_AUTH_CACHE_KEY = 'authorization-cache'
 
 type Rpc = ReturnType<typeof useMobileWallet>['client']['rpc']
 
@@ -75,4 +80,39 @@ export async function walletRequest<T>(fn: () => Promise<T>): Promise<T> {
     clearTimeout(slow)
     inFlight = false
   }
+}
+
+/** How long Connect waits for the wallet before showing an error with a retry. */
+export const CONNECT_TIMEOUT_MS = 30_000
+
+export class WalletConnectTimeout extends Error {
+  code = 'ERROR_CONNECT_TIMEOUT'
+  constructor() {
+    super('The wallet did not answer within 30 seconds.')
+    this.name = 'WalletConnectTimeout'
+  }
+}
+
+/** Aborts an MWA association still waiting for the wallet (patched native endSession), so a retry can start at once. */
+function abortPendingWalletSession() {
+  if (Platform.OS !== 'android') return
+  try {
+    const mod = TurboModuleRegistry.get<{ endSession: () => Promise<unknown> } & TurboModule>('SolanaMobileWalletAdapter')
+    void mod?.endSession().catch(() => undefined)
+  } catch {
+    // Nothing to abort.
+  }
+}
+
+/**
+ * Connect with a deadline. Resolves when the wallet authorizes (the caller moves the UI on);
+ * rejects with WalletConnectTimeout after CONNECT_TIMEOUT_MS so the screen can offer a Retry
+ * if the wallet has not shown the request yet.
+ */
+/**
+ * v14: back to the v4 wallet behaviour. Connect is a plain connect(): no JS deadline, no abort of
+ * the native association and no clearing of the saved authorization (all added in v10-v13).
+ */
+export async function connectWithTimeout<T>(connect: () => Promise<T>): Promise<T> {
+  return await connect()
 }

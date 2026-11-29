@@ -14,6 +14,7 @@ import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from '.
 import { usePythPrice } from './use-pyth-price'
 import { MODE_UPDOWN, useSolgoProgram } from './use-solgo-program'
 import { reportWalletError } from './wallet-errors'
+import { connectWithTimeout } from './wallet-request'
 
 export interface ClassicBetInput {
   mode: number
@@ -42,7 +43,7 @@ export function useClassicBet() {
   async function connectWallet() {
     setConnectError(null)
     try {
-      await connect()
+      await connectWithTimeout(() => connect())
     } catch (e) {
       reportWalletError(e, 'connect')
       setConnectError(e)

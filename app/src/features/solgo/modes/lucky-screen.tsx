@@ -32,6 +32,7 @@ import { Card, Chips, Display, ErrorLine, GhsNotice, IndicativeAmount, NoticeLin
 import { useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake, useInConsole } from '../../console/console-context'
 import { alreadySettled, useFeeBps, useOnChainPrice, usePositionOutcome, useSettleNow, useWatchPosition } from './use-mode-chain'
 import { reportWalletError } from '../data-access/wallet-errors'
+import { connectWithTimeout } from '../data-access/wallet-request'
 
 const STAKES = [10, 25, 50, 100, 250]
 const DURATIONS = [
@@ -187,7 +188,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
     setNotice(null)
     if (!account) {
       try {
-        await connect()
+        await connectWithTimeout(() => connect())
       } catch (e) {
         reportWalletError(e, 'connect')
         setError(e)

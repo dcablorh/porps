@@ -17,8 +17,8 @@ export function isWalletClosed(e: unknown): boolean {
 }
 
 /**
- * Makes Mobile Wallet Adapter failures visible. Every connect/sign path used to swallow the error,
- * so a wallet that opened and then gave up looked like "nothing happened". Shows an Android toast
+ * Surfaces Mobile Wallet Adapter errors to the player. Every connect/sign path reports its result,
+ * so the player always sees what the wallet returned. Shows an Android toast
  * with a short reason plus the raw code/message, and logs the full error.
  */
 export function describeWalletError(e: unknown): string {
@@ -29,8 +29,12 @@ export function describeWalletError(e: unknown): string {
   const lower = `${code} ${message}`.toLowerCase()
   // Friendly, final messages: no raw Java text for things the user did on purpose.
   if (err && err.name === 'WalletRequestBusy') return message
+  if (err && err.name === 'WalletConnectTimeout')
+    return 'Your wallet did not answer within 30 seconds. Open it, unlock it, check it is on Devnet, then tap Retry. If Solflare shows no request, try Phantom.'
+  if (code === 'ERROR_ASSOCIATION_CANCELLED')
+    return `The wallet came back before it opened a session. Tap Retry. (${raw})`
   if (isWalletClosed(e))
-    return 'You closed the wallet request. Tap again to retry. (If Solflare said "Network mismatch", wait a few seconds first.)'
+    return `The wallet closed without answering. Tap Retry. If it said "Network mismatch", switch the wallet to Devnet first. (${raw})`
   if (
     code === '-3' ||
     code === '-4' ||

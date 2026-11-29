@@ -14,6 +14,7 @@ import { PlaySettingsCard } from '../solgo/ui/solgo-ui-limit'
 import { reportWalletError } from '../solgo/data-access/wallet-errors'
 import { SessionCard } from '../session/session-ui'
 import { UpdateSettingsRow } from '../update/update-ui'
+import { connectWithTimeout } from '../solgo/data-access/wallet-request'
 
 const backToPlay = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -48,7 +49,7 @@ export function SettingsScreen() {
           </View>
         </View>
         <View style={{ marginTop: 12 }}>
-          <Pill label={account ? 'DISCONNECT WALLET' : 'CONNECT WALLET'} onPress={() => void (account ? disconnect() : connect()).catch((e) => reportWalletError(e, account ? 'disconnect' : 'connect'))} />
+          <Pill label={account ? 'DISCONNECT WALLET' : 'CONNECT WALLET'} onPress={() => void (account ? disconnect() : connectWithTimeout(() => connect())).catch((e) => reportWalletError(e, account ? 'disconnect' : 'connect'))} />
         </View>
       </Card>
       <SessionCard />

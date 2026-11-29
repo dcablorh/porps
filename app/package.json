@@ -127,10 +127,5 @@
     "react-native-reanimated": "4.7.1",
     "react-native-worklets": "0.13.0"
   },
-  "pnpm": {
-    "patchedDependencies": {
-      "@solana-mobile/mobile-wallet-adapter-protocol@3.0.2": "patches/@solana-mobile__mobile-wallet-adapter-protocol@3.0.2.patch"
-    }
-  },
   "private": true
 }

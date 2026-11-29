@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "0.9.0",
+  "versionCode": 14,
+  "versionName": "0.14.0",
   "apk": "https://solgo-web.vercel.app/solgo.apk",
-  "notes": "Fixes the v8 crash on launch (back to the v7 splash and SDK patch level). Keeps the new textures and wallet fixes. Install over the top; your data and session stay."
+  "notes": "Wallet connect rolled back to the v4 wallet layer (the build that connected). Install over the top."
 }

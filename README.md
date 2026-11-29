@@ -4,12 +4,12 @@
 
 Play-money only. **PLAY credits have no cash value and cannot be bought or cashed out. 18+ only. This is not gambling and not financial advice.** Display convention: 1 PLAY = 0.001 devnet SOL.
 
-**[Watch the 2:31 demo](https://www.youtube.com/watch?v=7mvaBmSXqcE)** · [Android APK](https://solgo-web.vercel.app/solgo.apk) · [Live site](https://solgo-web.vercel.app) · Byte watch: `https://solgo-relayer-sigma.vercel.app/byte/v1/runs/<runId>/watch`
+**[Watch the 2:28 demo](https://www.youtube.com/watch?v=e9lHZBZPu_4)** · [Android APK](https://solgo-web.vercel.app/solgo.apk) · [Live site](https://solgo-web.vercel.app) · Byte watch: `https://solgo-relayer-sigma.vercel.app/byte/v1/runs/<runId>/watch`
 
 | | |
 | --- | --- |
 | Android APK (hosted, currently 0.9.0) | https://solgo-web.vercel.app/solgo.apk |
-| Demo video | https://www.youtube.com/watch?v=7mvaBmSXqcE |
+| Demo video | https://www.youtube.com/watch?v=e9lHZBZPu_4 |
 | Live site | https://solgo-web.vercel.app |
 | Relayer / Byte API | https://solgo-relayer-sigma.vercel.app |
 | Byte spectator watch | `https://solgo-relayer-sigma.vercel.app/byte/v1/runs/<runId>/watch` (the `watchUrl` is also returned by `POST /byte/v1/start`) |

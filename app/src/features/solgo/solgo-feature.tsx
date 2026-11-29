@@ -22,6 +22,7 @@ import { SolgoPositions } from './solgo-positions'
 import { ModeGrid } from './ui/solgo-ui-mode-grid'
 import { Tag } from './ui/solgo-ui-primitives'
 import { reportWalletError } from './data-access/wallet-errors'
+import { connectWithTimeout } from './data-access/wallet-request'
 
 const DURATIONS = [
   { label: '1M', secs: 60 },
@@ -73,7 +74,7 @@ export function SolgoFeature() {
 
   async function connectWallet() {
     try {
-      await connect()
+      await connectWithTimeout(() => connect())
       setWalletSheet(false)
     } catch (e) {
       reportWalletError(e, 'connect')
