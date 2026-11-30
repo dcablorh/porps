@@ -12,9 +12,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isEnabled } from '../../config/features'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { updatePrefs, usePrefsState } from '../solgo/data-access/player-prefs'
-import { hLight, hMedium, hSelect } from '../solgo/modes/haptic'
+import { hLight, hMedium, hToggle } from '../solgo/modes/haptic'
 import { preloadSfx, sfx } from '../solgo/modes/sfx'
-import { C, F, R } from '../solgo/modes/tokens'
+import { F, L, R } from '../solgo/modes/tokens'
 import { BalanceChip } from '../solgo/modes/ui'
 import { useFeeBps, useOnChainPrice } from '../solgo/modes/use-mode-chain'
 import { ComingSoonCard } from '../solgo/ui/solgo-ui-coming-soon'
@@ -24,12 +24,12 @@ import { consoleGeometry } from './console-geometry'
 import { ConsoleMenu } from './console-menu'
 import { CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey } from './console-modes'
 import { ConsoleShell } from './console-shell'
-import { ConsoleThemeProvider, DEFAULT_CONSOLE_THEME } from './console-theme'
+import { ConsoleThemeProvider, DEFAULT_CONSOLE_THEME, P } from './console-theme'
 import { DetentDial } from './detent-dial'
 import { PressKey, RoundKey } from './keys'
 import { useReduceMotion } from './motion'
 import { SwitchLever } from './switch-lever'
-import { DeckSheen, TiltProvider, useDeviceTilt } from './tilt'
+import { TiltProvider, useDeviceTilt } from './tilt'
 import { TILT_DEG, TILT_PARALLAX_DP } from './tilt-math'
 
 const ScreenBody = memo(function ScreenBody({ children }: { children: ReactNode }) {
@@ -118,13 +118,17 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
     setSeenIndex(modeIndex)
     setPreview(modeIndex)
   }
-  // Row 12: screen crossfade 140ms when the mode changes.
+  // Row 12: LCD power-on flicker when the mode changes (≈180ms): blank, half-lit, dip, full.
   const [fade] = useState(() => new Animated.Value(1))
   useEffect(() => {
     void rememberMode(mode)
     if (lowData || reduce) return
     fade.setValue(0)
-    Animated.timing(fade, { toValue: 1, duration: 140, useNativeDriver: true }).start()
+    Animated.sequence([
+      Animated.timing(fade, { toValue: 0.7, duration: 50, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 0.25, duration: 40, useNativeDriver: true }),
+      Animated.timing(fade, { toValue: 1, duration: 90, useNativeDriver: true }),
+    ]).start()
   }, [modeIndex, mode, fade, lowData, reduce])
 
   const enabled = isEnabled(mode)
@@ -151,25 +155,29 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 
   return (
     <ConsoleThemeProvider theme={DEFAULT_CONSOLE_THEME}>
-      <View style={{ flex: 1, backgroundColor: C.duskViolet, overflow: 'hidden' }} testID={`console-${mode}`}>
+      <View style={{ flex: 1, backgroundColor: P.stage, overflow: 'hidden' }} testID={`console-${mode}`}>
         <TiltProvider tilt={tilt}>
         <Animated.View style={[StyleSheet.absoluteFill, tiltStyle]} {...touchProps}>
         <Animated.View style={[StyleSheet.absoluteFill, fx.style]}>
           <ConsoleShell g={g} lowData={lowData} />
-          {!lowData && !reduce ? <DeckSheen left={g.fx + 8} top={g.deckY + 8} width={g.fw - 16} height={g.bb - g.deckY - 16} radius={16} /> : null}
 
           <View style={[s.screen, { left: g.screen.x, top: g.screen.y, width: g.screen.w, height: g.screen.h, borderRadius: g.screen.r }]}>
             <Animated.View style={[{ flex: 1 }, parallax]}>
             <View style={s.header}>
-              <Text style={s.wordmark}>SOLGO</Text>
               {preview !== modeIndex ? (
                 <View style={s.preview}>
                   <Text style={s.previewText}>{`→ ${CONSOLE_MODES[preview].title}`}</Text>
                 </View>
-              ) : null}
+              ) : (
+                <View style={s.status}>
+                  <View style={[s.statusDot, { backgroundColor: offline || paused ? L.red : L.green }]} />
+                  <Text style={s.statusText}>{offline ? 'PRICES PAUSED' : paused ? 'GAME PAUSED' : 'SOLANA DEVNET'}</Text>
+                </View>
+              )}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <View style={s.devnet}>
-                  <Text style={s.devnetText}>DEVNET</Text>
+                {/* Staked modes vs the funds-free Arcade, told apart at a glance. */}
+                <View style={[s.modeTag, mode === 'arcade' ? { backgroundColor: L.panel2 } : { backgroundColor: L.yellow }]}>
+                  <Text style={[s.modeTagText, { color: mode === 'arcade' ? L.dim : L.ink }]}>{mode === 'arcade' ? 'FUN' : 'STAKED'}</Text>
                 </View>
                 <View style={{ transform: [{ scale: 0.82 }], marginRight: -6 }}>
                   <BalanceChip lamports={balance.data ?? null} />
@@ -245,7 +253,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
             lowData={lowData}
             a11y={`Sound ${prefs.sounds ? 'on' : 'off'}. Long press toggles haptics, now ${prefs.haptics ? 'on' : 'off'}`}
             onPress={() => {
-              hSelect()
+              hToggle(!prefs.sounds)
               updatePrefs({ sounds: !prefs.sounds })
               // Turning sound on: a short marimba confirm once the players have loaded (off → silent, the key blip already played).
               if (!prefs.sounds) setTimeout(() => sfx('boot-chime'), 350)
@@ -267,11 +275,13 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 }
 
 const s = StyleSheet.create({
-  screen: { position: 'absolute', overflow: 'hidden', backgroundColor: C.duskViolet },
+  screen: { position: 'absolute', overflow: 'hidden', backgroundColor: L.screen },
   header: { height: 40, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  wordmark: { fontFamily: F.display, fontWeight: '900', fontSize: 20, color: C.hiVisYellow, letterSpacing: -0.5, textShadowColor: C.inkBlack, textShadowOffset: { width: 1.5, height: 1.5 }, textShadowRadius: 0 },
-  devnet: { backgroundColor: C.hiVisYellow, borderRadius: R.full, borderWidth: 2, borderColor: C.inkBlack, paddingHorizontal: 8, paddingVertical: 3 },
-  devnetText: { fontFamily: F.mono, fontSize: 9, fontWeight: '700', letterSpacing: 0.8, color: C.inkBlack },
-  preview: { backgroundColor: C.inkBlack, borderRadius: R.full, paddingHorizontal: 8, paddingVertical: 3 },
-  previewText: { fontFamily: F.mono, fontSize: 10, fontWeight: '700', color: C.hiVisYellow, letterSpacing: 0.6 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statusDot: { width: 7, height: 7, borderRadius: 3.5 },
+  statusText: { fontFamily: F.mono, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: L.dim },
+  modeTag: { borderRadius: 4, paddingHorizontal: 7, paddingVertical: 3 },
+  modeTagText: { fontFamily: F.mono, fontSize: 9, fontWeight: '700', letterSpacing: 1 },
+  preview: { backgroundColor: L.panel2, borderRadius: R.full, paddingHorizontal: 8, paddingVertical: 3 },
+  previewText: { fontFamily: F.mono, fontSize: 10, fontWeight: '700', color: P.sunflower, letterSpacing: 0.6 },
 })
