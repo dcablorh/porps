@@ -36,3 +36,20 @@
   --radius-md: 6px;
   --radius-full: 100px;
 }
+
+/* LCD screen palette (retro-hardware style guide): near-black glass, white mono text, colour only for state. */
+@theme {
+  --color-lcd: #0b0b0d;
+  --color-lcd-panel: #17171b;
+  --color-lcd-panel2: #222228;
+  --color-lcd-line: #34343c;
+  --color-lcd-text: #f5f5f5;
+  --color-lcd-dim: #8a8a92;
+  --color-lcd-ink: #0b0b0d;
+  --color-lcd-yellow: #ffc21f;
+  --color-lcd-orange: #ff8a1f;
+  --color-lcd-blue: #2f5ce8;
+  --color-lcd-green: #4fd18b;
+  --color-lcd-red: #ff5a5f;
+  --color-lcd-pink: #ff4f9a;
+}

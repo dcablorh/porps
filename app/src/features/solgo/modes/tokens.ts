@@ -28,3 +28,24 @@ export const F = {
   ui: undefined as string | undefined,
   mono: 'monospace' as string | undefined,
 }
+
+/**
+ * LCD palette for everything drawn on the console screen (retro-hardware style guide §3): near-black glass,
+ * white mono text, dim grey for secondary text, colour only for state. Panels are slightly lifted greys, no outlines.
+ */
+export const L = {
+  screen: '#0b0b0d',
+  panel: '#17171b',
+  panel2: '#222228',
+  line: '#34343c',
+  text: '#f5f5f5',
+  dim: '#8a8a92',
+  ink: '#0b0b0d',
+  yellow: '#ffc21f',
+  blue: '#2f5ce8',
+  coral: '#f2675b',
+  cyan: '#38c3d6',
+  green: '#4fd18b',
+  red: '#ff5a5f',
+  pink: '#ff4f9a',
+} as const

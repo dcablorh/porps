@@ -1,8 +1,8 @@
 /**
- * Key-face theme for the moving parts (lever ball, knobs, PRESS / ☰ / ♪ keys). The body art
- * lives only in console-shell.tsx; this keeps the KEYS swappable as well. Default is the
- * TickBox v2 domed set (spec §4–5): chunky caps with a visible side, gloss and specular.
- * EXPO_PUBLIC_CONSOLE_THEME=flat gives the earlier flat-print faces (no gloss, 2dp side).
+ * Key-face theme for the moving parts (lever ball, knobs, PRESS / ☰ / ♪ keys) and the body they sit on.
+ * The default is the "studio" set: a soft white plastic body, no ink outlines, saturated matte caps
+ * (cobalt, sunflower, coral, cyan) with a darker side for depth and a soft contact shadow.
+ * EXPO_PUBLIC_CONSOLE_THEME=flat drops the shading (no gradients, thin side) for the same colours.
  */
 import { createContext, useContext, type ReactNode } from 'react'
 
@@ -13,8 +13,8 @@ export interface Tone {
 }
 
 export interface ConsoleTheme {
-  name: 'domed' | 'flat'
-  /** Show gloss gradients + specular highlights and the full key depth. */
+  name: 'studio' | 'flat'
+  /** Show soft shading, grain and the full key depth. */
   domed: boolean
   ink: string
   press: Tone & { disabledTop: string; disabledSide: string; disabledLabel: string; pillBg: string; pillText: string }
@@ -27,20 +27,64 @@ export interface ConsoleTheme {
   tickDot: string
 }
 
-const INK = '#1a1a1a'
+/** Studio palette: one place for the body and cap colours. */
+export const P = {
+  stage: '#d9d1ea',
+  body: '#f4f3f0',
+  bodyEdge: '#dcdad5',
+  bodyShade: '#c9c6c0',
+  well: '#e9e7e2',
+  label: '#8b8883',
+  screw: '#4a4a4f',
+  bezel: '#151517',
+  slot: '#232326',
+  ink: '#1b1b1f',
+  cobalt: '#2f5ce8',
+  cobaltSide: '#1e3fae',
+  sunflower: '#ffc21f',
+  sunflowerSide: '#d39a00',
+  coral: '#f2675b',
+  coralSide: '#c2463c',
+  cyan: '#38c3d6',
+  cyanSide: '#2392a3',
+  magenta: '#e2338a',
+  mint: '#7fd9b0',
+  lavender: '#a99bf0',
+  /** The single gradient accent (style guide: use exactly once). */
+  pinkA: '#ff4f9a',
+  pinkB: '#b01fd0',
+  red: '#ef3b4a',
+  alu: '#dddbd7',
+  orange: '#ff8a1f',
+  orangeSide: '#c45f0a',
+  keycap: '#35353a',
+  keycapSide: '#1c1c20',
+  aluSide: '#a9a6a0',
+} as const
 
 export const DOMED_THEME: ConsoleTheme = {
-  name: 'domed',
+  name: 'studio',
   domed: true,
-  ink: INK,
-  press: { top: '#f4ed36', side: '#c2b91c', glyph: INK, disabledTop: '#9b9ac9', disabledSide: '#61609a', disabledLabel: 'rgba(249,245,242,0.85)', pillBg: INK, pillText: '#f4ed36' },
-  menuKey: { top: '#8584bd', side: '#61609a', glyph: '#f9f5f2' },
-  soundKey: { top: '#ac4f98', side: '#7a346c', glyph: '#f9f5f2' },
-  leverBall: { top: '#f4ed36', side: '#c2b91c', glyph: INK },
-  modeKnob: { top: '#f4ed36', side: '#c2b91c', glyph: INK },
-  stakeKnob: { top: '#ac4f98', side: '#7a346c', glyph: '#f9f5f2' },
-  stakeValue: '#f9f5f2',
-  tickDot: '#f4ed36',
+  ink: P.ink,
+  // One bright action key; everything else is a dark keycap or dark knob, plus the yellow ribbed roller.
+  press: {
+    top: P.orange,
+    side: P.orangeSide,
+    glyph: P.ink,
+    disabledTop: P.keycap,
+    disabledSide: P.keycapSide,
+    disabledLabel: '#8a8a92',
+    pillBg: 'rgba(0,0,0,0.16)',
+    pillText: P.ink,
+  },
+  menuKey: { top: P.keycap, side: P.keycapSide, glyph: '#f2f2f2' },
+  soundKey: { top: P.keycap, side: P.keycapSide, glyph: '#f2f2f2' },
+  leverBall: { top: P.sunflower, side: P.sunflowerSide, glyph: P.ink },
+  // glyph = the knob's pointer colour
+  modeKnob: { top: P.keycap, side: P.keycapSide, glyph: P.cyan },
+  stakeKnob: { top: P.keycap, side: P.keycapSide, glyph: P.sunflower },
+  stakeValue: '#f5f5f5',
+  tickDot: P.cyan,
 }
 
 export const FLAT_THEME: ConsoleTheme = { ...DOMED_THEME, name: 'flat', domed: false }
