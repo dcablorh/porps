@@ -27,12 +27,37 @@ export const hRigid = () => safe(() => Haptics.impactAsync(Haptics.ImpactFeedbac
 export const hSuccess = () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success))
 export const hWarn = () => safe(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning))
 
-// Spec §8 rows 1 / 9 / 15 / 16: prefer the Android system effects when present.
-export const hKeyMedium = () => safe(android(Haptics.AndroidHaptics?.Keyboard_Tap, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)))
-export const hKeyLight = () => safe(android(Haptics.AndroidHaptics?.Keyboard_Tap, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)))
+// Spec §8 rows 9 / 15 / 16: prefer the Android system effects when present.
 export const hDetent = () => safe(android(Haptics.AndroidHaptics?.Segment_Tick, () => Haptics.selectionAsync()))
 export const hWinConfirm = () => safe(android(Haptics.AndroidHaptics?.Confirm, () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)))
 export const hLossReject = () => safe(android(Haptics.AndroidHaptics?.Reject, () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning)))
+
+/**
+ * Paired key haptics: a firm "down" on press-in and a lighter "up" on release, so a key feels like it
+ * travels and returns. The up uses its own throttle so a quick tap never loses its release click.
+ * Android uses the system virtual-key pair (tuned for exactly this); elsewhere it falls back to impacts.
+ */
+let lastUp = 0
+const safeUp = (fn: () => Promise<void>) => {
+  if (!hapticsEnabled()) return
+  const t = Date.now()
+  if (t - lastUp < 40) return
+  lastUp = t
+  fn().catch(() => {})
+}
+/** Big PRESS key: heavy, deliberate. */
+export const hPressDown = () => safe(android(Haptics.AndroidHaptics?.Virtual_Key, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)))
+export const hPressUp = () => safeUp(android(Haptics.AndroidHaptics?.Virtual_Key_Release, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)))
+/** Small round keys (☰ ♪): a crisp click with a soft return. */
+export const hRoundDown = () => safe(android(Haptics.AndroidHaptics?.Keyboard_Press, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)))
+export const hRoundUp = () => safeUp(android(Haptics.AndroidHaptics?.Keyboard_Release, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)))
+/** Grabbing the lever or a knob: a short "contact" pulse before any detent. */
+export const hGrab = () => safe(android(Haptics.AndroidHaptics?.Gesture_Start, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)))
+/** Sound key toggled: distinct on/off feel. */
+export const hToggle = (on: boolean) => safe(android(on ? Haptics.AndroidHaptics?.Toggle_On : Haptics.AndroidHaptics?.Toggle_Off, () => Haptics.impactAsync(on ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light)))
+/** Stake detents get firmer as the stake grows (index 0..4), so the knob "weighs" more at 250. */
+export const hStakeDetent = (i: number) =>
+  safe(i >= 4 ? () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid) : i >= 2 ? android(Haptics.AndroidHaptics?.Clock_Tick, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)) : android(Haptics.AndroidHaptics?.Segment_Tick, () => Haptics.selectionAsync()))
 
 /** Bypass the 40ms throttle for the one deliberate follow-up (win shake tail at +140ms). */
 export const hHeavyAfter = (ms: number) => {
