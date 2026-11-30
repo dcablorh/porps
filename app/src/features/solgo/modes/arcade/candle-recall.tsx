@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 import Svg, { Line, Rect } from 'react-native-svg'
 import { hLight, hSelect, hSuccess, hWarn } from '../haptic'
 import { sfx } from '../sfx'
-import { C, F, R } from '../tokens'
+import { F, L, R } from '../tokens'
 import { Display, Pill, Tag } from '../ui'
 import { ALL_CANDLES, candleFromId, candleId, makeCandles, RECALL_CANDLES, RECALL_ROUNDS, RECALL_VIEW_MS, scoreRecall, type Candle } from './arcade-logic'
 
@@ -14,15 +14,15 @@ export function CandleShape({ candle, size = 1, dim, hidden }: { candle: Candle;
   const h = 100 * size
   const body = BODY_H[candle.size] * size
   const top = (h - body) / 2
-  const col = candle.up ? C.matchaCream : C.firecrackerRed
+  const col = candle.up ? L.green : L.red
   return (
     <Svg width={w} height={h} opacity={dim ? 0.45 : 1}>
       {hidden ? (
-        <Rect x={4} y={h / 2 - 20 * size} width={w - 8} height={40 * size} rx={3} fill="none" stroke={C.hiVisYellow} strokeWidth={2} strokeDasharray="5 4" />
+        <Rect x={4} y={h / 2 - 20 * size} width={w - 8} height={40 * size} rx={3} fill="none" stroke={L.yellow} strokeWidth={2} strokeDasharray="5 4" />
       ) : (
         <>
           <Line x1={w / 2} x2={w / 2} y1={4} y2={h - 4} stroke={col} strokeWidth={3} />
-          <Rect x={6 * size} y={top} width={w - 12 * size} height={body} rx={2} fill={col} stroke={C.inkBlack} strokeWidth={2} />
+          <Rect x={6 * size} y={top} width={w - 12 * size} height={body} rx={2} fill={col} stroke={L.screen} strokeWidth={1.5} />
         </>
       )}
     </Svg>
@@ -85,7 +85,7 @@ export function CandleRecall({ onFinish, onExit }: { onFinish: (score: number) =
 
   return (
     <View>
-      <View style={{ backgroundColor: C.boneWhite, borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, padding: 14 }}>
+      <View style={{ backgroundColor: L.panel, borderRadius: 10, padding: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Tag>GAME 2 · CANDLE RECALL</Tag>
           <Tag>{`ROUND ${round + 1}/${RECALL_ROUNDS}`}</Tag>
@@ -93,7 +93,7 @@ export function CandleRecall({ onFinish, onExit }: { onFinish: (score: number) =
         <Display size={30} style={{ marginVertical: 8 }}>
           {step === 'show' ? 'MEMORISE THEM…' : step === 'build' ? 'REBUILD THEM IN ORDER' : 'MEMORISE 5 CANDLES.\nREBUILD THEM.'}
         </Display>
-        <View style={{ backgroundColor: C.nightPlate, borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, paddingVertical: 12, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', minHeight: 124 }}>
+        <View style={{ backgroundColor: L.screen, borderRadius: R.md, paddingVertical: 12, flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', minHeight: 124 }}>
           {truth.map((c, i) => {
             if (step === 'show' || step === 'result') return <CandleShape key={i} candle={c} size={1} dim={step === 'result' && answer[i] !== candleId(c)} />
             if (step === 'build') return answer[i] === null ? <CandleShape key={i} candle={c} hidden size={1} /> : <CandleShape key={i} candle={candleFromId(answer[i]!)} size={1} />
@@ -102,18 +102,18 @@ export function CandleRecall({ onFinish, onExit }: { onFinish: (score: number) =
         </View>
         {step === 'result' && last ? (
           <View style={{ marginTop: 10 }}>
-            <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: C.inkBlack }}>{`${last.correct}/${RECALL_CANDLES} CORRECT · +${last.points}${last.perfect ? ' · PERFECT' : ''}`}</Text>
+            <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.text }}>{`${last.correct}/${RECALL_CANDLES} CORRECT · +${last.points}${last.perfect ? ' · PERFECT' : ''}`}</Text>
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: 6 }}>
               {answer.map((a, i) => (
                 <View key={i} style={{ alignItems: 'center' }}>
-                  {a === null ? <Text style={{ height: 50, color: C.inkBlack }}>—</Text> : <CandleShape candle={candleFromId(a)} size={0.5} />}
+                  {a === null ? <Text style={{ height: 50, color: L.text }}>—</Text> : <CandleShape candle={candleFromId(a)} size={0.5} />}
                 </View>
               ))}
             </View>
-            <Text style={{ fontFamily: F.mono, fontSize: 10, color: 'rgba(26,26,26,0.7)', textAlign: 'center' }}>YOUR ANSWER (DIMMED = WRONG ABOVE)</Text>
+            <Text style={{ fontFamily: F.mono, fontSize: 10, color: L.dim, textAlign: 'center' }}>YOUR ANSWER (DIMMED = WRONG ABOVE)</Text>
           </View>
         ) : null}
-        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', color: C.inkBlack, marginTop: 10 }}>{`SCORE ${total.toLocaleString('en-US')}`}</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', color: L.text, marginTop: 10 }}>{`SCORE ${total.toLocaleString('en-US')}`}</Text>
       </View>
 
       {step === 'build' ? (
@@ -125,7 +125,7 @@ export function CandleRecall({ onFinish, onExit }: { onFinish: (score: number) =
                 accessibilityRole="button"
                 accessibilityLabel={`${c.up ? 'Green' : 'Red'} candle, ${['small', 'medium', 'large'][c.size]} body`}
                 onPress={() => pick(candleId(c))}
-                style={{ width: 92, height: 120, borderRadius: R.md, backgroundColor: C.nightPlate, borderWidth: 2, borderColor: C.inkBlack, alignItems: 'center', justifyContent: 'center' }}
+                style={{ width: 92, height: 120, borderRadius: R.md, backgroundColor: L.panel2, alignItems: 'center', justifyContent: 'center' }}
               >
                 <CandleShape candle={c} size={0.95} />
               </Pressable>
@@ -148,7 +148,7 @@ export function CandleRecall({ onFinish, onExit }: { onFinish: (score: number) =
         </View>
       ) : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Quit run" onPress={onExit} style={{ alignSelf: 'center', marginTop: 12, padding: 10 }}>
-        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', color: C.boneWhite, letterSpacing: 0.9 }}>QUIT RUN</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', color: L.text, letterSpacing: 0.9 }}>QUIT RUN</Text>
       </Pressable>
     </View>
   )
