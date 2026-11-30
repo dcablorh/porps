@@ -68,7 +68,7 @@ function Scene({ y, grab, ball, travel }: Pick<Props, 'y' | 'grab' | 'ball' | 't
     <>
       <ambientLight intensity={0.9} />
       <directionalLight position={[-40, 60, 90]} intensity={2.2} />
-      <directionalLight position={[50, -30, 40]} intensity={0.5} color="#8584bd" />
+      <directionalLight position={[50, -30, 40]} intensity={0.5} color="#d9d1ea" />
       {/* pivot boss */}
       <mesh position={[0, 0, -4]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[9, 9, 4, 24]} />
@@ -77,7 +77,7 @@ function Scene({ y, grab, ball, travel }: Pick<Props, 'y' | 'grab' | 'ball' | 't
       {/* stem: unit-height cylinder scaled to the throw */}
       <mesh ref={stemRef} position={[0, 0, -2]}>
         <cylinderGeometry args={[4.5, 4.5, 1, 16]} />
-        <meshStandardMaterial color="#1a1a1a" roughness={0.35} metalness={0.8} normalMap={metal} />
+        <meshStandardMaterial color="#2c2c31" roughness={0.35} metalness={0.8} normalMap={metal} />
       </mesh>
       <group ref={ballRef}>
         <mesh>

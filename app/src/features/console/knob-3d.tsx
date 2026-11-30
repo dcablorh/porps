@@ -59,29 +59,20 @@ function Scene({ rot, sink, kind, top, side }: Omit<Props, 'onFail'>) {
     <>
       <ambientLight intensity={0.85} />
       <directionalLight position={[-50, 70, 100]} intensity={2.4} />
-      <directionalLight position={[60, -40, 50]} intensity={0.45} color="#8584bd" />
+      <directionalLight position={[60, -40, 50]} intensity={0.45} color="#d9d1ea" />
 
       {/* soft contact shadow */}
       <mesh position={[2, CENTER_Y - H - 4, -12]} scale={[1, 0.9, 1]}>
         <circleGeometry args={[R + 2, 40]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.22} />
+        <meshBasicMaterial color="#2b2350" transparent opacity={0.18} />
       </mesh>
-      {/* ink outline + side wall (stays put while the cap sinks) */}
-      <mesh position={[0, CENTER_Y - H, -10]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[R + 2.5, R + 2.5, 2, 48]} />
-        <meshBasicMaterial color="#1a1a1a" />
-      </mesh>
+      {/* side wall (stays put while the cap sinks) */}
       <mesh position={[0, CENTER_Y - H, -6]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[R, R, 8, 48]} />
         <meshStandardMaterial color={side} roughness={0.55} normalMap={rubber} />
       </mesh>
 
       <group ref={cap} position={[0, CENTER_Y, 0]}>
-        {/* ink outline of the cap */}
-        <mesh position={[0, 0, -1]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[R + 2.5, R + 2.5, 2, 48]} />
-          <meshBasicMaterial color="#1a1a1a" />
-        </mesh>
         <group ref={spin}>
           {/* domed top */}
           <mesh scale={[1, 1, 0.3]} position={[0, 0, 0]}>
@@ -102,7 +93,7 @@ function Scene({ rot, sink, kind, top, side }: Omit<Props, 'onFail'>) {
           ) : (
             <mesh position={[0, 20.5, 9]}>
               <sphereGeometry args={[4, 20, 14]} />
-              <meshStandardMaterial color="#f9f5f2" roughness={0.4} />
+              <meshStandardMaterial color="#38c3d6" roughness={0.4} />
             </mesh>
           )}
         </group>
