@@ -9,11 +9,11 @@ export function LimitMeter({ used, limit, locked }: { used: number; limit: numbe
   const pct = Math.min(1, limit ? used / limit : 0)
   return (
     <View accessible accessibilityLabel={`Daily loss limit: ${fmt(used)} of ${fmt(limit)} PLAY used`}>
-      <View className="h-3 overflow-hidden rounded-full border-2 border-ink-black bg-paper-shade">
-        <View className="h-full bg-firecracker-red" style={{ width: `${Math.max(pct * 100, used > 0 ? 4 : 0)}%` }} />
+      <View className="h-3 overflow-hidden rounded-full bg-lcd-panel2">
+        <View className="h-full bg-lcd-red" style={{ width: `${Math.max(pct * 100, used > 0 ? 4 : 0)}%` }} />
       </View>
       <Text
-        className={`mt-1 font-mono text-[11px] tracking-[0.04em] ${locked ? 'text-firecracker-red' : 'text-ink-black/70'}`}
+        className={`mt-1 font-mono text-[11px] tracking-[0.04em] ${locked ? 'text-lcd-red' : 'text-lcd-dim'}`}
       >
         {locked ? 'LIMIT REACHED' : `−${fmt(used)} OF ${fmt(limit)} PLAY`}
       </Text>
@@ -39,10 +39,10 @@ export function PlaySettingsCard({
   onHaptics: (v: boolean) => void
 }) {
   return (
-    <View className="mt-6 w-full max-w-sm rounded-md border-2 border-ink-black bg-bone-white p-[14px]">
-      <Text className="mb-2 font-mono text-[11px] tracking-[0.08em] text-ink-black">PLAY SAFE · TODAY</Text>
+    <View className="mt-6 w-full max-w-sm rounded-[10px] bg-lcd-panel p-[14px]">
+      <Text className="mb-2 font-mono text-[11px] tracking-[0.08em] text-lcd-dim">PLAY SAFE · TODAY</Text>
       <LimitMeter used={used} limit={limit} locked={locked} />
-      <Text className="mb-2 mt-4 font-mono text-[11px] tracking-[0.06em] text-ink-black">DAILY LOSS LIMIT · PLAY</Text>
+      <Text className="mb-2 mt-4 font-mono text-[11px] tracking-[0.06em] text-lcd-dim">DAILY LOSS LIMIT · PLAY</Text>
       <View className="flex-row gap-2">
         {LIMITS.map((l) => (
           <Pressable
@@ -50,17 +50,17 @@ export function PlaySettingsCard({
             onPress={() => onLimit(l)}
             accessibilityRole="radio"
             accessibilityState={{ selected: limit === l }}
-            className={`h-11 flex-1 items-center justify-center rounded-full border-2 border-ink-black ${limit === l ? 'bg-ink-black' : 'bg-bone-white'}`}
+            className={`h-11 flex-1 items-center justify-center rounded-full ${limit === l ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
           >
             <Text
-              className={`font-mono text-[13px] font-bold ${limit === l ? 'text-hi-vis-yellow' : 'text-ink-black'}`}
+              className={`font-mono text-[13px] font-bold ${limit === l ? 'text-lcd-ink' : 'text-lcd-text'}`}
             >
               {fmt(l)}
             </Text>
           </Pressable>
         ))}
       </View>
-      <Text className="mt-2 font-mono text-[10px] tracking-[0.04em] text-ink-black/70">
+      <Text className="mt-2 font-mono text-[10px] tracking-[0.04em] text-lcd-dim">
         {pendingRaise
           ? `RAISE TO ${fmt(pendingRaise.value)} TAKES EFFECT ${new Date(pendingRaise.effectiveAt).toUTCString().slice(5, 22).toUpperCase()} ACCRA`
           : 'LOWER = INSTANT · RAISE = AFTER 24H'}

@@ -7,7 +7,7 @@ import { useLossLimit } from '../solgo/data-access/loss-limit'
 import { setLossLimit, updatePrefs, usePrefsState } from '../solgo/data-access/player-prefs'
 import { RELAYER_URL } from '../solgo/data-access/relayer'
 import { formatPlay } from '../solgo/data-access/play-units'
-import { C, F } from '../solgo/modes/tokens'
+import { F, L } from '../solgo/modes/tokens'
 import { Card, Pill, Stage, Tag, TopBar } from '../solgo/modes/ui'
 import { SolgoPositions } from '../solgo/solgo-positions'
 import { PlaySettingsCard } from '../solgo/ui/solgo-ui-limit'
@@ -38,11 +38,11 @@ export function SettingsScreen() {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <View>
             <Tag>{account ? 'WALLET CONNECTED' : 'NO WALLET'}</Tag>
-            <Text style={{ fontWeight: '700', fontSize: 16, color: C.inkBlack }}>{account ? `${account.address.slice(0, 4)}…${account.address.slice(-4)}` : 'tap connect to start'}</Text>
+            <Text style={{ fontFamily: F.mono, fontWeight: '700', fontSize: 15, color: L.text, marginTop: 2 }}>{account ? `${account.address.slice(0, 4)}…${account.address.slice(-4)}` : 'tap connect to start'}</Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Tag>BALANCE</Tag>
-            <Text style={{ fontWeight: '700', fontSize: 16, color: C.inkBlack }}>{balance.data != null ? `${formatPlay(balance.data)} PLAY` : '—'}</Text>
+            <Text style={{ fontFamily: F.mono, fontWeight: '700', fontSize: 15, color: L.text, marginTop: 2 }}>{balance.data != null ? `${formatPlay(balance.data)} PLAY` : '—'}</Text>
           </View>
         </View>
         <View style={{ marginTop: 12 }}>
@@ -63,11 +63,11 @@ export function SettingsScreen() {
       <Pressable accessibilityRole="switch" accessibilityState={{ checked: prefs.lowData }} onPress={() => updatePrefs({ lowData: !prefs.lowData })} style={{ marginTop: 12 }}>
         <Card>
           <Tag>{`LOW DATA · ${prefs.lowData ? 'ON' : 'OFF'}`}</Tag>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, color: C.inkBlack, marginTop: 4 }}>FLAT DECK: NO TEXTURES, NO SPRINGS</Text>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, color: L.dim, marginTop: 4 }}>FLAT DECK: NO TEXTURES, NO SPRINGS</Text>
         </Card>
       </Pressable>
-      <View style={{ marginTop: 16, backgroundColor: '#000', borderRadius: 6, padding: 16 }}>
-        <Text style={{ fontFamily: F.mono, fontSize: 12, lineHeight: 16, color: C.boneWhite }}>
+      <View style={{ marginTop: 16, backgroundColor: L.panel, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: L.pink, padding: 16 }}>
+        <Text style={{ fontFamily: F.mono, fontSize: 12, lineHeight: 16, color: L.dim }}>
           {`PLAY CREDITS ON SOLANA DEVNET · NO CASH VALUE · 18+. ${RELAYER_URL ? 'NETWORK FEES SPONSORED · BETS SETTLE AUTOMATICALLY AT EXPIRY.' : 'SETTLE YOUR BETS FROM MY BETS AFTER EXPIRY.'}`}
         </Text>
       </View>

@@ -92,8 +92,8 @@ export function SolgoCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; fee
     return <LiveProjection winning={winning} amount={amount} cushion={cushion} secondsLeft={secondsLeft} />
   if (!entry && !RELAYER_URL)
     return (
-      <View className="w-full rounded-md border-2 border-ink-black bg-bone-white p-[14px]">
-        <Text className="font-ui text-[16px] font-extrabold text-ink-black">
+      <View className="w-full rounded-[10px] bg-lcd-panel p-[14px]">
+        <Text className="font-ui text-[16px] font-extrabold text-lcd-text">
           Time&apos;s up. Tap SETTLE in My Bets to ink the result.
         </Text>
       </View>
@@ -103,16 +103,14 @@ export function SolgoCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; fee
   const won = entry.status === 'WON'
   return (
     <View
-      className={`w-full items-center rounded-md border-2 border-ink-black p-[14px] ${won ? 'bg-matcha-cream' : 'bg-bone-white'}`}
+      className={`w-full items-center rounded-[10px] border-l-4 bg-lcd-panel p-[14px] ${won ? 'border-lcd-green' : 'border-lcd-red'}`}
     >
-      <View
-        className={`rotate-[-6deg] rounded-md border-[3px] px-3 py-1 ${won ? 'border-matcha-ink' : 'border-firecracker-red'}`}
-      >
-        <Text className={`font-display text-[30px] font-black uppercase ${won ? 'text-matcha-ink' : 'text-red-ink'}`}>
+      <View className="px-3 py-1">
+        <Text className={`font-display text-[30px] font-black uppercase ${won ? 'text-lcd-green' : 'text-lcd-red'}`}>
           {entry.status === 'REFUNDED' ? 'REFUNDED' : won ? 'CALLED IT!' : 'NOT THIS TICK'}
         </Text>
       </View>
-      <Text className="mt-2 font-display text-[44px] font-black text-ink-black">
+      <Text className="mt-2 font-display text-[44px] font-black text-lcd-text">
         {entry.status === 'REFUNDED' ? '±0' : formatPlay(net, { signed: true })} PLAY
       </Text>
     </View>

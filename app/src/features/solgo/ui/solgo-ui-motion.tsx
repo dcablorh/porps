@@ -58,16 +58,16 @@ export function LiveProjection({
   return (
     <View
       accessibilityLiveRegion="polite"
-      className={`w-full rounded-md border-2 border-ink-black p-[14px] ${winning ? 'bg-matcha-cream' : 'bg-firecracker-red'}`}
+      className={`w-full rounded-[10px] border-l-4 bg-lcd-panel p-[14px] ${winning ? 'border-lcd-green' : 'border-lcd-red'}`}
     >
       <View className="flex-row justify-between">
         <Text
-          className={`font-mono text-[11px] font-bold tracking-[0.06em] ${winning ? 'text-ink-black' : 'text-bone-white'}`}
+          className={`font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-dim`}
         >
           RIGHT NOW YOU&apos;D TAKE
         </Text>
         <Text
-          className={`font-mono text-[11px] font-bold ${winning ? 'text-ink-black' : 'text-bone-white'}`}
+          className={`font-mono text-[11px] font-bold text-lcd-dim`}
           style={tabular}
         >
           {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
@@ -75,9 +75,9 @@ export function LiveProjection({
       </View>
       <DigitRoll
         value={amount}
-        className={`font-display text-[56px] font-black leading-none ${winning ? 'text-ink-black' : 'text-bone-white'}`}
+        className={`font-display text-[56px] font-black leading-none ${winning ? 'text-lcd-green' : 'text-lcd-red'}`}
       />
-      <Text className={`font-mono text-[12px] font-bold ${winning ? 'text-ink-black' : 'text-bone-white'}`}>
+      <Text className={`font-mono text-[12px] font-bold text-lcd-dim`}>
         {cushion}
       </Text>
     </View>
@@ -103,30 +103,30 @@ export function InkingBeat({
     a.start()
     return () => a.stop()
   }, [x])
-  const fill = { yellow: 'bg-hi-vis-yellow', magenta: 'bg-magenta-punch', ink: 'bg-ink-black' }
+  const fill = { yellow: 'bg-lcd-yellow', magenta: 'bg-lcd-pink', ink: 'bg-lcd-green' }
   return (
     <View
-      className="w-full rounded-md border-2 border-ink-black bg-bone-white p-[14px]"
+      className="w-full rounded-[10px] bg-lcd-panel p-[14px]"
       accessibilityLiveRegion="polite"
     >
-      <Text className="font-mono text-[11px] font-bold tracking-[0.06em] text-ink-black">0:00 · PRICE LOCKED</Text>
-      <View className="my-3 items-center">
+      <Text className="font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-text">0:00 · PRICE LOCKED</Text>
+      <View className="my-4 h-1.5 overflow-hidden rounded-full bg-lcd-panel2">
         <Animated.View
-          className="h-10 w-48 rounded-full border-2 border-ink-black bg-hi-vis-yellow"
+          className="h-1.5 w-24 rounded-full bg-lcd-yellow"
           style={{ transform: [{ translateX: x }] }}
         />
       </View>
-      <Text className="font-display text-[26px] font-black uppercase text-ink-black">Inking the result…</Text>
+      <Text className="font-mono text-[15px] font-bold uppercase tracking-[0.08em] text-lcd-text">Settling the result…</Text>
       {plates.map((p) => (
         <View key={p.label} className="mt-2">
-          <Text className="font-mono text-[11px] text-ink-black">{p.label}</Text>
-          <View className="mt-1 h-3 overflow-hidden rounded-full border-2 border-ink-black bg-paper-shade">
+          <Text className="font-mono text-[11px] text-lcd-dim">{p.label}</Text>
+          <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-lcd-panel2">
             <View className={`h-full ${p.done ? `w-full ${fill[p.color]}` : 'w-0'}`} />
           </View>
         </View>
       ))}
       {slow ? (
-        <Text className="mt-2 font-mono text-[11px] text-ink-black/70">Still inking · your call is safe</Text>
+        <Text className="mt-2 font-mono text-[11px] text-lcd-dim">Still settling · your call is safe</Text>
       ) : null}
     </View>
   )

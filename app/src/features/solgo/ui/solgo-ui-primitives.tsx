@@ -12,14 +12,14 @@ const tabular = { fontVariant: ['tabular-nums' as const] }
 export function Tag({ children, dark = false }: { children: ReactNode; dark?: boolean }) {
   return (
     <Text
-      className={`font-mono text-[12px] leading-none tracking-[0.05em] ${dark ? 'text-bone-white' : 'text-ink-black'}`}
+      className={`font-mono text-[12px] leading-none tracking-[0.05em] ${dark ? 'text-lcd-text' : 'text-lcd-text'}`}
     >
       {children}
     </Text>
   )
 }
 
-/** Spec #1: solid offset plate behind a bone card (ink or magenta). */
+/** Spec #1: an LCD panel card (magenta variant adds a pink accent edge). */
 export function Plate({
   children,
   variant = 'ink',
@@ -31,13 +31,8 @@ export function Plate({
 }) {
   return (
     <View className={`relative ${className}`}>
-      {variant !== 'none' ? (
-        <View
-          className={`absolute inset-0 rounded-md ${variant === 'ink' ? 'bg-ink-black' : 'bg-magenta-punch'}`}
-          style={{ transform: [{ translateX: 4 }, { translateY: 4 }] }}
-        />
-      ) : null}
-      <View className="rounded-md border-2 border-ink-black bg-bone-white p-[14px]">{children}</View>
+      {/* LCD panel; the old offset plate is now a thin accent edge (magenta → pink) */}
+      <View className={`rounded-[10px] bg-lcd-panel p-[14px] ${variant === 'magenta' ? 'border-l-4 border-lcd-pink' : ''}`}>{children}</View>
     </View>
   )
 }
@@ -45,11 +40,11 @@ export function Plate({
 /** Spec #18: balance chip with the yellow "P" coin. */
 export function BalanceChip({ amount }: { amount: string }) {
   return (
-    <View className="h-10 flex-row items-center gap-2 rounded-full border-2 border-ink-black bg-bone-white pl-1.5 pr-3.5">
-      <View className="h-[26px] w-[26px] items-center justify-center rounded-full border-2 border-ink-black bg-hi-vis-yellow">
-        <Text className="font-mono text-[12px] font-bold text-ink-black">P</Text>
+    <View className="h-10 flex-row items-center gap-2 rounded-full bg-lcd-panel pl-1.5 pr-3.5">
+      <View className="h-[26px] w-[26px] items-center justify-center rounded-full bg-lcd-yellow">
+        <Text className="font-mono text-[12px] font-bold text-lcd-ink">P</Text>
       </View>
-      <Text className="font-mono text-[13px] font-bold text-ink-black" style={tabular}>
+      <Text className="font-mono text-[13px] font-bold text-lcd-text" style={tabular}>
         {amount}
       </Text>
     </View>
@@ -68,20 +63,20 @@ export function StatCard({
   tone?: 'plain' | 'up' | 'down'
   highlight?: boolean
 }) {
-  const color = tone === 'up' ? 'text-matcha-ink' : tone === 'down' ? 'text-red-ink' : 'text-ink-black'
+  const color = tone === 'up' ? 'text-lcd-green' : tone === 'down' ? 'text-lcd-red' : 'text-lcd-text'
   return (
     <View
-      className={`flex-1 rounded-md border-2 border-ink-black p-[10px] ${highlight ? 'bg-hi-vis-yellow' : 'bg-bone-white'}`}
+      className={`flex-1 rounded-md p-[10px] ${highlight ? 'bg-lcd-yellow' : 'bg-lcd-panel'}`}
     >
-      <Text className="font-mono text-[11px] tracking-[0.06em] text-ink-black">{label}</Text>
-      <Text className={`mt-1 font-display text-[28px] font-black leading-none ${color}`} style={tabular}>
+      <Text className={`font-mono text-[11px] tracking-[0.06em] ${highlight ? 'text-lcd-ink' : 'text-lcd-dim'}`}>{label}</Text>
+      <Text className={`mt-1 font-display text-[28px] font-black leading-none ${highlight ? 'text-lcd-ink' : color}`} style={tabular}>
         {value}
       </Text>
     </View>
   )
 }
 
-/** Spec #5: segmented control on the violet stage. */
+/** Spec #5: segmented control on the LCD screen. */
 export function Segmented<T extends string>({
   items,
   value,
@@ -92,7 +87,7 @@ export function Segmented<T extends string>({
   onChange: (id: T) => void
 }) {
   return (
-    <View className="flex-row gap-1 rounded-full border-2 border-ink-black bg-ink-black/20 p-1">
+    <View className="flex-row gap-1 rounded-full bg-lcd-panel2 p-1">
       {items.map((it) => {
         const on = it.id === value
         return (
@@ -102,10 +97,10 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityLabel={it.label}
             accessibilityState={{ selected: on }}
-            className={`h-11 flex-1 items-center justify-center rounded-full ${on ? 'border-2 border-ink-black bg-hi-vis-yellow' : ''}`}
+            className={`h-11 flex-1 items-center justify-center rounded-full ${on ? 'bg-lcd-yellow' : ''}`}
           >
             <Text
-              className={`font-mono text-[13px] font-bold tracking-[0.06em] ${on ? 'text-ink-black' : 'text-bone-white'}`}
+              className={`font-mono text-[13px] font-bold tracking-[0.06em] ${on ? 'text-lcd-ink' : 'text-lcd-dim'}`}
             >
               {it.label}
             </Text>
@@ -130,12 +125,12 @@ export function CountdownBadge({
   const s = Math.max(0, secondsLeft) % 60
   return (
     <View
-      className={`h-11 w-11 items-center justify-center rounded-full border-[5px] ${
-        accent === 'ink' ? 'border-ink-black' : 'border-magenta-punch'
+      className={`h-11 w-11 items-center justify-center rounded-full border-[3px] ${
+        accent === 'ink' ? 'border-lcd-line' : 'border-lcd-pink'
       } ${progress >= 1 ? 'opacity-40' : ''}`}
       accessibilityLabel={`${m} minutes ${s} seconds left`}
     >
-      <Text className="font-mono text-[10px] font-bold text-ink-black" style={tabular}>
+      <Text className="font-mono text-[10px] font-bold text-lcd-text" style={tabular}>
         {secondsLeft > 0 ? `${m}:${String(s).padStart(2, '0')}` : '0:00'}
       </Text>
     </View>
@@ -145,14 +140,14 @@ export function CountdownBadge({
 /** Status pill on live rows (WINNING / LOSING / IN BAND / SETTLING…). */
 export function StatusPill({ label, tone }: { label: string; tone: 'win' | 'lose' | 'band' | 'neutral' }) {
   const bg = {
-    win: 'bg-matcha-cream',
-    lose: 'bg-firecracker-red',
-    band: 'bg-hi-vis-yellow',
-    neutral: 'bg-paper-shade',
+    win: 'bg-lcd-green',
+    lose: 'bg-lcd-red',
+    band: 'bg-lcd-yellow',
+    neutral: 'bg-lcd-panel2',
   }[tone]
-  const fg = tone === 'lose' ? 'text-bone-white' : 'text-ink-black'
+  const fg = tone === 'neutral' ? 'text-lcd-dim' : 'text-lcd-ink'
   return (
-    <View className={`rounded-full border-2 border-ink-black px-3 py-1.5 ${bg}`}>
+    <View className={`rounded-full px-3 py-1.5 ${bg}`}>
       <Text className={`font-mono text-[11px] font-bold tracking-[0.08em] ${fg}`}>{label}</Text>
     </View>
   )
@@ -161,14 +156,14 @@ export function StatusPill({ label, tone }: { label: string; tone: 'win' | 'lose
 /** Avatar for settled rows: ▲ / ▼ / multiplier. */
 export function ResultAvatar({ glyph, tone }: { glyph: string; tone: 'up' | 'down' | 'lucky' | 'neutral' }) {
   const bg = {
-    up: 'bg-matcha-cream',
-    down: 'bg-firecracker-red',
-    lucky: 'bg-bubblegum-pink',
-    neutral: 'bg-paper-shade',
+    up: 'bg-lcd-green',
+    down: 'bg-lcd-red',
+    lucky: 'bg-lcd-pink',
+    neutral: 'bg-lcd-panel2',
   }[tone]
   return (
-    <View className={`h-11 w-11 items-center justify-center rounded-full border-2 border-ink-black ${bg}`}>
-      <Text className={`font-ui text-[14px] font-extrabold ${tone === 'down' ? 'text-bone-white' : 'text-ink-black'}`}>
+    <View className={`h-11 w-11 items-center justify-center rounded-full ${bg}`}>
+      <Text className={`font-ui text-[14px] font-extrabold ${tone === 'neutral' ? 'text-lcd-text' : 'text-lcd-ink'}`}>
         {glyph}
       </Text>
     </View>

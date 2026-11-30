@@ -8,7 +8,7 @@ import { Platform, Text, View } from 'react-native'
 import type { ReactNode } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLossLimit } from '../solgo/data-access/loss-limit'
-import { C, F } from '../solgo/modes/tokens'
+import { F, L } from '../solgo/modes/tokens'
 import { Display, PressButton } from '../solgo/modes/ui'
 import { LimitMeter } from '../solgo/ui/solgo-ui-limit'
 import { ConsoleHost } from './console-host'
@@ -24,17 +24,17 @@ export function ConsoleGate({ mode, children }: { mode: ConsoleModeKey; children
   return <ConsoleHost mode={mode}>{children}</ConsoleHost>
 }
 
-function LossLimitLock({ used, limit, unlocksAt }: { used: number; limit: number; unlocksAt: number }) {
+export function LossLimitLock({ used, limit, unlocksAt }: { used: number; limit: number; unlocksAt: number }) {
   const insets = useSafeAreaInsets()
   // eslint-disable-next-line react-hooks/purity -- wall-clock time is the point here; re-evaluated on each render
   const hrs = Math.max(0, Math.ceil((unlocksAt - Date.now()) / 3_600_000))
   return (
-    <View style={{ flex: 1, backgroundColor: C.duskViolet, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, justifyContent: 'space-between' }}>
+    <View style={{ flex: 1, backgroundColor: L.screen, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, justifyContent: 'space-between' }}>
       <View style={{ gap: 14 }}>
-        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: C.inkBlack }}>DAILY LIMIT REACHED</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: L.red }}>DAILY LIMIT REACHED</Text>
         <Display size={44}>{'THAT’S TODAY’S\nPLAY DONE.'}</Display>
         <LimitMeter used={used} limit={limit} locked />
-        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: C.inkBlack }}>{`STAKED GAMES UNLOCK AT 00:00 ACCRA (~${hrs}H) · ARCADE STAYS OPEN`}</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{`STAKED GAMES UNLOCK AT 00:00 ACCRA (~${hrs}H) · ARCADE STAYS OPEN`}</Text>
       </View>
       <PressButton label="PLAY ARCADE" pill="FREE" onPress={() => router.replace('/mode/arcade')} />
     </View>

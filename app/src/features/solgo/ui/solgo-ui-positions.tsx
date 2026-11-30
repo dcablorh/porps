@@ -46,12 +46,12 @@ function LiveRow({
 }) {
   return (
     <View
-      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b-[1.5px] border-dashed border-ink-black/25'}`}
+      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b border-dashed border-lcd-line'}`}
     >
       <CountdownBadge secondsLeft={row.secondsLeft} progress={row.progress} accent={row.accent} />
       <View className="flex-1">
-        <Text className="font-ui text-[16px] font-extrabold text-ink-black">{row.title}</Text>
-        <Text className="font-mono text-[11px] text-ink-black/60" numberOfLines={1} style={tabular}>
+        <Text className="font-ui text-[16px] font-extrabold text-lcd-text">{row.title}</Text>
+        <Text className="font-mono text-[11px] text-lcd-dim" numberOfLines={1} style={tabular}>
           {row.detail}
         </Text>
       </View>
@@ -62,16 +62,16 @@ function LiveRow({
             onPress={onSettle}
             accessibilityRole="button"
             accessibilityLabel={`Settle ${row.title}`}
-            className="rounded-full border-2 border-ink-black bg-bone-white px-3 py-1.5 active:bg-hi-vis-yellow"
+            className="rounded-xl bg-lcd-orange px-3 py-1.5 active:translate-y-0.5"
           >
-            <Text className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink-black">
+            <Text className="font-mono text-[11px] font-bold tracking-[0.08em] text-lcd-ink">
               {busy ? 'SETTLING…' : 'SETTLE'}
             </Text>
           </Pressable>
         ) : (
           <StatusPill label={row.pill.label} tone={row.pill.tone} />
         )}
-        <Text className="font-mono text-[11px] text-ink-black" style={tabular}>
+        <Text className="font-mono text-[11px] text-lcd-text" style={tabular}>
           {row.stakeToPayout}
         </Text>
       </View>
@@ -88,18 +88,18 @@ function SettledRow({
   last: boolean
   explorerUrl: (s: string) => string
 }) {
-  const color = row.tone === 'up' ? 'text-matcha-ink' : row.tone === 'down' ? 'text-red-ink' : 'text-ink-black'
+  const color = row.tone === 'up' ? 'text-lcd-green' : row.tone === 'down' ? 'text-lcd-red' : 'text-lcd-text'
   return (
     <Pressable
       disabled={!row.settleSig}
       onPress={() => row.settleSig && Linking.openURL(explorerUrl(row.settleSig))}
       accessibilityRole="link"
-      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b-[1.5px] border-dashed border-ink-black/25'}`}
+      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b border-dashed border-lcd-line'}`}
     >
       <ResultAvatar glyph={row.avatar.glyph} tone={row.avatar.tone} />
       <View className="flex-1">
-        <Text className="font-ui text-[16px] font-extrabold text-ink-black">{row.title}</Text>
-        <Text className="font-mono text-[11px] text-ink-black/60" numberOfLines={1} style={tabular}>
+        <Text className="font-ui text-[16px] font-extrabold text-lcd-text">{row.title}</Text>
+        <Text className="font-mono text-[11px] text-lcd-dim" numberOfLines={1} style={tabular}>
           {row.detail}
         </Text>
       </View>
@@ -113,8 +113,9 @@ function SettledRow({
 export function PositionsView(p: PositionsViewProps) {
   return (
     <View className="w-full max-w-sm">
+      {/* The page's top bar already says MY BETS; this row only carries the balance. */}
       <View className="mb-4 flex-row items-center justify-between">
-        <Text className="font-display text-[40px] font-black uppercase leading-none text-ink-black">My Bets</Text>
+        <Text className="font-mono text-[11px] font-bold tracking-[0.12em] text-lcd-dim">BALANCE</Text>
         <BalanceChip amount={p.balancePlay} />
       </View>
       <View className="mb-4 flex-row gap-2">
@@ -153,9 +154,9 @@ export function PositionsView(p: PositionsViewProps) {
           )}
         </Plate>
       ) : (
-        <View className="rounded-md border-2 border-ink-black bg-bone-white p-[14px]">
+        <View className="rounded-[10px] bg-lcd-panel p-[14px]">
           {p.settled.length === 0 ? (
-            <Text className="py-3 font-ui text-[15px] text-ink-black/70">
+            <Text className="py-3 font-ui text-[15px] text-lcd-dim">
               {p.settledNote ?? 'No settled bets yet.'}
             </Text>
           ) : (
@@ -166,8 +167,8 @@ export function PositionsView(p: PositionsViewProps) {
         </View>
       )}
       <View className="mt-3 flex-row justify-between">
-        <Text className="font-mono text-[11px] tracking-[0.06em] text-ink-black">{p.autoSettleCopy}</Text>
-        <Text className="font-mono text-[11px] tracking-[0.06em] text-ink-black">SETTLED ON-CHAIN ↗</Text>
+        <Text className="font-mono text-[11px] tracking-[0.06em] text-lcd-dim">{p.autoSettleCopy}</Text>
+        <Text className="font-mono text-[11px] tracking-[0.06em] text-lcd-dim">SETTLED ON-CHAIN ↗</Text>
       </View>
     </View>
   )

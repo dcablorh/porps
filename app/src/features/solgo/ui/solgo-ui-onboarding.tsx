@@ -25,17 +25,17 @@ export function Toggle({
       accessibilityRole="switch"
       accessibilityState={{ checked: value }}
       accessibilityLabel={label}
-      className="flex-row items-center justify-between border-b-[1.5px] border-dashed border-ink-black/25 py-3"
+      className="flex-row items-center justify-between border-b border-dashed border-lcd-line py-3"
     >
       <View className="flex-1 pr-3">
-        <Text className="font-ui text-[16px] font-extrabold text-ink-black">{label}</Text>
-        {sub ? <Text className="font-mono text-[11px] tracking-[0.04em] text-ink-black/60">{sub}</Text> : null}
+        <Text className="font-ui text-[16px] font-extrabold text-lcd-text">{label}</Text>
+        {sub ? <Text className="font-mono text-[11px] tracking-[0.04em] text-lcd-dim">{sub}</Text> : null}
       </View>
       <View
-        className={`h-8 w-[52px] justify-center rounded-full border-2 border-ink-black px-0.5 ${value ? 'bg-hi-vis-yellow' : 'bg-paper-shade'}`}
+        className={`h-8 w-[52px] justify-center rounded-full px-0.5 ${value ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
       >
         <View
-          className={`h-6 w-6 rounded-full border-2 border-ink-black ${value ? 'self-end bg-ink-black' : 'self-start bg-bone-white'}`}
+          className={`h-6 w-6 rounded-full ${value ? 'self-end bg-lcd-ink' : 'self-start bg-lcd-dim'}`}
         />
       </View>
     </Pressable>
@@ -46,17 +46,17 @@ function Press({ label, disabled, onPress }: { label: string; disabled?: boolean
   return (
     <View className="relative mt-6 h-[76px]">
       <View
-        className={`absolute inset-x-0 top-[6px] h-[76px] rounded-full ${disabled ? 'bg-ink-black/50' : 'bg-ink-black'}`}
+        className={`absolute inset-x-0 top-[6px] h-[76px] rounded-2xl ${disabled ? 'bg-black/50' : 'bg-[#c45f0a]'}`}
       />
       <Pressable
         disabled={disabled}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityState={{ disabled: !!disabled }}
-        className={`h-[76px] items-center justify-center rounded-full border-[3px] border-ink-black ${disabled ? 'bg-lilac-shadow' : 'bg-hi-vis-yellow'}`}
+        className={`h-[76px] items-center justify-center rounded-2xl active:translate-y-1 ${disabled ? 'bg-lcd-panel2' : 'bg-lcd-orange'}`}
       >
         <Text
-          className={`font-display text-[28px] font-black uppercase ${disabled ? 'text-bone-white/70' : 'text-ink-black'}`}
+          className={`font-display text-[28px] font-black uppercase ${disabled ? 'text-lcd-dim' : 'text-lcd-ink'}`}
         >
           {label}
         </Text>
@@ -70,19 +70,19 @@ const STEPS = [
     n: '1',
     title: 'Pick a game & a clock',
     body: 'Up/Down, Range, Lucky, Moonshot. 30 seconds to 15 minutes.',
-    bg: 'bg-hi-vis-yellow',
+    bg: 'bg-lcd-yellow',
   },
   {
     n: '2',
     title: 'Make the call',
     body: 'Choose a stake. You see the exact payout before you press.',
-    bg: 'bg-matcha-cream',
+    bg: 'bg-lcd-green',
   },
   {
     n: '3',
     title: 'Pyth settles it',
     body: 'The oracle price at expiry decides. Credits land on-chain.',
-    bg: 'bg-bubblegum-pink',
+    bg: 'bg-lcd-pink',
   },
 ]
 const LIMITS = [500, 1000, 2500]
@@ -105,7 +105,7 @@ export function OnboardingView({
   const header = ['1 / 3 · CONNECT', '2 / 3 · PLAY SAFE', '3 / 3 · HOW A ROUND WORKS'][step]
   return (
     <ScrollView
-      className="flex-1 bg-dusk-violet"
+      className="flex-1 bg-lcd"
       contentContainerClassName="px-5"
       contentContainerStyle={{ paddingTop: Math.max(insets.top, 36) + 8, paddingBottom: insets.bottom + 24 }}
     >
@@ -115,22 +115,22 @@ export function OnboardingView({
             onPress={() => setStep(step - 1)}
             accessibilityRole="button"
             accessibilityLabel="Back"
-            className="h-11 w-11 items-center justify-center rounded-full border-2 border-ink-black bg-bone-white"
+            className="h-11 w-11 items-center justify-center rounded-full bg-lcd-panel"
           >
-            <Text className="font-ui text-[18px] font-extrabold text-ink-black">←</Text>
+            <Text className="font-ui text-[18px] font-extrabold text-lcd-text">←</Text>
           </Pressable>
         ) : null}
-        <Text className="font-mono text-[12px] tracking-[0.08em] text-ink-black">{header}</Text>
+        <Text className="font-mono text-[12px] tracking-[0.08em] text-lcd-dim">{header}</Text>
       </View>
 
       {step === 0 ? (
         <View>
-          <Text className="font-display text-[52px] font-black uppercase leading-[0.9] text-ink-black">Call the</Text>
-          <Text className="mb-6 font-display text-[52px] font-black uppercase leading-[0.9] text-hi-vis-yellow">
+          <Text className="font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-text">Call the</Text>
+          <Text className="mb-6 font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-yellow">
             next tick.
           </Text>
           <Plate>
-            <Text className="font-ui text-[16px] text-ink-black">
+            <Text className="font-ui text-[16px] text-lcd-text">
               Connect your Solana wallet (Seed Vault on Seeker). Set it to Devnet. Network fees are on us.
             </Text>
           </Plate>
@@ -145,15 +145,15 @@ export function OnboardingView({
             }
           />
           <Pressable onPress={() => setStep(1)} className="mt-4 items-center" accessibilityRole="button">
-            <Text className="font-mono text-[12px] text-ink-black underline">Look around first</Text>
+            <Text className="font-mono text-[12px] text-lcd-text underline">Look around first</Text>
           </Pressable>
         </View>
       ) : step === 1 ? (
         <View>
-          <Text className="mb-4 font-display text-[44px] font-black uppercase leading-[0.9] text-ink-black">
+          <Text className="mb-4 font-display text-[44px] font-black uppercase leading-[0.9] text-lcd-text">
             Play money. Grown-ups only.
           </Text>
-          <View className="rounded-md border-2 border-ink-black bg-bone-white px-[14px]">
+          <View className="rounded-md bg-lcd-panel px-[14px]">
             <Toggle label="I'm 18 or older" value={p.adult} onChange={set('adult')} />
             <Toggle
               label="PLAY credits have no cash value"
@@ -162,7 +162,7 @@ export function OnboardingView({
               onChange={set('playMoneyAck')}
             />
           </View>
-          <Text className="mb-2 mt-5 font-mono text-[11px] tracking-[0.06em] text-ink-black">
+          <Text className="mb-2 mt-5 font-mono text-[11px] tracking-[0.06em] text-lcd-text">
             DAILY LOSS LIMIT · PLAY
           </Text>
           <View className="flex-row gap-2">
@@ -172,10 +172,10 @@ export function OnboardingView({
                 onPress={() => set('lossLimitPlay')(l)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: p.lossLimitPlay === l }}
-                className={`h-12 flex-1 items-center justify-center rounded-full border-2 border-ink-black ${p.lossLimitPlay === l ? 'bg-ink-black' : 'bg-bone-white'}`}
+                className={`h-12 flex-1 items-center justify-center rounded-full ${p.lossLimitPlay === l ? 'bg-lcd-yellow' : 'bg-lcd-panel'}`}
               >
                 <Text
-                  className={`font-mono text-[14px] font-bold ${p.lossLimitPlay === l ? 'text-hi-vis-yellow' : 'text-ink-black'}`}
+                  className={`font-mono text-[14px] font-bold ${p.lossLimitPlay === l ? 'text-lcd-ink' : 'text-lcd-text'}`}
                 >
                   {l.toLocaleString('en-US')}
                 </Text>
@@ -186,10 +186,10 @@ export function OnboardingView({
         </View>
       ) : (
         <View>
-          <Text className="font-display text-[52px] font-black uppercase leading-[0.9] text-ink-black">
+          <Text className="font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-text">
             Three taps.
           </Text>
-          <Text className="mb-5 font-display text-[52px] font-black uppercase leading-[0.9] text-hi-vis-yellow">
+          <Text className="mb-5 font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-yellow">
             One tick.
           </Text>
           {STEPS.map((s) => (
@@ -197,22 +197,22 @@ export function OnboardingView({
               <Plate>
                 <View className="flex-row items-center gap-4">
                   <View
-                    className={`h-12 w-12 items-center justify-center rounded-full border-2 border-ink-black ${s.bg}`}
+                    className={`h-12 w-12 items-center justify-center rounded-full ${s.bg}`}
                   >
-                    <Text className="font-display text-[24px] font-black text-ink-black">{s.n}</Text>
+                    <Text className="font-display text-[24px] font-black text-lcd-ink">{s.n}</Text>
                   </View>
                   <View className="flex-1">
-                    <Text className="font-ui text-[17px] font-extrabold text-ink-black">{s.title}</Text>
-                    <Text className="font-ui text-[14px] text-ink-black/70">{s.body}</Text>
+                    <Text className="font-ui text-[17px] font-extrabold text-lcd-text">{s.title}</Text>
+                    <Text className="font-ui text-[14px] text-lcd-dim">{s.body}</Text>
                   </View>
                 </View>
               </Plate>
             </View>
           ))}
-          <Text className="mb-2 mt-3 font-mono text-[11px] tracking-[0.06em] text-ink-black">
+          <Text className="mb-2 mt-3 font-mono text-[11px] tracking-[0.06em] text-lcd-text">
             YOUR FEEL · CHANGE ANY TIME
           </Text>
-          <View className="rounded-md border-2 border-ink-black bg-bone-white px-[14px]">
+          <View className="rounded-md bg-lcd-panel px-[14px]">
             <Toggle label="Low-data mode" sub="GOOD ON MOBILE DATA" value={p.lowData} onChange={set('lowData')} />
             <Toggle label="Haptics" value={p.haptics} onChange={set('haptics')} />
             <Toggle label="Sounds" value={p.sounds} onChange={set('sounds')} />

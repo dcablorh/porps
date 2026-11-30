@@ -12,7 +12,7 @@ const ITEMS: { label: string; href: '/bets' | '/mode/ranks' | '/settings' }[] = 
 export function ConsoleMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <Text className="font-mono text-[11px] font-bold tracking-[0.06em] text-ink-black">SOLGO · MENU</Text>
+      <Text className="font-mono text-[11px] font-bold tracking-[0.12em] text-lcd-dim">SOLGO · MENU</Text>
       {ITEMS.map((it) => (
         <Pressable
           key={it.href}
@@ -21,9 +21,10 @@ export function ConsoleMenu({ visible, onClose }: { visible: boolean; onClose: (
             onClose()
             router.push(it.href)
           }}
-          className="mt-3 h-14 items-center justify-center rounded-full border-[3px] border-ink-black bg-bone-white active:bg-hi-vis-yellow"
+          className="mt-3 h-14 flex-row items-center justify-between rounded-2xl bg-lcd-panel2 px-5 active:translate-y-0.5"
         >
-          <Text className="font-display text-[20px] font-black uppercase text-ink-black">{it.label}</Text>
+          <Text className="font-mono text-[15px] font-bold tracking-[0.06em] text-lcd-text">{it.label}</Text>
+          <Text className="font-mono text-[16px] text-lcd-yellow">›</Text>
         </Pressable>
       ))}
     </Sheet>

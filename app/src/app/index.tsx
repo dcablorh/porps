@@ -26,7 +26,7 @@ function NativeBoot() {
   }, [])
   if (onboarding.loaded && onboarding.done && last) return <Redirect href={`/mode/${last}`} />
   return (
-    <View className="flex-1 bg-dusk-violet">
+    <View className="flex-1 bg-lcd">
       {onboarding.loaded && !onboarding.done ? (
         <OnboardingView
           initial={onboarding.prefs}
