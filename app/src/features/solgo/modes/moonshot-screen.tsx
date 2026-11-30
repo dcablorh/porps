@@ -18,7 +18,7 @@ import { useSendInstructions } from '../data-access/use-send-instruction'
 import { playResultFx } from '../../console/console-fx'
 import { hMedium, hWarn } from './haptic'
 import { Sparkline } from './sparkline'
-import { C, F, R } from './tokens'
+import { F, L, R } from './tokens'
 import { formatPlay, formatUsd, mmss, playToLamports } from './units'
 import { Card, Chips, Display, ErrorLine, GhsNotice, IndicativeAmount, NoticeLine, Plate, PressButton, Segmented, Stage, Tag, TopBar } from './ui'
 import { useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake, useInConsole } from '../../console/console-context'
@@ -175,8 +175,8 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
   useConsolePress(phase === 'live' && !canSettle ? { label: 'LOCKED IN', pill: mmss(Math.max(0, secsLeft)), disabled: true } : null)
 
   const lines = [
-    ...(entry !== undefined ? [{ value: Number(entry) * 10 ** exponent, label: `ENTRY ${formatUsd(entry, exponent)}`, color: C.matchaCream }] : []),
-    ...(liqPrice !== undefined ? [{ value: Number(liqPrice) * 10 ** exponent, label: `LIQUIDATED ${formatUsd(liqPrice, exponent)}`, color: C.firecrackerRed }] : []),
+    ...(entry !== undefined ? [{ value: Number(entry) * 10 ** exponent, label: `ENTRY ${formatUsd(entry, exponent)}`, color: L.green }] : []),
+    ...(liqPrice !== undefined ? [{ value: Number(liqPrice) * 10 ** exponent, label: `LIQUIDATED ${formatUsd(liqPrice, exponent)}`, color: L.red }] : []),
   ]
 
   const dock =
@@ -206,7 +206,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
 
   return (
     <Stage dock={dock}>
-      <TopBar title="MOONSHOT" onBack={onBack} balance={balance.data ?? null} right={inConsole ? <Text style={[mono, { textAlign: 'right', color: side === 'long' ? C.inkBlack : C.firecrackerRed }]}>{side === 'long' ? 'LEVER ▲ LONG' : 'LEVER ▼ SHORT'}</Text> : undefined} />
+      <TopBar title="MOONSHOT" onBack={onBack} balance={balance.data ?? null} right={inConsole ? <Text style={[mono, { textAlign: 'right', color: side === 'long' ? L.text : L.red }]}>{side === 'long' ? 'LEVER ▲ LONG' : 'LEVER ▼ SHORT'}</Text> : undefined} />
 
       {phase === 'setup' || phase === 'launching' ? (
         <View style={{ gap: 12 }}>
@@ -253,13 +253,13 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
             <Plate>
               <Card>
                 <Tag>LIVE P&L (BEFORE FEE)</Tag>
-                <Display size={56} color={pnl >= 0n ? C.matchaInk : C.redInk}>{`${formatPlay(pnl, true)} PLAY`}</Display>
+                <Display size={56} color={pnl >= 0n ? L.green : L.red}>{`${formatPlay(pnl, true)} PLAY`}</Display>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
                   <Text style={mono}>{`${pnlPct >= 0 ? '▲ +' : '▼ '}${pnlPct.toFixed(1)}% OF STAKE`}</Text>
                   <Text style={mono}>{`VALUE ${valueNow ? formatPlay(valueNow.value) : '—'} / STAKE ${formatPlay(p.stake)}`}</Text>
                 </View>
                 {valueNow?.liquidated ? (
-                  <Text style={[mono, { marginTop: 8, color: C.redInk }]}>LIQUIDATED. SETTLE NOW TO CLOSE THE POSITION.</Text>
+                  <Text style={[mono, { marginTop: 8, color: L.red }]}>LIQUIDATED. SETTLE NOW TO CLOSE THE POSITION.</Text>
                 ) : null}
                 <View style={{ alignItems: 'center', marginTop: 12 }}>
                   <Tag>{expired ? 'SETTLING…' : 'SETTLES IN'}</Tag>
@@ -270,12 +270,12 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
           ) : null}
           {phase === 'done' && p ? (
             <View style={{ alignItems: 'center', gap: 6 }}>
-              <View style={{ backgroundColor: settled && settled.payout > p.stake ? C.matchaCream : C.boneWhite, borderRadius: R.md, borderWidth: 3, borderColor: C.inkBlack, paddingHorizontal: 18, paddingVertical: 10, transform: [{ rotate: '-4deg' }] }}>
-                <Display size={34} color={settled && settled.payout > p.stake ? C.inkBlack : C.firecrackerRed}>
+              <View style={{ backgroundColor: settled && settled.payout > p.stake ? L.green : L.panel2, borderRadius: R.md, paddingHorizontal: 18, paddingVertical: 10, transform: [{ rotate: '-4deg' }] }}>
+                <Display size={34} color={settled && settled.payout > p.stake ? L.ink : L.red}>
                   {refunded ? 'REFUNDED' : settled && settled.payout === 0n ? 'LIQUIDATED' : settled && settled.payout > p.stake ? 'MOONED!' : 'CLOSED'}
                 </Display>
               </View>
-              <Display size={44} color={C.boneWhite}>{`${formatPlay((settled?.payout ?? (refunded ? p.stake : 0n)) - p.stake, true)} PLAY`}</Display>
+              <Display size={44} color={L.text}>{`${formatPlay((settled?.payout ?? (refunded ? p.stake : 0n)) - p.stake, true)} PLAY`}</Display>
               <Text style={mono}>{`PAYOUT ${formatPlay(settled?.payout ?? (refunded ? p.stake : 0n))} · STAKE ${formatPlay(p.stake)}`}</Text>
             </View>
           ) : null}
@@ -293,8 +293,8 @@ function ChartCard({ points, lines, live, exponent, title, foot }: { points: num
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
-        <Text style={[mono, { color: C.inkBlack }]}>{title}</Text>
-        <Text style={[mono, { color: C.inkBlack }]}>{live !== undefined ? `$${formatUsd(live, exponent)}` : '…'}</Text>
+        <Text style={[mono, { color: L.dim }]}>{title}</Text>
+        <Text style={[mono, { color: L.text }]}>{live !== undefined ? `$${formatUsd(live, exponent)}` : '…'}</Text>
       </View>
       {w > 0 ? <Sparkline points={points} lines={lines} width={w} height={w > 320 ? 150 : 140} /> : null}
       <Text style={[mono, { marginTop: 6 }]}>{foot}</Text>
@@ -302,4 +302,4 @@ function ChartCard({ points, lines, live, exponent, title, foot }: { points: num
   )
 }
 
-const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9, color: C.inkBlack }
+const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9, color: L.dim }

@@ -1,8 +1,8 @@
 /** Night-plate chart panel for the console screens: header row, big price, sparkline that fills the rest. */
 import { useEffect, useState, type ReactNode } from 'react'
-import { Text, View } from 'react-native'
+import { Animated, Text, View } from 'react-native'
 import { Sparkline, type SparkLine } from './sparkline'
-import { C, F, R } from './tokens'
+import { F, L, R } from './tokens'
 import { Display } from './ui'
 
 /**
@@ -37,14 +37,25 @@ export function usePriceRing(value: number | undefined, stamp: number, n = 90) {
 
 export function PricePanel({ title, price, points, lines, ribbon, minHeight = 200 }: { title: string; price: string; points: number[]; lines?: SparkLine[]; ribbon?: ReactNode; minHeight?: number }) {
   const [box, setBox] = useState({ w: 0, h: 0 })
+  // LCD tick: the number swaps instantly, then the digits blink dim → full (≈120ms) so a new price reads as an update.
+  const [blink] = useState(() => new Animated.Value(1))
+  const [seen, setSeen] = useState(price)
+  if (seen !== price) setSeen(price)
+  useEffect(() => {
+    if (seen === '···') return
+    blink.setValue(0.35)
+    Animated.timing(blink, { toValue: 1, duration: 120, useNativeDriver: true }).start()
+  }, [seen, blink])
   return (
-    <View style={{ flex: 1, minHeight, backgroundColor: C.nightPlate, borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, overflow: 'hidden' }}>
+    <View style={{ flex: 1, minHeight, backgroundColor: L.panel, borderRadius: 10, overflow: 'hidden' }}>
       <View style={{ paddingHorizontal: 12, paddingTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: C.boneWhite }}>{title}</Text>
-          <Display size={38} color={C.hiVisYellow}>
-            {price}
-          </Display>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{title}</Text>
+          <Animated.View style={{ opacity: blink }}>
+            <Display size={38} color={L.text}>
+              {price}
+            </Display>
+          </Animated.View>
         </View>
         {ribbon}
       </View>
@@ -60,30 +71,29 @@ export function PricePanel({ title, price, points, lines, ribbon, minHeight = 20
 }
 
 export function Ribbon({ text, tone }: { text: string; tone: 'matcha' | 'red' | 'ink' }) {
-  const bg = tone === 'matcha' ? C.matchaCream : tone === 'red' ? C.firecrackerRed : 'rgba(249,245,242,0.12)'
-  const fg = tone === 'red' ? C.boneWhite : tone === 'matcha' ? C.inkBlack : C.boneWhite
+  const bg = tone === 'matcha' ? L.green : tone === 'red' ? L.red : L.panel2
+  const fg = tone === 'ink' ? L.dim : L.ink
   return (
-    <View style={{ backgroundColor: bg, borderRadius: R.full, borderWidth: 2, borderColor: C.inkBlack, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 }}>
+    <View style={{ backgroundColor: bg, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 }}>
       <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, color: fg }}>{text}</Text>
     </View>
   )
 }
 
-/** Magenta payout strip: STAKE · x / WIN PAYS. */
+/** Payout strip: STAKE · x / WIN PAYS, white mono on a lifted panel with a pink edge and the win in yellow. */
 export function PayoutStrip({ left, leftBig, right, rightBig }: { left: string; leftBig: string; right: string; rightBig: string }) {
   return (
     <View style={{ marginTop: 10 }}>
-      <View style={{ position: 'absolute', top: 4, left: 4, right: -4, bottom: -4, borderRadius: R.md, backgroundColor: C.inkBlack }} />
-      <View style={{ backgroundColor: C.magentaPunch, borderRadius: R.md, borderWidth: 2, borderColor: C.inkBlack, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+      <View style={{ backgroundColor: L.panel, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: L.pink, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: C.boneWhite }}>{left}</Text>
-          <Display size={30} color={C.boneWhite}>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{left}</Text>
+          <Display size={30} color={L.text}>
             {leftBig}
           </Display>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: C.boneWhite }}>{right}</Text>
-          <Display size={30} color={C.hiVisYellow}>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{right}</Text>
+          <Display size={30} color={L.yellow}>
             {rightBig}
           </Display>
         </View>

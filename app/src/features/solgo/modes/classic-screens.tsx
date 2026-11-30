@@ -14,7 +14,7 @@ import { MODE_RANGE, MODE_UPDOWN } from '../data-access/use-solgo-program'
 import { SolgoCurrentRound } from '../solgo-current-round'
 import { hSelect, hWarn } from './haptic'
 import { PayoutStrip, PricePanel, Ribbon, usePriceRing } from './price-panel'
-import { C, F } from './tokens'
+import { F, L } from './tokens'
 import { mmss } from './units'
 import { NoticeLine, Segmented, Stage, TopBar } from './ui'
 
@@ -33,7 +33,7 @@ const BAND_STEP = 5
 const BAND_MIN = 5
 const BAND_MAX = 100
 
-const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9, color: C.inkBlack }
+const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9, color: L.dim }
 
 function useNow(ms = 500) {
   const [now, setNow] = useState(() => Date.now())
@@ -109,18 +109,18 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
   const lines =
     kind === 'range' && price
       ? [
-          { value: price * (1 + halfBps / 10_000), label: (price * (1 + halfBps / 10_000)).toFixed(2), color: C.hiVisYellow },
-          { value: price * (1 - halfBps / 10_000), label: (price * (1 - halfBps / 10_000)).toFixed(2), color: C.hiVisYellow },
+          { value: price * (1 + halfBps / 10_000), label: (price * (1 + halfBps / 10_000)).toFixed(2), color: L.yellow },
+          { value: price * (1 - halfBps / 10_000), label: (price * (1 - halfBps / 10_000)).toFixed(2), color: L.yellow },
         ]
       : kind === 'updown' && price && lever !== 'neutral'
-        ? [{ value: price * (lever === 'up' ? 1.001 : 0.999), label: `STRIKE ${(price * (lever === 'up' ? 1.001 : 0.999)).toFixed(2)}`, color: lever === 'up' ? C.matchaCream : C.firecrackerRed }]
+        ? [{ value: price * (lever === 'up' ? 1.001 : 0.999), label: `STRIKE ${(price * (lever === 'up' ? 1.001 : 0.999)).toFixed(2)}`, color: lever === 'up' ? L.green : L.red }]
         : []
 
   const ribbon =
     kind === 'updown' ? (
       <Ribbon text={lever === 'up' ? '▲ UP LATCHED' : lever === 'down' ? '▼ DOWN LATCHED' : 'LEVER NEUTRAL'} tone={lever === 'up' ? 'matcha' : lever === 'down' ? 'red' : 'ink'} />
     ) : (
-      <Text style={[mono, { color: C.hiVisYellow, marginTop: 8 }]}>{`±${(halfBps / 100).toFixed(2)}%`}</Text>
+      <Text style={[mono, { color: L.yellow, marginTop: 8 }]}>{`±${(halfBps / 100).toFixed(2)}%`}</Text>
     )
 
   return (
@@ -155,8 +155,8 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
           </View>
         </>
       )}
-      {bet.fail ? <Text style={[mono, { color: C.firecrackerRed, marginTop: 8 }]}>{`${bet.fail.title} · ${bet.fail.detail}`.toUpperCase()}</Text> : null}
-      {bet.connectError ? <Text style={[mono, { color: C.firecrackerRed, marginTop: 8 }]}>WALLET DID NOT CONNECT · PRESS TO TRY AGAIN</Text> : null}
+      {bet.fail ? <Text style={[mono, { color: L.red, marginTop: 8 }]}>{`${bet.fail.title} · ${bet.fail.detail}`.toUpperCase()}</Text> : null}
+      {bet.connectError ? <Text style={[mono, { color: L.red, marginTop: 8 }]}>WALLET DID NOT CONNECT · PRESS TO TRY AGAIN</Text> : null}
       <View style={{ marginTop: 8 }}>
         <NoticeLine center>PYTH PRICE DECIDES · NO CASH VALUE · 18+</NoticeLine>
       </View>

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { View } from 'react-native'
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg'
-import { C } from './tokens'
+import { L } from './tokens'
 
 export interface SparkLine {
   value: number
@@ -30,22 +30,22 @@ export function Sparkline({ points, lines = [], width = 330, height = 150 }: { p
   }, [points, lines, width, height])
 
   return (
-    <View style={{ borderRadius: 6, borderWidth: 2, borderColor: C.inkBlack, backgroundColor: C.nightPlate, overflow: 'hidden', width, height }}>
+    <View style={{ borderRadius: 6, backgroundColor: L.panel, overflow: 'hidden', width, height }}>
       <Svg width={width} height={height}>
         {[1, 2, 3].map((i) => (
-          <Line key={`h${i}`} x1={0} x2={width} y1={(height / 4) * i} y2={(height / 4) * i} stroke={C.boneWhite} strokeOpacity={0.06} strokeWidth={1} />
+          <Line key={`h${i}`} x1={0} x2={width} y1={(height / 4) * i} y2={(height / 4) * i} stroke={L.line} strokeOpacity={0.6} strokeWidth={1} strokeDasharray="2 4" />
         ))}
         {[1, 2, 3, 4, 5].map((i) => (
-          <Line key={`v${i}`} y1={0} y2={height} x1={(width / 6) * i} x2={(width / 6) * i} stroke={C.boneWhite} strokeOpacity={0.06} strokeWidth={1} />
+          <Line key={`v${i}`} y1={0} y2={height} x1={(width / 6) * i} x2={(width / 6) * i} stroke={L.line} strokeOpacity={0.6} strokeWidth={1} strokeDasharray="2 4" />
         ))}
         {lines.map((l) => (
           <G2 key={l.label} y={y(l.value)} color={l.color} label={l.label} width={width} />
         ))}
-        {path ? <Path d={path} fill="none" stroke={C.hiVisYellow} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" /> : null}
+        {path ? <Path d={path} fill="none" stroke={L.text} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" /> : null}
         {dot ? (
           <>
-            <Circle cx={dot.x} cy={dot.y} r={9} fill={C.hiVisYellow} fillOpacity={0.25} />
-            <Circle cx={dot.x} cy={dot.y} r={5} fill={C.boneWhite} stroke={C.inkBlack} strokeWidth={2} />
+            <Circle cx={dot.x} cy={dot.y} r={9} fill={L.cyan} fillOpacity={0.25} />
+            <Circle cx={dot.x} cy={dot.y} r={4} fill={L.cyan} />
           </>
         ) : null}
       </Svg>
@@ -57,9 +57,9 @@ function G2({ y, color, label, width }: { y: number; color: string; label: strin
   const w = label.length * 6.4 + 12
   return (
     <>
-      <Line x1={0} x2={width} y1={y} y2={y} stroke={color} strokeWidth={2} strokeDasharray="6 6" />
+      <Line x1={0} x2={width} y1={y} y2={y} stroke={color} strokeWidth={1.5} strokeDasharray="6 6" />
       <Rect x={6} y={y - 18} width={w} height={16} rx={3} fill={color} />
-      <SvgText x={12} y={y - 6} fontSize={10} fontWeight="700" fill={C.inkBlack}>
+      <SvgText x={12} y={y - 6} fontSize={10} fontWeight="700" fill={L.ink}>
         {label}
       </SvgText>
     </>

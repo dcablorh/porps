@@ -4,7 +4,7 @@ import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
 import { LUCKY_TABLE } from '../data-access/modes'
 import { hHeavy, hSelect } from './haptic'
 import { sfx } from './sfx'
-import { C, F } from './tokens'
+import { F, L } from './tokens'
 
 /** Opt-in Three.js rim, hub ring and glass sheen (native only). Required lazily so three / expo-gl never load otherwise. */
 const WHEEL_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
@@ -15,7 +15,9 @@ const N = LUCKY_TABLE.length // 16 equally likely slots (same table as the progr
 const SEG = 360 / N
 const SIZE = 300
 const CX = SIZE / 2
-const OUTER_PALETTE = [C.hiVisYellow, C.magentaPunch, C.matchaCream, C.bubblegumPink, C.butteryYellow, C.lilacShadow]
+const OUTER_PALETTE = [L.yellow, L.blue, L.coral, L.cyan, L.pink, L.green]
+/** Outer wedges light enough to need dark text. */
+const LIGHT_WEDGE = new Set<string>([L.yellow, L.cyan, L.green])
 
 function polar(r: number, deg: number) {
   const a = ((deg - 90) * Math.PI) / 180
@@ -111,15 +113,15 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
         const outerFill = OUTER_PALETTE[i % OUTER_PALETTE.length]
         const lp = polar(122, mid)
         const ip = polar(78, mid)
-        const inner = i % 2 === 0 ? C.nightPlate : C.boneWhite
+        const inner = i % 2 === 0 ? L.panel2 : L.panel
         return (
           <G key={i}>
-            <Path d={wedge(104, 148, a0, a1)} fill={outerFill} stroke={C.inkBlack} strokeWidth={2.5} />
-            <Path d={wedge(48, 104, a0, a1)} fill={inner} stroke={C.inkBlack} strokeWidth={2} />
-            <SvgText x={lp.x} y={lp.y} fontSize={13} fontWeight="900" fill={outerFill === C.hiVisYellow || outerFill === C.matchaCream || outerFill === C.bubblegumPink || outerFill === C.butteryYellow ? C.inkBlack : C.boneWhite} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${lp.x}, ${lp.y}`}>
+            <Path d={wedge(104, 148, a0, a1)} fill={outerFill} stroke={L.screen} strokeWidth={2} />
+            <Path d={wedge(48, 104, a0, a1)} fill={inner} stroke={L.screen} strokeWidth={1.5} />
+            <SvgText x={lp.x} y={lp.y} fontSize={13} fontWeight="900" fill={LIGHT_WEDGE.has(outerFill) ? L.ink : '#ffffff'} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${lp.x}, ${lp.y}`}>
               {`${row.multiplier / 10_000}x`}
             </SvgText>
-            <SvgText x={ip.x} y={ip.y} fontSize={9} fontWeight="700" fill={inner === C.nightPlate ? C.hiVisYellow : C.inkBlack} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${ip.x}, ${ip.y}`}>
+            <SvgText x={ip.x} y={ip.y} fontSize={9} fontWeight="700" fill={inner === L.panel2 ? L.yellow : L.text} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${ip.x}, ${ip.y}`}>
               {row.offsetBps === 0 ? '0' : `${(row.offsetBps / 100).toFixed(2)}%`}
             </SvgText>
           </G>
@@ -134,12 +136,12 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
     <View style={{ width: SIZE, height: SIZE + 22, alignSelf: 'center' }} accessibilityLabel="Lucky wheel">
       <View style={s.pointerWrap} pointerEvents="none">
         <Svg width={34} height={30} viewBox="0 0 34 30">
-          <Path d="M3 3 H31 L17 27 Z" fill={C.boneWhite} stroke={C.inkBlack} strokeWidth={4} strokeLinejoin="round" />
+          <Path d="M3 3 H31 L17 27 Z" fill={L.text} stroke={L.screen} strokeWidth={3} strokeLinejoin="round" />
         </Svg>
       </View>
       <Animated.View style={{ position: 'absolute', top: 22, width: SIZE, height: SIZE, transform: [{ rotate }] }}>
         <Svg width={SIZE} height={SIZE}>
-          <Circle cx={CX} cy={CX} r={149} fill={C.inkBlack} />
+          <Circle cx={CX} cy={CX} r={149} fill={L.screen} />
           {segments}
         </Svg>
       </Animated.View>
@@ -164,6 +166,6 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
 
 const s = StyleSheet.create({
   pointerWrap: { position: 'absolute', top: 0, left: CX - 17, zIndex: 3 },
-  hub: { position: 'absolute', top: 22 + CX - 42, left: CX - 42, width: 84, height: 84, borderRadius: 42, backgroundColor: C.hiVisYellow, borderWidth: 4, borderColor: C.inkBlack, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  hubText: { fontFamily: F.display, fontWeight: '900', fontSize: 15, color: C.inkBlack, textAlign: 'center', textTransform: 'uppercase' },
+  hub: { position: 'absolute', top: 22 + CX - 42, left: CX - 42, width: 84, height: 84, borderRadius: 42, backgroundColor: L.yellow, borderWidth: 4, borderColor: L.screen, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  hubText: { fontFamily: F.display, fontWeight: '900', fontSize: 15, color: L.ink, textAlign: 'center', textTransform: 'uppercase' },
 })
