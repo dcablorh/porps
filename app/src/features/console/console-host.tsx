@@ -24,13 +24,14 @@ import { consoleGeometry } from './console-geometry'
 import { ConsoleMenu } from './console-menu'
 import { CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey } from './console-modes'
 import { ConsoleShell } from './console-shell'
-import { ConsoleThemeProvider, DEFAULT_CONSOLE_THEME, P } from './console-theme'
+import { ConsoleThemeProvider, currentConsoleTheme, P } from './console-theme'
 import { DetentDial } from './detent-dial'
 import { PressKey, RoundKey } from './keys'
 import { useReduceMotion } from './motion'
 import { SwitchLever } from './switch-lever'
 import { TiltProvider, useDeviceTilt } from './tilt'
 import { TILT_DEG, TILT_PARALLAX_DP } from './tilt-math'
+import { liveStyles } from '../theme/pop-theme'
 
 const ScreenBody = memo(function ScreenBody({ children }: { children: ReactNode }) {
   return <View style={{ flex: 1 }}>{children}</View>
@@ -118,17 +119,13 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
     setSeenIndex(modeIndex)
     setPreview(modeIndex)
   }
-  // Row 12: LCD power-on flicker when the mode changes (≈180ms): blank, half-lit, dip, full.
+  // Row 12 (Pop Trade motion): the new mode's screen pops in, fade + scale 0.96 → 1 with a small spring, under 250ms.
   const [fade] = useState(() => new Animated.Value(1))
   useEffect(() => {
     void rememberMode(mode)
     if (lowData || reduce) return
     fade.setValue(0)
-    Animated.sequence([
-      Animated.timing(fade, { toValue: 0.7, duration: 50, useNativeDriver: true }),
-      Animated.timing(fade, { toValue: 0.25, duration: 40, useNativeDriver: true }),
-      Animated.timing(fade, { toValue: 1, duration: 90, useNativeDriver: true }),
-    ]).start()
+    Animated.spring(fade, { toValue: 1, damping: 14, stiffness: 320, mass: 0.6, useNativeDriver: true }).start()
   }, [modeIndex, mode, fade, lowData, reduce])
 
   const enabled = isEnabled(mode)
@@ -154,7 +151,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
           : (slots.press ?? { label: CONSOLE_MODES[modeIndex].title, disabled: true })
 
   return (
-    <ConsoleThemeProvider theme={DEFAULT_CONSOLE_THEME}>
+    <ConsoleThemeProvider theme={currentConsoleTheme()}>
       <View style={{ flex: 1, backgroundColor: P.stage, overflow: 'hidden' }} testID={`console-${mode}`}>
         <TiltProvider tilt={tilt}>
         <Animated.View style={[StyleSheet.absoluteFill, tiltStyle]} {...touchProps}>
@@ -171,13 +168,13 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
               ) : (
                 <View style={s.status}>
                   <View style={[s.statusDot, { backgroundColor: offline || paused ? L.red : L.green }]} />
-                  <Text style={s.statusText}>{offline ? 'PRICES PAUSED' : paused ? 'GAME PAUSED' : 'SOLANA DEVNET'}</Text>
+                  <Text style={s.statusText}>{offline ? 'Prices paused' : paused ? 'Game paused' : 'Solana devnet'}</Text>
                 </View>
               )}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 {/* Staked modes vs the funds-free Arcade, told apart at a glance. */}
-                <View style={[s.modeTag, mode === 'arcade' ? { backgroundColor: L.panel2 } : { backgroundColor: L.yellow }]}>
-                  <Text style={[s.modeTagText, { color: mode === 'arcade' ? L.dim : L.ink }]}>{mode === 'arcade' ? 'FUN' : 'STAKED'}</Text>
+                <View style={[s.modeTag, mode === 'arcade' ? { backgroundColor: L.mint } : { backgroundColor: L.yellow }]}>
+                  <Text style={[s.modeTagText, { color: L.ink }]}>{mode === 'arcade' ? 'JUST FOR FUN' : 'STAKED'}</Text>
                 </View>
                 <View style={{ transform: [{ scale: 0.82 }], marginRight: -6 }}>
                   <BalanceChip lamports={balance.data ?? null} />
@@ -185,7 +182,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
               </View>
             </View>
             <ConsoleProvider value={ctx}>
-              <Animated.View style={{ flex: 1, opacity: fade }}>
+              <Animated.View style={{ flex: 1, opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>
                 <ScreenBody>
                   {enabled ? (
                     children
@@ -274,14 +271,15 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   )
 }
 
-const s = StyleSheet.create({
-  screen: { position: 'absolute', overflow: 'hidden', backgroundColor: L.screen },
-  header: { height: 40, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+const s = liveStyles(() =>
+  StyleSheet.create({
+  screen: { position: 'absolute', overflow: 'hidden', backgroundColor: L.screen, borderWidth: 2, borderColor: L.line },
+  header: { height: 42, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusDot: { width: 7, height: 7, borderRadius: 3.5 },
-  statusText: { fontFamily: F.mono, fontSize: 10, fontWeight: '700', letterSpacing: 1.2, color: L.dim },
-  modeTag: { borderRadius: 4, paddingHorizontal: 7, paddingVertical: 3 },
-  modeTagText: { fontFamily: F.mono, fontSize: 9, fontWeight: '700', letterSpacing: 1 },
-  preview: { backgroundColor: L.panel2, borderRadius: R.full, paddingHorizontal: 8, paddingVertical: 3 },
-  previewText: { fontFamily: F.mono, fontSize: 10, fontWeight: '700', color: P.sunflower, letterSpacing: 0.6 },
-})
+  statusDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: L.line },
+  statusText: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.dim, textTransform: 'uppercase' },
+  modeTag: { borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 9, paddingVertical: 2 },
+  modeTagText: { fontFamily: F.mono, fontSize: 10, letterSpacing: 0.6 },
+  preview: { backgroundColor: L.brand, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 10, paddingVertical: 3 },
+  previewText: { fontFamily: F.mono, fontSize: 11, color: L.onBrand, letterSpacing: 0.6 },
+}))
