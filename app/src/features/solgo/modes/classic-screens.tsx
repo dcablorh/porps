@@ -14,7 +14,7 @@ import { MODE_RANGE, MODE_UPDOWN } from '../data-access/use-solgo-program'
 import { SolgoCurrentRound } from '../solgo-current-round'
 import { hSelect, hWarn } from './haptic'
 import { PayoutStrip, PricePanel, Ribbon, usePriceRing } from './price-panel'
-import { F, L } from './tokens'
+import { F, L, R } from './tokens'
 import { mmss } from './units'
 import { NoticeLine, Segmented, Stage, TopBar } from './ui'
 
@@ -33,7 +33,7 @@ const BAND_STEP = 5
 const BAND_MIN = 5
 const BAND_MAX = 100
 
-const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9, color: L.dim }
+const mono = { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }
 
 function useNow(ms = 500) {
   const [now, setNow] = useState(() => Date.now())
@@ -120,7 +120,7 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
     kind === 'updown' ? (
       <Ribbon text={lever === 'up' ? '▲ UP LATCHED' : lever === 'down' ? '▼ DOWN LATCHED' : 'LEVER NEUTRAL'} tone={lever === 'up' ? 'matcha' : lever === 'down' ? 'red' : 'ink'} />
     ) : (
-      <Text style={[mono, { color: L.yellow, marginTop: 8 }]}>{`±${(halfBps / 100).toFixed(2)}%`}</Text>
+      <Text style={[mono, { color: L.ink, backgroundColor: L.yellow, borderWidth: 2, borderColor: L.line, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 2, marginTop: 6, overflow: 'hidden' }]}>{`±${(halfBps / 100).toFixed(2)}%`}</Text>
     )
 
   return (

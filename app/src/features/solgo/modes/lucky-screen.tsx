@@ -337,7 +337,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
           <Display size={30} style={{ textAlign: 'center' }}>
             THE WHEEL PICKS THE CALL.
           </Display>
-          <Display size={30} color={L.yellow} style={{ textAlign: 'center', marginBottom: 14 }}>
+          <Display size={30} color={L.brand} style={{ textAlign: 'center', marginBottom: 14 }}>
             YOU PICK THE NERVE.
           </Display>
         </>
@@ -401,8 +401,8 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
               <Display size={36} style={{ marginTop: 6 }}>{`SOL ${isUp ? 'ABOVE' : 'BELOW'}`}</Display>
               <Display size={56}>{`$${formatUsd(ticket.strike, exponent)}`}</Display>
               <Text style={[mono, { marginTop: 6 }]}>{`NOW ${nowPrice} · OFFSET ${(LUCKY_TABLE[ticket.index]?.offsetBps ?? 0) / 100}% · IN ${mmss(secsLeft)}`}</Text>
-              <Animated.View style={{ position: 'absolute', right: 12, top: 28, transform: [{ rotate: '-8deg' }, { scale: stamp.interpolate({ inputRange: [0, 1], outputRange: [1.4, 1] }) }], opacity: stamp, borderWidth: 3, borderColor: L.pink, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 2 }}>
-                <Display size={40} color={L.pink}>{`${Number(ticket.multiplier) / 10_000}X`}</Display>
+              <Animated.View style={{ position: 'absolute', right: 12, top: 28, transform: [{ rotate: '-6deg' }, { scale: stamp.interpolate({ inputRange: [0, 1], outputRange: [1.4, 1] }) }], opacity: stamp, borderWidth: 2, borderColor: L.line, backgroundColor: L.pink, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 2 }}>
+                <Display size={32} color={L.ink}>{`${Number(ticket.multiplier) / 10_000}X`}</Display>
               </Animated.View>
               <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: L.line, marginTop: 12, paddingTop: 10, flexDirection: 'row', justifyContent: 'space-between' }}>
                 <View>
@@ -430,10 +430,10 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
             </View>
           ) : (
             <View style={{ marginTop: 18, alignItems: 'center', gap: 6 }}>
-              <View style={{ backgroundColor: settled?.won ? L.green : L.panel2, borderRadius: R.md, paddingHorizontal: 18, paddingVertical: 10, transform: [{ rotate: '-4deg' }] }}>
+              <View style={{ backgroundColor: settled?.won ? L.green : L.panel2, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 18, paddingVertical: 10, transform: [{ rotate: '-3deg' }] }}>
                 <Display size={34} color={settled?.won ? L.ink : L.red}>{refunded ? 'REFUNDED' : settled?.won ? 'CALLED IT!' : 'NOT THIS TICK'}</Display>
               </View>
-              <Display size={44} color={settled?.won ? L.green : L.text}>{`${formatPlay(paid - ticket.stake, true)} PLAY`}</Display>
+              <Display size={40} color={settled?.won ? L.text : L.red}>{`${formatPlay(paid - ticket.stake, true)} PLAY`}</Display>
               <Text style={mono}>{`PAYOUT ${formatPlay(paid)} · STAKE ${formatPlay(ticket.stake)}`}</Text>
             </View>
           )}
@@ -443,4 +443,4 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
   )
 }
 
-const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9, color: L.dim }
+const mono = { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }

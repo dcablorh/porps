@@ -7,7 +7,7 @@ import { Display, GhsNotice, Pill, Plate, Stage, Tag, TopBar } from './ui'
 import { formatGhs, formatPlay } from './units'
 
 const short = (w: string) => `${w.slice(0, 4)}…${w.slice(-4)}`
-const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9 }
+const mono = { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9 }
 
 function Row({ e, me }: { e: LeaderEntry; me: boolean }) {
   const pct = e.rounds ? Math.round((e.wins / e.rounds) * 100) : 0
@@ -15,11 +15,11 @@ function Row({ e, me }: { e: LeaderEntry; me: boolean }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderTopWidth: 1, borderStyle: 'dashed', borderColor: L.line, gap: 12, backgroundColor: me ? 'rgba(255,194,31,0.14)' : undefined }}>
       <Display size={24} style={{ width: 34 }}>{String(e.rank)}</Display>
       <View style={{ flex: 1 }}>
-        <Text style={{ fontFamily: F.mono, fontWeight: '800', fontSize: 15, color: L.text }}>{me ? `YOU · ${short(e.wallet)}` : short(e.wallet)}</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 15, color: L.text }}>{me ? `YOU · ${short(e.wallet)}` : short(e.wallet)}</Text>
         <Text style={[mono, { color: L.dim }]}>{`${e.rounds} ROUND${e.rounds === 1 ? '' : 'S'} · ${pct}% WON`}</Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Display size={20} color={e.netLamports < 0n ? L.red : L.green}>{`${formatPlay(e.netLamports, true)} PLAY`}</Display>
+        <Display size={18} color={e.netLamports < 0n ? L.red : L.text}>{`${formatPlay(e.netLamports, true)} PLAY`}</Display>
         <Text style={[mono, { color: L.dim }]}>{formatGhs(e.netPlay)}</Text>
       </View>
     </View>
@@ -40,13 +40,13 @@ export function LeaderboardScreen({ onBack }: { onBack?: () => void }) {
     <Stage>
       <TopBar title="RANKS" onBack={onBack} />
       <Plate>
-        <View style={{ backgroundColor: L.panel, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: L.yellow, padding: 12 }}>
-          <Tag>🇬🇭 GHANA SEASON · SINCE {since}</Tag>
-          <Text style={[mono, { color: L.text, marginTop: 4 }]}>{`${rows.length} PLAYER${rows.length === 1 ? '' : 'S'} · NET P&L IN PLAY`}</Text>
+        <View style={{ backgroundColor: L.yellow, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 16 }}>
+          <Tag color={L.ink}>Ghana season · since {since}</Tag>
+          <Text style={[mono, { color: L.ink, marginTop: 4 }]}>{`${rows.length} PLAYER${rows.length === 1 ? '' : 'S'} · NET P&L IN PLAY`}</Text>
         </View>
       </Plate>
       <View style={{ height: 14 }} />
-      <View style={{ backgroundColor: L.panel, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 4, minHeight: 90 }}>
+      <View style={{ backgroundColor: L.panel, borderRadius: 28, borderWidth: 2, borderColor: L.line, paddingHorizontal: 16, paddingVertical: 4, minHeight: 90 }}>
         {q.isLoading ? <Text style={[mono, { color: L.text, padding: 16 }]}>READING THE LEDGER…</Text> : null}
         {!q.isLoading && rows.length === 0 ? <Text style={[mono, { color: L.text, padding: 16 }]}>NO SETTLED ROUNDS YET THIS SEASON.</Text> : null}
         {shown.map((e) => <Row key={e.wallet} e={e} me={e.wallet === account?.address} />)}
@@ -57,9 +57,9 @@ export function LeaderboardScreen({ onBack }: { onBack?: () => void }) {
         </View>
       ) : null}
       {mine ? (
-        <View style={{ marginTop: 14, backgroundColor: L.panel2, borderRadius: 10, padding: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Display size={26} color={L.yellow}>{`#${mine.rank}`}</Display>
-          <Display size={22} color={L.yellow}>{`${formatPlay(mine.netLamports, true)} PLAY`}</Display>
+        <View style={{ marginTop: 14, backgroundColor: L.brand, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Display size={26} color={L.onBrand}>{`#${mine.rank}`}</Display>
+          <Display size={22} color={L.onBrand}>{`${formatPlay(mine.netLamports, true)} PLAY`}</Display>
         </View>
       ) : null}
       <Text style={[mono, { color: L.text, opacity: 0.7, textAlign: 'center', marginTop: 12 }]}>

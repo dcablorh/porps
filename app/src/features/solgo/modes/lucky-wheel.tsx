@@ -5,6 +5,7 @@ import { LUCKY_TABLE } from '../data-access/modes'
 import { hHeavy, hSelect } from './haptic'
 import { sfx } from './sfx'
 import { F, L } from './tokens'
+import { liveStyles } from '../../theme/pop-theme'
 
 /** Opt-in Three.js rim, hub ring and glass sheen (native only). Required lazily so three / expo-gl never load otherwise. */
 const WHEEL_3D = Platform.OS !== 'web' && process.env.EXPO_PUBLIC_CONSOLE_3D === '1'
@@ -116,12 +117,12 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
         const inner = i % 2 === 0 ? L.panel2 : L.panel
         return (
           <G key={i}>
-            <Path d={wedge(104, 148, a0, a1)} fill={outerFill} stroke={L.screen} strokeWidth={2} />
-            <Path d={wedge(48, 104, a0, a1)} fill={inner} stroke={L.screen} strokeWidth={1.5} />
-            <SvgText x={lp.x} y={lp.y} fontSize={13} fontWeight="900" fill={LIGHT_WEDGE.has(outerFill) ? L.ink : '#ffffff'} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${lp.x}, ${lp.y}`}>
+            <Path d={wedge(104, 148, a0, a1)} fill={outerFill} stroke={L.line} strokeWidth={2} />
+            <Path d={wedge(48, 104, a0, a1)} fill={inner} stroke={L.line} strokeWidth={1.5} />
+            <SvgText x={lp.x} y={lp.y} fontSize={13} fontFamily={F.mono} fill={LIGHT_WEDGE.has(outerFill) ? L.ink : '#ffffff'} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${lp.x}, ${lp.y}`}>
               {`${row.multiplier / 10_000}x`}
             </SvgText>
-            <SvgText x={ip.x} y={ip.y} fontSize={9} fontWeight="700" fill={inner === L.panel2 ? L.yellow : L.text} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${ip.x}, ${ip.y}`}>
+            <SvgText x={ip.x} y={ip.y} fontSize={9} fontFamily={F.mono} fill={L.text} textAnchor="middle" alignmentBaseline="middle" rotation={mid} origin={`${ip.x}, ${ip.y}`}>
               {row.offsetBps === 0 ? '0' : `${(row.offsetBps / 100).toFixed(2)}%`}
             </SvgText>
           </G>
@@ -136,12 +137,12 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
     <View style={{ width: SIZE, height: SIZE + 22, alignSelf: 'center' }} accessibilityLabel="Lucky wheel">
       <View style={s.pointerWrap} pointerEvents="none">
         <Svg width={34} height={30} viewBox="0 0 34 30">
-          <Path d="M3 3 H31 L17 27 Z" fill={L.text} stroke={L.screen} strokeWidth={3} strokeLinejoin="round" />
+          <Path d="M3 3 H31 L17 27 Z" fill={L.yellow} stroke={L.line} strokeWidth={3} strokeLinejoin="round" />
         </Svg>
       </View>
       <Animated.View style={{ position: 'absolute', top: 22, width: SIZE, height: SIZE, transform: [{ rotate }] }}>
         <Svg width={SIZE} height={SIZE}>
-          <Circle cx={CX} cy={CX} r={149} fill={L.screen} />
+          <Circle cx={CX} cy={CX} r={149} fill={L.line} />
           {segments}
         </Svg>
       </Animated.View>
@@ -164,8 +165,9 @@ export const LuckyWheel = forwardRef<WheelHandle, { onPressHub?: () => void; hub
   )
 })
 
-const s = StyleSheet.create({
+const s = liveStyles(() =>
+  StyleSheet.create({
   pointerWrap: { position: 'absolute', top: 0, left: CX - 17, zIndex: 3 },
-  hub: { position: 'absolute', top: 22 + CX - 42, left: CX - 42, width: 84, height: 84, borderRadius: 42, backgroundColor: L.yellow, borderWidth: 4, borderColor: L.screen, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
-  hubText: { fontFamily: F.display, fontWeight: '900', fontSize: 15, color: L.ink, textAlign: 'center', textTransform: 'uppercase' },
-})
+  hub: { position: 'absolute', top: 22 + CX - 42, left: CX - 42, width: 84, height: 84, borderRadius: 42, backgroundColor: L.yellow, borderWidth: 3, borderColor: L.line, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  hubText: { fontFamily: F.display, fontSize: 15, color: L.ink, textAlign: 'center', textTransform: 'uppercase' },
+}))

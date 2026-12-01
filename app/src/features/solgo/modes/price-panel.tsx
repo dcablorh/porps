@@ -47,10 +47,10 @@ export function PricePanel({ title, price, points, lines, ribbon, minHeight = 20
     Animated.timing(blink, { toValue: 1, duration: 120, useNativeDriver: true }).start()
   }, [seen, blink])
   return (
-    <View style={{ flex: 1, minHeight, backgroundColor: L.panel, borderRadius: 10, overflow: 'hidden' }}>
+    <View style={{ flex: 1, minHeight, backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, overflow: 'hidden' }}>
       <View style={{ paddingHorizontal: 12, paddingTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{title}</Text>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }}>{title}</Text>
           <Animated.View style={{ opacity: blink }}>
             <Display size={38} color={L.text}>
               {price}
@@ -72,30 +72,32 @@ export function PricePanel({ title, price, points, lines, ribbon, minHeight = 20
 
 export function Ribbon({ text, tone }: { text: string; tone: 'matcha' | 'red' | 'ink' }) {
   const bg = tone === 'matcha' ? L.green : tone === 'red' ? L.red : L.panel2
-  const fg = tone === 'ink' ? L.dim : L.ink
+  const fg = tone === 'ink' ? L.text : L.ink
   return (
-    <View style={{ backgroundColor: bg, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 4, marginTop: 4 }}>
-      <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, color: fg }}>{text}</Text>
+    <View style={{ backgroundColor: bg, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 10, paddingVertical: 3, marginTop: 4 }}>
+      <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.8, color: fg }}>{text}</Text>
     </View>
   )
 }
 
-/** Payout strip: STAKE · x / WIN PAYS, white mono on a lifted panel with a pink edge and the win in yellow. */
+/** Payout strip: the screen's hero slab (brand fill, 2px outline) with the win amount on a sunburst sticker. */
 export function PayoutStrip({ left, leftBig, right, rightBig }: { left: string; leftBig: string; right: string; rightBig: string }) {
   return (
     <View style={{ marginTop: 10 }}>
-      <View style={{ backgroundColor: L.panel, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: L.pink, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+      <View style={{ backgroundColor: L.brand, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{left}</Text>
-          <Display size={30} color={L.text}>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.onBrand }}>{left}</Text>
+          <Display size={28} color={L.onBrand}>
             {leftBig}
           </Display>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{right}</Text>
-          <Display size={30} color={L.yellow}>
-            {rightBig}
-          </Display>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.onBrand }}>{right}</Text>
+          <View style={{ backgroundColor: L.yellow, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 12, paddingVertical: 2, marginTop: 2 }}>
+            <Display size={24} color={L.ink}>
+              {rightBig}
+            </Display>
+          </View>
         </View>
       </View>
     </View>

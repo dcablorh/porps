@@ -253,7 +253,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
             <Plate>
               <Card>
                 <Tag>LIVE P&L (BEFORE FEE)</Tag>
-                <Display size={56} color={pnl >= 0n ? L.green : L.red}>{`${formatPlay(pnl, true)} PLAY`}</Display>
+                <Display size={48} color={pnl >= 0n ? L.text : L.red}>{`${formatPlay(pnl, true)} PLAY`}</Display>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
                   <Text style={mono}>{`${pnlPct >= 0 ? '▲ +' : '▼ '}${pnlPct.toFixed(1)}% OF STAKE`}</Text>
                   <Text style={mono}>{`VALUE ${valueNow ? formatPlay(valueNow.value) : '—'} / STAKE ${formatPlay(p.stake)}`}</Text>
@@ -270,7 +270,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
           ) : null}
           {phase === 'done' && p ? (
             <View style={{ alignItems: 'center', gap: 6 }}>
-              <View style={{ backgroundColor: settled && settled.payout > p.stake ? L.green : L.panel2, borderRadius: R.md, paddingHorizontal: 18, paddingVertical: 10, transform: [{ rotate: '-4deg' }] }}>
+              <View style={{ backgroundColor: settled && settled.payout > p.stake ? L.green : L.panel2, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 18, paddingVertical: 10, transform: [{ rotate: '-3deg' }] }}>
                 <Display size={34} color={settled && settled.payout > p.stake ? L.ink : L.red}>
                   {refunded ? 'REFUNDED' : settled && settled.payout === 0n ? 'LIQUIDATED' : settled && settled.payout > p.stake ? 'MOONED!' : 'CLOSED'}
                 </Display>
@@ -302,4 +302,4 @@ function ChartCard({ points, lines, live, exponent, title, foot }: { points: num
   )
 }
 
-const mono = { fontFamily: F.mono, fontSize: 11, fontWeight: '700' as const, letterSpacing: 0.9, color: L.dim }
+const mono = { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }

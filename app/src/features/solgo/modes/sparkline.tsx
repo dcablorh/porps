@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { View } from 'react-native'
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg'
-import { L } from './tokens'
+import { F, L } from './tokens'
 
 export interface SparkLine {
   value: number
@@ -41,11 +41,11 @@ export function Sparkline({ points, lines = [], width = 330, height = 150 }: { p
         {lines.map((l) => (
           <G2 key={l.label} y={y(l.value)} color={l.color} label={l.label} width={width} />
         ))}
-        {path ? <Path d={path} fill="none" stroke={L.text} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" /> : null}
+        {path ? <Path d={path} fill="none" stroke={L.brand} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" /> : null}
         {dot ? (
           <>
-            <Circle cx={dot.x} cy={dot.y} r={9} fill={L.cyan} fillOpacity={0.25} />
-            <Circle cx={dot.x} cy={dot.y} r={4} fill={L.cyan} />
+            <Circle cx={dot.x} cy={dot.y} r={9} fill={L.yellow} stroke={L.line} strokeWidth={2} />
+            <Circle cx={dot.x} cy={dot.y} r={3} fill={L.line} />
           </>
         ) : null}
       </Svg>
@@ -54,12 +54,12 @@ export function Sparkline({ points, lines = [], width = 330, height = 150 }: { p
 }
 
 function G2({ y, color, label, width }: { y: number; color: string; label: string; width: number }) {
-  const w = label.length * 6.4 + 12
+  const w = label.length * 6.6 + 12
   return (
     <>
-      <Line x1={0} x2={width} y1={y} y2={y} stroke={color} strokeWidth={1.5} strokeDasharray="6 6" />
-      <Rect x={6} y={y - 18} width={w} height={16} rx={3} fill={color} />
-      <SvgText x={12} y={y - 6} fontSize={10} fontWeight="700" fill={L.ink}>
+      <Line x1={0} x2={width} y1={y} y2={y} stroke={L.line} strokeWidth={1.5} strokeDasharray="6 6" />
+      <Rect x={6} y={y - 19} width={w} height={17} rx={8.5} fill={color} stroke={L.line} strokeWidth={1.5} />
+      <SvgText x={12} y={y - 7} fontSize={10} fontFamily={F.mono} fill={L.ink}>
         {label}
       </SvgText>
     </>

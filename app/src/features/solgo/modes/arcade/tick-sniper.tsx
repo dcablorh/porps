@@ -110,7 +110,7 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
   const left = pos.interpolate({ inputRange: [0, 1], outputRange: [0, W - 4] })
   return (
     <View>
-      <View style={{ backgroundColor: L.panel, borderRadius: 10, borderLeftWidth: 4, borderLeftColor: L.yellow, padding: 14 }}>
+      <View style={{ backgroundColor: L.yellow, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Tag>GAME 1 · TICK SNIPER</Tag>
           <Tag>{`ROUND ${i + 1}/${TICK_ROUNDS}`}</Tag>
@@ -118,18 +118,18 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
         <Display size={inConsole ? 24 : 34} style={{ marginVertical: 8 }}>
           {inConsole ? 'PUSH THE LEVER WHEN THE TICK HITS THE SLOT' : 'TAP WHEN THE TICK\nLANDS IN THE SLOT'}
         </Display>
-        <View style={{ width: W, height: H, alignSelf: 'center', backgroundColor: L.panel, borderRadius: R.md, overflow: 'hidden' }}>
+        <View style={{ width: W, height: H, alignSelf: 'center', backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, overflow: 'hidden' }}>
           <Svg width={W} height={H}>
             <Path d={path} fill="none" stroke={L.text} strokeOpacity={0.5} strokeWidth={2} />
-            <Rect x={(round.center - round.width / 2) * W} y={0} width={round.width * W} height={H} fill={L.green} fillOpacity={0.35} />
+            <Rect x={(round.center - round.width / 2) * W} y={0} width={round.width * W} height={H} fill={L.green} fillOpacity={0.6} />
             <Rect x={(round.center - round.width / 2) * W - 1.5} y={0} width={3} height={H} fill={L.green} />
             <Rect x={(round.center + round.width / 2) * W - 1.5} y={0} width={3} height={H} fill={L.green} />
           </Svg>
-          <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, width: 4, backgroundColor: L.yellow, left, opacity: state === 'ready' ? 0.4 : 1 }} />
-          <Text style={{ position: 'absolute', left: 8, top: 6, fontFamily: F.mono, fontWeight: '700', fontSize: 12, color: L.yellow }}>{`COMBO ×${combo}`}</Text>
+          <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, width: 4, backgroundColor: L.brand, left, opacity: state === 'ready' ? 0.4 : 1 }} />
+          <Text style={{ position: 'absolute', left: 8, top: 6, fontFamily: F.mono, fontSize: 12, color: L.brand }}>{`COMBO ×${combo}`}</Text>
           {feedback ? (
             <View style={{ position: 'absolute', alignSelf: 'center', top: H / 2 - 18 }}>
-              <Display size={34} color={feedback.good ? L.green : L.coral}>{feedback.text}</Display>
+              <Display size={34} color={feedback.good ? L.text : L.red}>{feedback.text}</Display>
             </View>
           ) : null}
         </View>
@@ -144,9 +144,9 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
             accessibilityRole="button"
             accessibilityLabel={state === 'ready' ? 'Start round' : 'Tap now'}
             onPressIn={onTap}
-            style={({ pressed }) => ({ width: 170, height: 76, borderRadius: R.full, backgroundColor: L.yellow, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}
+            style={({ pressed }) => ({ width: 170, height: 76, borderRadius: R.full, backgroundColor: L.brand, borderWidth: 2, borderColor: L.line, borderBottomWidth: 5, borderBottomColor: '#1c1c1c', alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}
           >
-            <Display size={28} color={L.ink}>
+            <Display size={26} color={L.onBrand}>
               {state === 'ready' ? 'START' : 'TAP!'}
             </Display>
           </Pressable>
@@ -154,7 +154,7 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
         </View>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Quit run" onPress={onExit} style={{ alignSelf: 'center', marginTop: 12, padding: 10 }}>
-        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', color: L.text, letterSpacing: 0.9 }}>QUIT RUN</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, color: L.text, letterSpacing: 0.9 }}>QUIT RUN</Text>
       </Pressable>
     </View>
   )
