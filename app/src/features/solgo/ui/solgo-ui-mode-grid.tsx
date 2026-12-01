@@ -21,7 +21,7 @@ export function ModeGrid({ paused = false }: { paused?: boolean }) {
               accessibilityLabel={`${m.title}. ${m.blurb}`}
               className="min-h-[96px] grow basis-[45%] rounded-md border-2 border-ink-black bg-bone-white p-3 active:bg-hi-vis-yellow"
             >
-              <Text className="font-display text-[18px] font-black uppercase leading-none text-ink-black">
+              <Text className="font-display text-[18px] uppercase leading-none text-ink-black">
                 {m.title}
               </Text>
               <Text className="mt-1 font-ui text-[13px] leading-tight text-ink-black/70">{m.blurb}</Text>

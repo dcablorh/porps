@@ -31,10 +31,10 @@ export function LossLimitLock({ used, limit, unlocksAt }: { used: number; limit:
   return (
     <View style={{ flex: 1, backgroundColor: L.screen, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, justifyContent: 'space-between' }}>
       <View style={{ gap: 14 }}>
-        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 1.2, color: L.red }}>DAILY LIMIT REACHED</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.ink, backgroundColor: L.red, alignSelf: 'flex-start', borderWidth: 2, borderColor: L.line, borderRadius: 100, paddingHorizontal: 12, paddingVertical: 3, overflow: 'hidden' }}>DAILY LIMIT REACHED</Text>
         <Display size={44}>{'THAT’S TODAY’S\nPLAY DONE.'}</Display>
         <LimitMeter used={used} limit={limit} locked />
-        <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color: L.dim }}>{`STAKED GAMES UNLOCK AT 00:00 ACCRA (~${hrs}H) · ARCADE STAYS OPEN`}</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }}>{`STAKED GAMES UNLOCK AT 00:00 ACCRA (~${hrs}H) · ARCADE STAYS OPEN`}</Text>
       </View>
       <PressButton label="PLAY ARCADE" pill="FREE" onPress={() => router.replace('/mode/arcade')} />
     </View>

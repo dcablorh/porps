@@ -9,7 +9,7 @@ export function LimitMeter({ used, limit, locked }: { used: number; limit: numbe
   const pct = Math.min(1, limit ? used / limit : 0)
   return (
     <View accessible accessibilityLabel={`Daily loss limit: ${fmt(used)} of ${fmt(limit)} PLAY used`}>
-      <View className="h-3 overflow-hidden rounded-full bg-lcd-panel2">
+      <View className="h-4 overflow-hidden rounded-full border-2 border-lcd-line bg-lcd-panel2">
         <View className="h-full bg-lcd-red" style={{ width: `${Math.max(pct * 100, used > 0 ? 4 : 0)}%` }} />
       </View>
       <Text
@@ -39,7 +39,7 @@ export function PlaySettingsCard({
   onHaptics: (v: boolean) => void
 }) {
   return (
-    <View className="mt-6 w-full max-w-sm rounded-[10px] bg-lcd-panel p-[14px]">
+    <View className="mt-6 w-full max-w-sm rounded-[28px] border-2 border-lcd-line bg-lcd-panel p-6">
       <Text className="mb-2 font-mono text-[11px] tracking-[0.08em] text-lcd-dim">PLAY SAFE · TODAY</Text>
       <LimitMeter used={used} limit={limit} locked={locked} />
       <Text className="mb-2 mt-4 font-mono text-[11px] tracking-[0.06em] text-lcd-dim">DAILY LOSS LIMIT · PLAY</Text>
@@ -50,7 +50,7 @@ export function PlaySettingsCard({
             onPress={() => onLimit(l)}
             accessibilityRole="radio"
             accessibilityState={{ selected: limit === l }}
-            className={`h-11 flex-1 items-center justify-center rounded-full ${limit === l ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
+            className={`h-11 flex-1 items-center justify-center rounded-full border-2 border-lcd-line ${limit === l ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
           >
             <Text
               className={`font-mono text-[13px] font-bold ${limit === l ? 'text-lcd-ink' : 'text-lcd-text'}`}

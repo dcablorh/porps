@@ -43,7 +43,7 @@ export function DigitRoll({ value, className, style }: { value: string; classNam
   )
 }
 
-/** §22 "Right now you'd take": flips matcha/red with the live state. */
+/** §22 "Right now you'd take": a lime card when winning, ember when losing; the amount always carries its sign. */
 export function LiveProjection({
   winning,
   amount,
@@ -58,16 +58,16 @@ export function LiveProjection({
   return (
     <View
       accessibilityLiveRegion="polite"
-      className={`w-full rounded-[10px] border-l-4 bg-lcd-panel p-[14px] ${winning ? 'border-lcd-green' : 'border-lcd-red'}`}
+      className={`w-full rounded-[28px] border-2 border-lcd-line p-5 ${winning ? 'bg-lcd-green' : 'bg-lcd-red'}`}
     >
       <View className="flex-row justify-between">
         <Text
-          className={`font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-dim`}
+          className={`font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-ink`}
         >
           RIGHT NOW YOU&apos;D TAKE
         </Text>
         <Text
-          className={`font-mono text-[11px] font-bold text-lcd-dim`}
+          className={`font-mono text-[11px] font-bold text-lcd-ink`}
           style={tabular}
         >
           {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
@@ -75,9 +75,9 @@ export function LiveProjection({
       </View>
       <DigitRoll
         value={amount}
-        className={`font-display text-[56px] font-black leading-none ${winning ? 'text-lcd-green' : 'text-lcd-red'}`}
+        className="font-display text-[52px] leading-none text-lcd-ink"
       />
-      <Text className={`font-mono text-[12px] font-bold text-lcd-dim`}>
+      <Text className={`font-mono text-[12px] font-bold text-lcd-ink`}>
         {cushion}
       </Text>
     </View>
@@ -106,13 +106,13 @@ export function InkingBeat({
   const fill = { yellow: 'bg-lcd-yellow', magenta: 'bg-lcd-pink', ink: 'bg-lcd-green' }
   return (
     <View
-      className="w-full rounded-[10px] bg-lcd-panel p-[14px]"
+      className="w-full rounded-[28px] border-2 border-lcd-line bg-lcd-panel p-5"
       accessibilityLiveRegion="polite"
     >
       <Text className="font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-text">0:00 · PRICE LOCKED</Text>
-      <View className="my-4 h-1.5 overflow-hidden rounded-full bg-lcd-panel2">
+      <View className="my-4 h-4 overflow-hidden rounded-full border-2 border-lcd-line bg-lcd-panel2">
         <Animated.View
-          className="h-1.5 w-24 rounded-full bg-lcd-yellow"
+          className="h-full w-24 rounded-full bg-lcd-yellow"
           style={{ transform: [{ translateX: x }] }}
         />
       </View>
@@ -120,7 +120,7 @@ export function InkingBeat({
       {plates.map((p) => (
         <View key={p.label} className="mt-2">
           <Text className="font-mono text-[11px] text-lcd-dim">{p.label}</Text>
-          <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-lcd-panel2">
+          <View className="mt-1 h-3 overflow-hidden rounded-full border-2 border-lcd-line bg-lcd-panel2">
             <View className={`h-full ${p.done ? `w-full ${fill[p.color]}` : 'w-0'}`} />
           </View>
         </View>

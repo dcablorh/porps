@@ -46,7 +46,7 @@ function LiveRow({
 }) {
   return (
     <View
-      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b border-dashed border-lcd-line'}`}
+      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b-2 border-dashed border-lcd-line'}`}
     >
       <CountdownBadge secondsLeft={row.secondsLeft} progress={row.progress} accent={row.accent} />
       <View className="flex-1">
@@ -62,7 +62,7 @@ function LiveRow({
             onPress={onSettle}
             accessibilityRole="button"
             accessibilityLabel={`Settle ${row.title}`}
-            className="rounded-xl bg-lcd-orange px-3 py-1.5 active:translate-y-0.5"
+            className="rounded-full bg-lcd-green px-3 py-1 border-2 border-lcd-line border-b-[5px] border-b-[#1c1c1c] active:translate-y-[3px] active:border-b-2"
           >
             <Text className="font-mono text-[11px] font-bold tracking-[0.08em] text-lcd-ink">
               {busy ? 'SETTLING…' : 'SETTLE'}
@@ -88,13 +88,13 @@ function SettledRow({
   last: boolean
   explorerUrl: (s: string) => string
 }) {
-  const color = row.tone === 'up' ? 'text-lcd-green' : row.tone === 'down' ? 'text-lcd-red' : 'text-lcd-text'
+  const color = row.tone === 'up' ? 'text-lcd-text' : row.tone === 'down' ? 'text-lcd-red' : 'text-lcd-text'
   return (
     <Pressable
       disabled={!row.settleSig}
       onPress={() => row.settleSig && Linking.openURL(explorerUrl(row.settleSig))}
       accessibilityRole="link"
-      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b border-dashed border-lcd-line'}`}
+      className={`flex-row items-center gap-3 py-3 ${last ? '' : 'border-b-2 border-dashed border-lcd-line'}`}
     >
       <ResultAvatar glyph={row.avatar.glyph} tone={row.avatar.tone} />
       <View className="flex-1">
@@ -154,7 +154,7 @@ export function PositionsView(p: PositionsViewProps) {
           )}
         </Plate>
       ) : (
-        <View className="rounded-[10px] bg-lcd-panel p-[14px]">
+        <View className="rounded-[28px] border-2 border-lcd-line bg-lcd-panel px-5 py-2">
           {p.settled.length === 0 ? (
             <Text className="py-3 font-ui text-[15px] text-lcd-dim">
               {p.settledNote ?? 'No settled bets yet.'}

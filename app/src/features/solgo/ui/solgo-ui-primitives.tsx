@@ -32,7 +32,7 @@ export function Plate({
   return (
     <View className={`relative ${className}`}>
       {/* LCD panel; the old offset plate is now a thin accent edge (magenta → pink) */}
-      <View className={`rounded-[10px] bg-lcd-panel p-[14px] ${variant === 'magenta' ? 'border-l-4 border-lcd-pink' : ''}`}>{children}</View>
+      <View className={`rounded-[28px] border-2 border-lcd-line p-5 ${variant === 'magenta' ? 'bg-lcd-panel2' : 'bg-lcd-panel'}`}>{children}</View>
     </View>
   )
 }
@@ -40,8 +40,8 @@ export function Plate({
 /** Spec #18: balance chip with the yellow "P" coin. */
 export function BalanceChip({ amount }: { amount: string }) {
   return (
-    <View className="h-10 flex-row items-center gap-2 rounded-full bg-lcd-panel pl-1.5 pr-3.5">
-      <View className="h-[26px] w-[26px] items-center justify-center rounded-full bg-lcd-yellow">
+    <View className="h-10 flex-row items-center gap-2 rounded-full border-2 border-lcd-line bg-lcd-panel pl-1.5 pr-3.5">
+      <View className="h-[26px] w-[26px] items-center justify-center rounded-full border-2 border-lcd-line bg-lcd-yellow">
         <Text className="font-mono text-[12px] font-bold text-lcd-ink">P</Text>
       </View>
       <Text className="font-mono text-[13px] font-bold text-lcd-text" style={tabular}>
@@ -63,13 +63,13 @@ export function StatCard({
   tone?: 'plain' | 'up' | 'down'
   highlight?: boolean
 }) {
-  const color = tone === 'up' ? 'text-lcd-green' : tone === 'down' ? 'text-lcd-red' : 'text-lcd-text'
+  const color = tone === 'up' ? 'text-lcd-text' : tone === 'down' ? 'text-lcd-red' : 'text-lcd-text'
   return (
     <View
-      className={`flex-1 rounded-md p-[10px] ${highlight ? 'bg-lcd-yellow' : 'bg-lcd-panel'}`}
+      className={`flex-1 rounded-[20px] border-2 border-lcd-line p-3 ${highlight ? 'bg-lcd-yellow' : 'bg-lcd-panel'}`}
     >
       <Text className={`font-mono text-[11px] tracking-[0.06em] ${highlight ? 'text-lcd-ink' : 'text-lcd-dim'}`}>{label}</Text>
-      <Text className={`mt-1 font-display text-[28px] font-black leading-none ${highlight ? 'text-lcd-ink' : color}`} style={tabular}>
+      <Text className={`mt-1 font-display text-[28px] leading-none ${highlight ? 'text-lcd-ink' : color}`} style={tabular}>
         {value}
       </Text>
     </View>
@@ -87,7 +87,7 @@ export function Segmented<T extends string>({
   onChange: (id: T) => void
 }) {
   return (
-    <View className="flex-row gap-1 rounded-full bg-lcd-panel2 p-1">
+    <View className="flex-row gap-1 rounded-full border-2 border-lcd-line bg-lcd-panel2 p-1">
       {items.map((it) => {
         const on = it.id === value
         return (
@@ -97,10 +97,10 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityLabel={it.label}
             accessibilityState={{ selected: on }}
-            className={`h-11 flex-1 items-center justify-center rounded-full ${on ? 'bg-lcd-yellow' : ''}`}
+            className={`h-11 flex-1 items-center justify-center rounded-full ${on ? 'border-2 border-lcd-line bg-lcd-blue' : ''}`}
           >
             <Text
-              className={`font-mono text-[13px] font-bold tracking-[0.06em] ${on ? 'text-lcd-ink' : 'text-lcd-dim'}`}
+              className={`font-mono text-[13px] font-bold tracking-[0.06em] ${on ? 'text-on-brand' : 'text-lcd-text'}`}
             >
               {it.label}
             </Text>
@@ -125,7 +125,7 @@ export function CountdownBadge({
   const s = Math.max(0, secondsLeft) % 60
   return (
     <View
-      className={`h-11 w-11 items-center justify-center rounded-full border-[3px] ${
+      className={`h-11 w-11 items-center justify-center rounded-full border-2 ${
         accent === 'ink' ? 'border-lcd-line' : 'border-lcd-pink'
       } ${progress >= 1 ? 'opacity-40' : ''}`}
       accessibilityLabel={`${m} minutes ${s} seconds left`}
@@ -147,7 +147,7 @@ export function StatusPill({ label, tone }: { label: string; tone: 'win' | 'lose
   }[tone]
   const fg = tone === 'neutral' ? 'text-lcd-dim' : 'text-lcd-ink'
   return (
-    <View className={`rounded-full px-3 py-1.5 ${bg}`}>
+    <View className={`rounded-full border-2 border-lcd-line px-3 py-1 ${bg}`}>
       <Text className={`font-mono text-[11px] font-bold tracking-[0.08em] ${fg}`}>{label}</Text>
     </View>
   )
@@ -162,7 +162,7 @@ export function ResultAvatar({ glyph, tone }: { glyph: string; tone: 'up' | 'dow
     neutral: 'bg-lcd-panel2',
   }[tone]
   return (
-    <View className={`h-11 w-11 items-center justify-center rounded-full ${bg}`}>
+    <View className={`h-11 w-11 items-center justify-center rounded-full border-2 border-lcd-line ${bg}`}>
       <Text className={`font-ui text-[14px] font-extrabold ${tone === 'neutral' ? 'text-lcd-text' : 'text-lcd-ink'}`}>
         {glyph}
       </Text>

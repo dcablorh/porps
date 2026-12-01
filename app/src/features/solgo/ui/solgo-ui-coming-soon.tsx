@@ -14,12 +14,12 @@ export function ComingSoonCard({
     <View
       accessibilityState={{ disabled: true }}
       accessibilityLabel={`${title}, ${tag.replace('🔒 ', '').toLowerCase()}`}
-      className={`overflow-hidden rounded-md border border-dashed border-lcd-line bg-lcd-panel2 p-[14px] ${
+      className={`overflow-hidden rounded-[28px] border-2 border-dashed border-lcd-line bg-lcd-panel2 p-[14px] ${
         full ? 'w-full' : 'min-h-[96px] grow basis-[45%]'
       }`}
     >
       <Text className="font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-dim">{tag}</Text>
-      <Text className="mt-1 font-display text-[24px] font-black uppercase leading-none text-lcd-text opacity-55">
+      <Text className="mt-1 font-display text-[24px] uppercase leading-none text-lcd-text opacity-55">
         {title}
       </Text>
     </View>

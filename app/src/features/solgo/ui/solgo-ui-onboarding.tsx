@@ -32,10 +32,10 @@ export function Toggle({
         {sub ? <Text className="font-mono text-[11px] tracking-[0.04em] text-lcd-dim">{sub}</Text> : null}
       </View>
       <View
-        className={`h-8 w-[52px] justify-center rounded-full px-0.5 ${value ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
+        className={`h-8 w-[56px] justify-center rounded-full border-2 border-lcd-line px-0.5 ${value ? 'bg-lcd-blue' : 'bg-lcd-panel2'}`}
       >
         <View
-          className={`h-6 w-6 rounded-full ${value ? 'self-end bg-lcd-ink' : 'self-start bg-lcd-dim'}`}
+          className={`h-6 w-6 rounded-full ${value ? 'self-end bg-white' : 'self-start bg-lcd-panel'} border-2 border-lcd-line`}
         />
       </View>
     </Pressable>
@@ -46,17 +46,17 @@ function Press({ label, disabled, onPress }: { label: string; disabled?: boolean
   return (
     <View className="relative mt-6 h-[76px]">
       <View
-        className={`absolute inset-x-0 top-[6px] h-[76px] rounded-2xl ${disabled ? 'bg-black/50' : 'bg-[#c45f0a]'}`}
+        className="absolute inset-x-0 top-[5px] h-[72px] rounded-full bg-[#1c1c1c]"
       />
       <Pressable
         disabled={disabled}
         onPress={onPress}
         accessibilityRole="button"
         accessibilityState={{ disabled: !!disabled }}
-        className={`h-[76px] items-center justify-center rounded-2xl active:translate-y-1 ${disabled ? 'bg-lcd-panel2' : 'bg-lcd-orange'}`}
+        className={`h-[72px] items-center justify-center rounded-full border-2 border-lcd-line active:translate-y-[5px] ${disabled ? 'bg-lcd-panel2' : 'bg-lcd-blue'}`}
       >
         <Text
-          className={`font-display text-[28px] font-black uppercase ${disabled ? 'text-lcd-dim' : 'text-lcd-ink'}`}
+          className={`font-mono text-[20px] uppercase tracking-[0.04em] ${disabled ? 'text-lcd-dim' : 'text-on-brand'}`}
         >
           {label}
         </Text>
@@ -115,7 +115,7 @@ export function OnboardingView({
             onPress={() => setStep(step - 1)}
             accessibilityRole="button"
             accessibilityLabel="Back"
-            className="h-11 w-11 items-center justify-center rounded-full bg-lcd-panel"
+            className="h-11 w-11 items-center justify-center rounded-full bg-lcd-panel border-2 border-lcd-line border-b-[5px] border-b-[#1c1c1c] active:translate-y-[3px] active:border-b-2"
           >
             <Text className="font-ui text-[18px] font-extrabold text-lcd-text">←</Text>
           </Pressable>
@@ -125,8 +125,8 @@ export function OnboardingView({
 
       {step === 0 ? (
         <View>
-          <Text className="font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-text">Call the</Text>
-          <Text className="mb-6 font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-yellow">
+          <Text className="font-display text-[46px] uppercase leading-[0.95] text-lcd-text">Call the</Text>
+          <Text className="mb-6 font-display text-[46px] uppercase leading-[0.95] text-lcd-blue">
             next tick.
           </Text>
           <Plate>
@@ -150,10 +150,10 @@ export function OnboardingView({
         </View>
       ) : step === 1 ? (
         <View>
-          <Text className="mb-4 font-display text-[44px] font-black uppercase leading-[0.9] text-lcd-text">
+          <Text className="mb-4 font-display text-[38px] uppercase leading-[0.95] text-lcd-text">
             Play money. Grown-ups only.
           </Text>
-          <View className="rounded-md bg-lcd-panel px-[14px]">
+          <View className="rounded-[28px] border-2 border-lcd-line bg-lcd-panel px-5">
             <Toggle label="I'm 18 or older" value={p.adult} onChange={set('adult')} />
             <Toggle
               label="PLAY credits have no cash value"
@@ -172,7 +172,7 @@ export function OnboardingView({
                 onPress={() => set('lossLimitPlay')(l)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: p.lossLimitPlay === l }}
-                className={`h-12 flex-1 items-center justify-center rounded-full ${p.lossLimitPlay === l ? 'bg-lcd-yellow' : 'bg-lcd-panel'}`}
+                className={`h-12 flex-1 items-center justify-center rounded-full border-2 border-lcd-line ${p.lossLimitPlay === l ? 'bg-lcd-yellow' : 'bg-lcd-panel'}`}
               >
                 <Text
                   className={`font-mono text-[14px] font-bold ${p.lossLimitPlay === l ? 'text-lcd-ink' : 'text-lcd-text'}`}
@@ -186,10 +186,10 @@ export function OnboardingView({
         </View>
       ) : (
         <View>
-          <Text className="font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-text">
+          <Text className="font-display text-[46px] uppercase leading-[0.95] text-lcd-text">
             Three taps.
           </Text>
-          <Text className="mb-5 font-display text-[52px] font-black uppercase leading-[0.9] text-lcd-yellow">
+          <Text className="mb-5 font-display text-[46px] uppercase leading-[0.95] text-lcd-blue">
             One tick.
           </Text>
           {STEPS.map((s) => (
@@ -197,9 +197,9 @@ export function OnboardingView({
               <Plate>
                 <View className="flex-row items-center gap-4">
                   <View
-                    className={`h-12 w-12 items-center justify-center rounded-full ${s.bg}`}
+                    className={`h-12 w-12 items-center justify-center rounded-full border-2 border-lcd-line ${s.bg}`}
                   >
-                    <Text className="font-display text-[24px] font-black text-lcd-ink">{s.n}</Text>
+                    <Text className="font-display text-[24px] text-lcd-ink">{s.n}</Text>
                   </View>
                   <View className="flex-1">
                     <Text className="font-ui text-[17px] font-extrabold text-lcd-text">{s.title}</Text>
@@ -212,7 +212,7 @@ export function OnboardingView({
           <Text className="mb-2 mt-3 font-mono text-[11px] tracking-[0.06em] text-lcd-text">
             YOUR FEEL · CHANGE ANY TIME
           </Text>
-          <View className="rounded-md bg-lcd-panel px-[14px]">
+          <View className="rounded-[28px] border-2 border-lcd-line bg-lcd-panel px-5">
             <Toggle label="Low-data mode" sub="GOOD ON MOBILE DATA" value={p.lowData} onChange={set('lowData')} />
             <Toggle label="Haptics" value={p.haptics} onChange={set('haptics')} />
             <Toggle label="Sounds" value={p.sounds} onChange={set('sounds')} />

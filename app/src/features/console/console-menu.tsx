@@ -21,10 +21,10 @@ export function ConsoleMenu({ visible, onClose }: { visible: boolean; onClose: (
             onClose()
             router.push(it.href)
           }}
-          className="mt-3 h-14 flex-row items-center justify-between rounded-2xl bg-lcd-panel2 px-5 active:translate-y-0.5"
+          className="mt-3 h-14 flex-row items-center justify-between rounded-full bg-lcd-panel px-6 border-2 border-lcd-line border-b-[5px] border-b-[#1c1c1c] active:translate-y-[3px] active:border-b-2"
         >
           <Text className="font-mono text-[15px] font-bold tracking-[0.06em] text-lcd-text">{it.label}</Text>
-          <Text className="font-mono text-[16px] text-lcd-yellow">›</Text>
+          <Text className="font-mono text-[16px] text-lcd-blue">›</Text>
         </Pressable>
       ))}
     </Sheet>
