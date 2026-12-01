@@ -13,6 +13,8 @@ export interface PlayerPrefs {
   lowData: boolean
   haptics: boolean
   sounds: boolean
+  /** Pop Trade Night market theme (Daylight when false). */
+  night?: boolean
 }
 
 export interface PendingLimit {
@@ -35,6 +37,7 @@ export const DEFAULT_PREFS: PlayerPrefs = {
   lowData: false,
   haptics: true,
   sounds: true,
+  night: false,
 }
 export const LIMIT_RAISE_DELAY_MS = 24 * 60 * 60 * 1000
 

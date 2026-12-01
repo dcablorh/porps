@@ -51,10 +51,13 @@
           "resizeMode": "cover",
           "backgroundColor": "#8584bd",
           "android": {
-            "drawable": { "icon": "./assets/brand/adaptive-foreground.png" }
+            "drawable": {
+              "icon": "./assets/brand/adaptive-foreground.png"
+            }
           }
         }
-      ]
+      ],
+      "expo-font"
     ]
   }
 }

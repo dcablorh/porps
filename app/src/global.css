@@ -27,29 +27,51 @@
   --color-red-ink: #9e2a2e; /* negative numbers as text on bone */
 
   /* Typography */
-  --font-display: 'ObviouslyVariable', 'Founders Grotesk Condensed', ui-sans-serif, system-ui, sans-serif;
-  --font-ui: 'DegularVariable', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-mono: 'bergen_monoregular', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-cta: 'DegularDisplay-Bold', 'Söhne Bold', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'BowlbyOne_400Regular', 'Arial Black', Impact, sans-serif;
+  --font-ui: 'Nunito_800ExtraBold', 'Nunito', system-ui, sans-serif;
+  --font-mono: 'Nunito_900Black', 'Nunito', system-ui, sans-serif;
+  --font-cta: 'Nunito_900Black', 'Nunito', system-ui, sans-serif;
 
   /* Border Radius */
-  --radius-md: 6px;
+  --radius-md: 16px;
   --radius-full: 100px;
 }
 
-/* LCD screen palette (retro-hardware style guide): near-black glass, white mono text, colour only for state. */
+/*
+ * Pop Trade (DESIGN.md): the lcd-* names are kept so existing classes work; values follow Daylight / Night through
+ * Uniwind's light / dark themes (switched in features/theme/pop-theme.ts). Rainbow fills are the same in both.
+ */
+@layer theme {
+  :root {
+    @variant light {
+      --color-lcd: #fff1eb;
+      --color-lcd-panel: #ffffff;
+      --color-lcd-panel2: #e2dffe;
+      --color-lcd-line: #1c1c1c;
+      --color-lcd-text: #1c1c1c;
+      --color-lcd-dim: #5b556d;
+      --color-lcd-blue: #5c4ade;
+      --color-on-brand: #ffffff;
+    }
+    @variant dark {
+      --color-lcd: #3c315b;
+      --color-lcd-panel: #4b3f72;
+      --color-lcd-panel2: #5a4d86;
+      --color-lcd-line: #fdfcfe;
+      --color-lcd-text: #fdfcfe;
+      --color-lcd-dim: #d9d3f0;
+      --color-lcd-blue: #ab9ff2;
+      --color-on-brand: #1c1c1c;
+    }
+  }
+}
 @theme {
-  --color-lcd: #0b0b0d;
-  --color-lcd-panel: #17171b;
-  --color-lcd-panel2: #222228;
-  --color-lcd-line: #34343c;
-  --color-lcd-text: #f5f5f5;
-  --color-lcd-dim: #8a8a92;
-  --color-lcd-ink: #0b0b0d;
-  --color-lcd-yellow: #ffc21f;
-  --color-lcd-orange: #ff8a1f;
-  --color-lcd-blue: #2f5ce8;
-  --color-lcd-green: #4fd18b;
-  --color-lcd-red: #ff5a5f;
-  --color-lcd-pink: #ff4f9a;
+  --color-lcd-ink: #1c1c1c;
+  --color-lcd-yellow: #ffd731;
+  --color-lcd-orange: #ff8a00;
+  --color-lcd-green: #d3ff56;
+  --color-lcd-red: #fb4903;
+  --color-lcd-pink: #ff54bb;
+  --color-lcd-sky: #4da2ff;
+  --color-lcd-mint: #55db9c;
 }
