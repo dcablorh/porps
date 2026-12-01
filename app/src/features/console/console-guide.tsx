@@ -12,12 +12,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useCallback, useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Sheet } from '../solgo/ui/solgo-ui-states'
-import { C, F, R } from '../solgo/modes/tokens'
+import { F, L, R } from '../solgo/modes/tokens'
+import { liveStyles, POP } from '../theme/pop-theme'
 import { HOW_TO_PLAY, TOUR_STEPS, type TourStep } from './console-help'
 import type { ConsoleGeometry } from './console-geometry'
 import type { ConsoleModeKey } from './console-modes'
 
-const INK = C.inkBlack
 
 /* ------------------------------------------------------------------ captions */
 
@@ -43,7 +43,7 @@ export function DeckCaptions({ g }: { g: ConsoleGeometry }) {
 export function HintStrip({ text, warn, stake, onHelp }: { text: string; warn?: boolean; stake: string; onHelp: () => void }) {
   return (
     <View style={s.strip} testID="console-hint">
-      <Text style={[s.hint, warn && { color: C.hiVisYellow }]} numberOfLines={2} accessibilityLiveRegion="polite">
+      <Text style={[s.hint, warn && { color: L.red }]} numberOfLines={2} accessibilityLiveRegion="polite">
         {warn ? `⚠ ${text}` : text}
       </Text>
       <View style={s.stripRow}>
@@ -135,7 +135,7 @@ export function CoachTour({ g, step, onNext, onSkip }: { g: ConsoleGeometry; ste
       <Pressable style={[s.abs, { left: 0, top: r.y, width: r.x, height: r.h, backgroundColor: veil }]} />
       <Pressable style={[s.abs, { left: r.x + r.w, top: r.y, width: g.W - r.x - r.w, height: r.h, backgroundColor: veil }]} />
       <Pressable style={[s.abs, { left: r.x, top: r.y, width: r.w, height: r.h }]} />
-      <View pointerEvents="none" style={[s.abs, { left: r.x - 3, top: r.y - 3, width: r.w + 6, height: r.h + 6, borderRadius: r.r + 3, borderWidth: 3, borderColor: C.hiVisYellow }]} />
+      <View pointerEvents="none" style={[s.abs, { left: r.x - 3, top: r.y - 3, width: r.w + 6, height: r.h + 6, borderRadius: r.r + 3, borderWidth: 3, borderColor: POP.pink }]} />
       <View style={[s.bubble, { left: 16, width: bubbleW, bottom: bubbleBottom }]} accessibilityViewIsModal accessibilityLiveRegion="polite">
         <Text style={s.tourStep}>{`${st.title}   ${step + 1}/${TOUR_STEPS.length}`}</Text>
         <Text style={s.tourBody}>{st.body}</Text>
@@ -172,43 +172,46 @@ export function HelpSheet({ mode, visible, onClose, onReplay }: { mode: ConsoleM
       <Text style={[s.sheetStep, { marginTop: 14 }]}>Start a session to sign once and trade without popups. It begins after you connect, or from Menu → Settings.</Text>
       <Text style={[s.sheetStep, { marginTop: 8, opacity: 0.75 }]}>Tip: long-press any key, dial, the lever or the session pill to see what it does.</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-        <Pressable onPress={onReplay} accessibilityRole="button" testID="help-replay" style={[s.sheetBtn, { backgroundColor: C.boneWhite }]}>
+        <Pressable onPress={onReplay} accessibilityRole="button" testID="help-replay" style={[s.sheetBtn, { backgroundColor: L.panel }]}>
           <Text style={s.sheetBtnText}>REPLAY TOUR</Text>
         </Pressable>
-        <Pressable onPress={onClose} accessibilityRole="button" style={[s.sheetBtn, { backgroundColor: C.hiVisYellow }]}>
-          <Text style={s.sheetBtnText}>GOT IT</Text>
+        <Pressable onPress={onClose} accessibilityRole="button" style={[s.sheetBtn, { backgroundColor: L.brand }]}>
+          <Text style={[s.sheetBtnText, { color: L.onBrand }]}>GOT IT</Text>
         </Pressable>
       </View>
     </Sheet>
   )
 }
 
-const s = StyleSheet.create({
-  abs: { position: 'absolute' },
-  caption: { position: 'absolute', textAlign: 'center', fontFamily: F.mono, fontSize: 8.5, fontWeight: '700', letterSpacing: 0.8, color: '#4a4848' },
-  strip: { backgroundColor: INK, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, gap: 4 },
-  hint: { fontFamily: F.mono, fontSize: 11, lineHeight: 14, fontWeight: '700', color: C.boneWhite },
-  stripRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  stake: { flex: 1, fontFamily: F.mono, fontSize: 10, fontWeight: '700', letterSpacing: 0.4, color: C.matchaCream },
-  help: { backgroundColor: C.hiVisYellow, borderRadius: R.full, borderWidth: 2, borderColor: C.boneWhite, paddingHorizontal: 10, height: 26, justifyContent: 'center' },
-  helpText: { fontFamily: F.mono, fontSize: 11, fontWeight: '800', color: INK, letterSpacing: 0.6 },
-  tip: { backgroundColor: INK, borderRadius: 10, borderWidth: 2, borderColor: C.hiVisYellow, paddingHorizontal: 12, paddingVertical: 9 },
-  tipText: { fontFamily: F.ui, fontSize: 13, lineHeight: 17, fontWeight: '600', color: C.boneWhite },
-  tipArrow: { position: 'absolute', bottom: -7, width: 12, height: 12, backgroundColor: INK, borderRightWidth: 2, borderBottomWidth: 2, borderColor: C.hiVisYellow, transform: [{ rotate: '45deg' }] },
-  bubble: { position: 'absolute', backgroundColor: C.boneWhite, borderRadius: 14, borderWidth: 3, borderColor: INK, padding: 14 },
-  bubbleArrow: { position: 'absolute', bottom: -10, width: 16, height: 16, backgroundColor: C.boneWhite, borderRightWidth: 3, borderBottomWidth: 3, borderColor: INK, transform: [{ rotate: '45deg' }] },
-  tourStep: { fontFamily: F.mono, fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: C.magentaPunch },
-  tourBody: { marginTop: 6, fontFamily: F.ui, fontSize: 17, lineHeight: 22, fontWeight: '700', color: INK },
-  tourRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
-  skip: { height: 44, minWidth: 64, justifyContent: 'center', paddingHorizontal: 8 },
-  skipText: { fontFamily: F.mono, fontSize: 13, fontWeight: '800', color: INK, textDecorationLine: 'underline' },
-  next: { height: 44, paddingHorizontal: 18, borderRadius: R.full, borderWidth: 3, borderColor: INK, backgroundColor: C.hiVisYellow, justifyContent: 'center' },
-  nextText: { fontFamily: F.display, fontSize: 16, fontWeight: '900', color: INK },
-  sheetKicker: { fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.8, color: INK },
-  sheetTitle: { fontFamily: F.display, fontSize: 28, fontWeight: '900', color: INK, marginTop: 2 },
-  num: { width: 24, height: 24, borderRadius: 12, backgroundColor: C.hiVisYellow, borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
-  numText: { fontFamily: F.mono, fontSize: 12, fontWeight: '800', color: INK },
-  sheetStep: { flex: 1, fontFamily: F.ui, fontSize: 15, lineHeight: 20, color: INK },
-  sheetBtn: { flex: 1, height: 52, borderRadius: R.full, borderWidth: 3, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
-  sheetBtnText: { fontFamily: F.display, fontSize: 17, fontWeight: '900', color: INK },
-})
+/** Pop Trade styles, rebuilt when the theme changes. Primary actions are brand pills with the hard press edge. */
+const s = liveStyles(() =>
+  StyleSheet.create({
+    abs: { position: 'absolute' },
+    caption: { position: 'absolute', textAlign: 'center', fontFamily: F.mono, fontSize: 9, letterSpacing: 0.4, color: POP.inkMuted },
+    strip: { backgroundColor: L.panel2, borderTopWidth: 2, borderColor: L.line, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, gap: 4 },
+    hint: { fontFamily: F.body, fontSize: 12, lineHeight: 15, color: L.text },
+    stake: { flex: 1, fontFamily: F.mono, fontSize: 10.5, letterSpacing: 0.3, color: L.dim },
+    help: { backgroundColor: L.brand, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 10, height: 26, justifyContent: 'center' },
+    helpText: { fontFamily: F.mono, fontSize: 11, color: L.onBrand, letterSpacing: 0.4 },
+    tip: { backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, paddingHorizontal: 14, paddingVertical: 10 },
+    tipText: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: L.text },
+    tipArrow: { position: 'absolute', bottom: -7, width: 12, height: 12, backgroundColor: L.panel, borderRightWidth: 2, borderBottomWidth: 2, borderColor: L.line, transform: [{ rotate: '45deg' }] },
+    bubble: { position: 'absolute', backgroundColor: L.panel, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 18 },
+    bubbleArrow: { position: 'absolute', bottom: -9, width: 16, height: 16, backgroundColor: L.panel, borderRightWidth: 2, borderBottomWidth: 2, borderColor: L.line, transform: [{ rotate: '45deg' }] },
+    tourStep: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.brand, textTransform: 'uppercase' },
+    tourBody: { marginTop: 6, fontFamily: F.body, fontSize: 17, lineHeight: 23, color: L.text },
+    tourRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
+    skipText: { fontFamily: F.mono, fontSize: 13, color: L.text, textDecorationLine: 'underline' },
+    next: { height: 46, paddingHorizontal: 20, borderRadius: R.full, borderWidth: 2, borderColor: L.line, borderBottomWidth: 5, borderBottomColor: POP.press, backgroundColor: L.brand, justifyContent: 'center' },
+    nextText: { fontFamily: F.mono, fontSize: 14, letterSpacing: 0.6, color: L.onBrand, textTransform: 'uppercase' },
+    sheetKicker: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.dim, textTransform: 'uppercase' },
+    sheetTitle: { fontFamily: F.display, fontSize: 30, lineHeight: 32, color: L.text, marginTop: 4 },
+    num: { width: 28, height: 28, borderRadius: 14, backgroundColor: L.yellow, borderWidth: 2, borderColor: L.line, alignItems: 'center', justifyContent: 'center' },
+    numText: { fontFamily: F.mono, fontSize: 12, color: L.ink },
+    sheetStep: { flex: 1, fontFamily: F.body, fontSize: 15, lineHeight: 21, color: L.text },
+    sheetBtn: { flex: 1, height: 52, borderRadius: R.full, borderWidth: 2, borderColor: L.line, borderBottomWidth: 5, borderBottomColor: POP.press, alignItems: 'center', justifyContent: 'center' },
+    sheetBtnText: { fontFamily: F.mono, fontSize: 15, letterSpacing: 0.6, color: L.text, textTransform: 'uppercase' },
+    stripRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    skip: { height: 44, minWidth: 64, justifyContent: 'center', paddingHorizontal: 8 },
+  }),
+)

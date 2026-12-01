@@ -1,10 +1,10 @@
 import { Pressable, Text, View } from 'react-native'
-import { C, F } from '../solgo/modes/tokens'
+import { F, L } from '../solgo/modes/tokens'
 import { Card, Pill, Tag } from '../solgo/modes/ui'
 import { useAppUpdate } from './update-store'
 
 const TIP = 'Your data and session stay. Android may ask to allow installs from your browser once.'
-const mono = { fontFamily: F.mono, fontWeight: '700' as const, color: C.inkBlack }
+const mono = { fontFamily: F.mono, color: L.text }
 
 /** Slim tappable bar under the console header. Takes no space when there is no update. */
 export function UpdateBanner() {
@@ -20,16 +20,16 @@ export function UpdateBanner() {
         minHeight: 44,
         marginHorizontal: 8,
         marginBottom: 4,
-        backgroundColor: C.hiVisYellow,
+        backgroundColor: L.yellow,
         borderWidth: 2,
-        borderColor: C.inkBlack,
-        borderRadius: 6,
+        borderColor: L.line,
+        borderRadius: 100,
         paddingHorizontal: 10,
         paddingVertical: 8,
         justifyContent: 'center',
       }}
     >
-      <Text style={[mono, { fontSize: 11, letterSpacing: 0.4 }]} numberOfLines={2}>
+      <Text style={[mono, { fontSize: 11, letterSpacing: 0.4, color: L.ink }]} numberOfLines={2}>
         {`UPDATE AVAILABLE: v${update.versionName}. TAP TO UPDATE`}
       </Text>
     </Pressable>
@@ -47,7 +47,7 @@ export function UpdateSettingsRow() {
         <Text style={[mono, { fontSize: 16, marginTop: 4 }]}>{version}</Text>
         {update ? (
           <>
-            <Text style={{ fontSize: 13, color: C.inkBlack, marginTop: 8 }}>
+            <Text style={{ fontFamily: F.body, fontSize: 14, lineHeight: 20, color: L.text, marginTop: 8 }}>
               {`Update available: v${update.versionName}.${update.notes ? ` ${update.notes}` : ''}`}
             </Text>
             <View style={{ marginTop: 10 }}>
@@ -57,13 +57,13 @@ export function UpdateSettingsRow() {
                 disabled={checking}
               />
             </View>
-            <Text style={[mono, { fontSize: 9, color: 'rgba(26,26,26,0.7)', marginTop: 8, letterSpacing: 0.4 }]}>
+            <Text style={[mono, { fontSize: 9, color: L.dim, marginTop: 8, letterSpacing: 0.3 }]}>
               {TIP}
             </Text>
           </>
         ) : (
           <>
-            <Text style={{ fontSize: 13, color: C.inkBlack, marginTop: 8 }}>
+            <Text style={{ fontFamily: F.body, fontSize: 14, lineHeight: 20, color: L.text, marginTop: 8 }}>
               {checking ? 'Checking for updates…' : "You're up to date."}
             </Text>
             <View style={{ marginTop: 10 }}>

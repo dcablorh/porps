@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, Text, ToastAndroid, View } from 'react-native'
 import { reportWalletError } from '../solgo/data-access/wallet-errors'
-import { C, F } from '../solgo/modes/tokens'
+import { F, L } from '../solgo/modes/tokens'
 import { Pill, Tag } from '../solgo/modes/ui'
 import { DEFAULT_SESSION_BUDGET_SOL, lamportsToSol, SESSION_BUDGETS_SOL, solToLamports } from './session-core'
 import { useSessionActions, useSessionLifecycle } from './session-actions'
 import { useSession } from './session-store'
 
-const mono = { fontFamily: F.mono, fontWeight: '700' as const, letterSpacing: 0.6 }
+const mono = { fontFamily: F.mono, letterSpacing: 0.4 }
+const body = { fontFamily: F.body, fontSize: 14, lineHeight: 20, color: L.text }
 const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`
 
 function toast(text: string) {
@@ -90,9 +91,9 @@ export function SessionPill({ onHold }: { onHold?: (x: number, y: number) => voi
       onPress={() => (s.status === 'suspended' ? void resume() : void confirm())}
       onLongPress={onHold ? (e) => onHold(e.nativeEvent.pageX, e.nativeEvent.pageY) : undefined}
       hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-      style={{ backgroundColor: s.status === 'active' ? C.matchaCream : C.hiVisYellow, borderRadius: 100, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1.5, borderColor: C.inkBlack }}
+      style={{ backgroundColor: s.status === 'active' ? L.green : L.yellow, borderRadius: 100, paddingHorizontal: 9, paddingVertical: 2, borderWidth: 2, borderColor: L.line }}
     >
-      <Text style={[mono, { fontSize: 9, color: C.inkBlack }]}>{busy ? 'ENDING…' : label}</Text>
+      <Text style={[mono, { fontSize: 10, color: L.ink }]}>{busy ? 'ENDING…' : label}</Text>
     </Pressable>
   )
 }
@@ -106,10 +107,10 @@ function BudgetPicker({ value, onChange }: { value: number; onChange: (v: number
           accessibilityRole="radio"
           accessibilityState={{ checked: value === b }}
           onPress={() => onChange(b)}
-          style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 6, borderWidth: 2, borderColor: C.inkBlack, backgroundColor: value === b ? C.hiVisYellow : C.boneWhite }}
+          style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 100, borderWidth: 2, borderColor: L.line, backgroundColor: value === b ? L.yellow : L.panel }}
         >
-          <Text style={[mono, { fontSize: 14, color: C.inkBlack }]}>{`${b}`}</Text>
-          <Text style={[mono, { fontSize: 9, color: C.inkBlack }]}>SOL</Text>
+          <Text style={[mono, { fontSize: 15, color: value === b ? L.ink : L.text }]}>{`${b}`}</Text>
+          <Text style={[mono, { fontSize: 9, color: value === b ? L.ink : L.dim }]}>SOL</Text>
         </Pressable>
       ))}
     </View>
@@ -137,17 +138,17 @@ function StartSession({ onDone }: { onDone?: () => void }) {
   return (
     <View>
       <Tag>START A SESSION</Tag>
-      <Text style={{ fontSize: 13, color: C.inkBlack, marginTop: 4 }}>
+      <Text style={[body, { marginTop: 4 }]}>
         Approve once, then trade without a wallet popup on every bet. Pick a budget: it moves to a session key on this phone and comes back when you end the session.
       </Text>
       <BudgetPicker value={budget} onChange={setBudget} />
       {s.storage === 'memory' ? (
-        <Text style={[mono, { fontSize: 10, color: C.redInk, marginTop: 8 }]}>
+        <Text style={[mono, { fontSize: 10, color: L.red, marginTop: 8 }]}>
           SECURE STORAGE UNAVAILABLE: THE SESSION KEY LIVES IN MEMORY ONLY. END THE SESSION BEFORE CLOSING THE APP OR ITS BALANCE IS LOST.
         </Text>
       ) : null}
       <View style={{ marginTop: 12 }}>
-        {busy ? <ActivityIndicator color={C.inkBlack} /> : <Pill label={account ? `START SESSION · ${budget} SOL` : 'CONNECT + START SESSION'} onPress={() => void go()} />}
+        {busy ? <ActivityIndicator color={L.text} /> : <Pill label={account ? `START SESSION · ${budget} SOL` : 'CONNECT + START SESSION'} onPress={() => void go()} />}
       </View>
       <Text style={[mono, { fontSize: 9, color: 'rgba(26,26,26,0.6)', marginTop: 6 }]}>+0.01 SOL BUFFER FOR ACCOUNT RENT, RETURNED ON END · DEVNET</Text>
     </View>
@@ -162,22 +163,22 @@ export function SessionCard() {
   const { resume } = useSessionActions()
   const { confirm, busy } = useEndSession()
   return (
-    <View style={{ backgroundColor: C.boneWhite, borderRadius: 6, borderWidth: 2, borderColor: C.inkBlack, padding: 14, marginTop: 12 }}>
+    <View style={{ backgroundColor: L.panel, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 20, marginTop: 12 }}>
       {s.status === 'none' ? (
         <StartSession />
       ) : (
         <View>
           <Tag>{s.status === 'active' ? 'SESSION ACTIVE' : s.status === 'suspended' ? 'SESSION PAUSED' : 'SESSION ENDING'}</Tag>
-          <Text style={[mono, { fontSize: 12, color: C.inkBlack, marginTop: 4 }]}>
+          <Text style={[mono, { fontSize: 12, color: L.text, marginTop: 4 }]}>
             {`KEY ${short(s.record!.address)} · ${bal.data != null ? lamportsToSol(bal.data).toFixed(4) : '…'} SOL`}
           </Text>
           <Text style={[mono, { fontSize: 10, color: 'rgba(26,26,26,0.6)', marginTop: 2 }]}>
             {`RETURNS TO ${short(s.record!.owner)}${account && account.address !== s.record!.owner ? ' (NOT THE CONNECTED WALLET)' : ''}`}
           </Text>
           {s.status === 'ending' ? (
-            <Text style={{ fontSize: 12, color: C.inkBlack, marginTop: 6 }}>Waiting for open rounds to settle; their payouts are swept to your wallet automatically.</Text>
+            <Text style={[body, { marginTop: 6 }]}>Waiting for open rounds to settle; their payouts are swept to your wallet automatically.</Text>
           ) : null}
-          {s.storage === 'memory' ? <Text style={[mono, { fontSize: 10, color: C.redInk, marginTop: 6 }]}>KEY IN MEMORY ONLY: END BEFORE CLOSING THE APP.</Text> : null}
+          {s.storage === 'memory' ? <Text style={[mono, { fontSize: 10, color: L.red, marginTop: 6 }]}>KEY IN MEMORY ONLY: END BEFORE CLOSING THE APP.</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {s.status === 'suspended' ? <Pill small label="RESUME SESSION" onPress={() => void resume()} /> : null}
             {s.status !== 'ending' ? <Pill small label={busy ? 'ENDING…' : 'END SESSION'} disabled={busy} onPress={() => void confirm()} /> : null}
@@ -217,12 +218,12 @@ export function SessionLayer() {
   if (!open) return null
   return (
     <Modal transparent animationType="slide" visible onRequestClose={() => setOpen(false)}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' }}>
-        <View style={{ backgroundColor: C.boneWhite, borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 32 }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,28,28,0.55)' }}>
+        <View style={{ backgroundColor: L.panel, borderTopLeftRadius: 40, borderTopRightRadius: 40, borderWidth: 2, borderBottomWidth: 0, borderColor: L.line, padding: 24, paddingBottom: 36 }}>
           {s.status === 'suspended' ? (
             <View>
               <Tag>SESSION FOUND</Tag>
-              <Text style={{ fontSize: 13, color: C.inkBlack, marginTop: 4 }}>
+              <Text style={[body, { marginTop: 4 }]}>
                 {`Your last session key ${short(s.record!.address)} is still on this phone. Resume trading with it, or end it and sweep its balance back.`}
               </Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
@@ -240,7 +241,7 @@ export function SessionLayer() {
             <StartSession onDone={() => setOpen(false)} />
           )}
           <Pressable accessibilityRole="button" onPress={() => setOpen(false)} style={{ marginTop: 14, alignItems: 'center' }}>
-            <Text style={[mono, { fontSize: 11, color: 'rgba(26,26,26,0.6)' }]}>NOT NOW · APPROVE EACH BET IN THE WALLET</Text>
+            <Text style={[mono, { fontSize: 11, color: L.dim }]}>NOT NOW · APPROVE EACH BET IN THE WALLET</Text>
           </Pressable>
         </View>
       </View>
