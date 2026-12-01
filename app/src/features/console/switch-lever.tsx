@@ -1,16 +1,17 @@
 /**
  * SwitchLever (console-spec §3, §8 rows 4–8): UP / NEUTRAL / DOWN, PanResponder + RN Animated
  * (native driver; Reanimated is not installed, see motion.ts). Thrown, the roller reads
- * slightly further away. Look: a yellow ribbed roller riding in a dark slot, no stem. Latched modes keep the detent (Up/Down, Moonshot); momentary modes fire and spring
+ * slightly further away. Look: a Pop Trade pill roller (2px outline, ink ribs, hard edge) whose colour follows the call. Latched modes keep the detent (Up/Down, Moonshot); momentary modes fire and spring
  * back (Range nudges, Lucky spin, Arcade tap). Past ±46 the ball rubber-bands.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native'
-import Svg, { G, Line, Rect } from 'react-native-svg'
+import Svg, { Line, Rect } from 'react-native-svg'
 import { hGrab, hHeavy, hMedium, hSelect, hWarn } from '../solgo/modes/haptic'
 import { sfx } from '../solgo/modes/sfx'
 import { LEVER_TRAVEL } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
+import { POP } from '../theme/pop-theme'
 import { useReduceMotion } from './motion'
 
 /** Opt-in Three.js lever (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
@@ -28,8 +29,7 @@ const POS_Y: Record<LeverPos, number> = { up: -TRAVEL, neutral: 0, down: TRAVEL 
 /** v2 snap spring: overshoots ~4dp past the detent and settles in ≈260ms. */
 const SPRING = { damping: 14, stiffness: 420, mass: 0.6 }
 /** Rib rows across the roller face (y in the 50×50 viewBox). */
-const RIBS = [-10, -6, -2, 2, 6]
-const SHADOW = '#2b2350'
+const RIBS = [-8, -3.5, 1, 5.5]
 export const leverZoneOf = (y: number): LeverPos => (y <= -ENGAGE ? 'up' : y >= ENGAGE ? 'down' : 'neutral')
 /** 46 + 6·tanh(over/6) past the travel; 1:1 inside it. */
 export const rubberBand = (raw: number) => {
@@ -186,6 +186,8 @@ export function SwitchLever(props: SwitchLeverProps) {
   const throwScale = y.interpolate({ inputRange: [-TRAVEL - OVER, -TRAVEL, 0, TRAVEL, TRAVEL + OVER], outputRange: [0.94, 0.94, 1, 0.94, 0.94] })
   const ball = { transform: [{ translateY: y }, { scale: Animated.multiply(grab, throwScale) }] }
   const tone = th.leverBall
+  // The roller carries the call: lime when latched ▲ up, ember when latched ▼ down, sunburst in neutral / momentary.
+  const rollerFill = props.momentary || props.value === 'neutral' ? POP.sunburst : props.value === 'up' ? POP.lime : POP.ember
   return (
     <>
       <View
@@ -213,16 +215,10 @@ export function SwitchLever(props: SwitchLeverProps) {
         {use3d ? null : (
         <Animated.View pointerEvents="none" style={[s.ball, ball]}>
           <Svg width={50} height={50} viewBox="-25 -25 50 50">
-            {th.domed && !props.lowData ? <Rect x={-15} y={-10} width={32} height={28} rx={8} fill={SHADOW} fillOpacity={0.35} /> : null}
-            <Rect x={-16} y={-12} width={32} height={28} rx={8} fill={tone.side} />
-            <Rect x={-16} y={-15} width={32} height={27} rx={8} fill={tone.top} />
+            <Rect x={-16} y={-11} width={32} height={27} rx={12} fill={POP.press} stroke={th.outline} strokeWidth={2} />
+            <Rect x={-16} y={-15} width={32} height={27} rx={12} fill={rollerFill} stroke={th.outline} strokeWidth={2} />
             {th.domed && !props.lowData
-              ? RIBS.map((ry, i) => (
-                  <G key={ry}>
-                    <Line x1={-12} x2={12} y1={ry} y2={ry} stroke={tone.side} strokeWidth={1.6} strokeLinecap="round" strokeOpacity={0.75} />
-                    <Line x1={-12} x2={12} y1={ry - 1.3} y2={ry - 1.3} stroke="#fff" strokeWidth={0.8} strokeLinecap="round" strokeOpacity={i === 0 ? 0.6 : 0.35} />
-                  </G>
-                ))
+              ? RIBS.map((ry) => <Line key={ry} x1={-9} x2={9} y1={ry} y2={ry} stroke={th.outline} strokeWidth={2} strokeLinecap="round" />)
               : null}
           </Svg>
         </Animated.View>

@@ -7,11 +7,12 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Animated, PanResponder, Platform, StyleSheet, View } from 'react-native'
-import Svg, { Circle, Defs, Ellipse, Line, LinearGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
+import Svg, { Circle, Line, Rect, Text as SvgText } from 'react-native-svg'
 import { hDetent, hGrab, hRigid, hStakeDetent, hWarn } from '../solgo/modes/haptic'
 import { dialRate, sfx } from '../solgo/modes/sfx'
 import { DIAL_ANGLES } from './console-geometry'
 import { useConsoleTheme } from './console-theme'
+import { POP, POP_FONT } from '../theme/pop-theme'
 import { springTo, useReduceMotion } from './motion'
 
 /** Opt-in Three.js knob body (native only). Required lazily so three / expo-gl never load into builds that don't use it. */
@@ -46,70 +47,45 @@ export interface DetentDialProps<T> {
   testID?: string
 }
 
-/** Fine ridges on the knob rim (60 of them, 6° apart): the grip you'd feel on a real machined knob. */
-const RIDGES = Array.from({ length: 60 }, (_, i) => {
-  const t = (i * 6 * Math.PI) / 180
-  return { x1: 50 + 32.5 * Math.sin(t), y1: 50 - 32.5 * Math.cos(t), x2: 50 + 35.5 * Math.sin(t), y2: 50 - 35.5 * Math.cos(t) }
+/** Reeded coin edge: 24 short notches just inside the outline. */
+const REEDS = Array.from({ length: 24 }, (_, i) => {
+  const t = (i * 15 * Math.PI) / 180
+  return { x1: 50 + 31 * Math.sin(t), y1: 50 - 31 * Math.cos(t), x2: 50 + 34 * Math.sin(t), y2: 50 - 34 * Math.cos(t) }
 })
 
-const GREY = { top: '#4a4a50', side: '#2a2a2e', glyph: '#5a5a60' }
-const SHADOW = '#2b2350'
-
 /**
- * Studio knob: a matte machined cap with a ridged rim, a recessed face, one coloured pointer line and the
- * current value printed upright in the middle. No gloss blobs, no faces. Layers: base (side + shadow, still),
- * spin (cap, ridges, pointer: turns with the knob), top (value label: stays upright).
+ * Pop Trade coin knob: a flat rainbow disc with a 2px outline, a reeded edge, a faint inner ring and a pointer notch,
+ * sitting on a hard near-black edge (no gradient, no soft shadow). The value is printed upright in the middle.
+ * Layers: base (edge, still), spin (coin, reeds, ring, notch: turns), top (value label: upright).
  */
 function KnobArt({ label, off, lowData, layer, kind }: { kind: 'mode' | 'stake'; label: string; off?: boolean; lowData?: boolean; layer: 'base' | 'spin' | 'top' }) {
   const th = useConsoleTheme()
-  const tone = off ? GREY : kind === 'mode' ? th.modeKnob : th.stakeKnob
+  const tone = off ? { top: POP.surfaceTint, side: POP.press, glyph: POP.inkMuted } : kind === 'mode' ? th.modeKnob : th.stakeKnob
   const rich = th.domed && !lowData
   return (
     <Svg width={100} height={110} viewBox="0 0 100 110" style={StyleSheet.absoluteFill}>
-      {layer === 'base' ? (
-        <>
-          {rich ? <Ellipse cx={51} cy={50 + H + 4} rx={R} ry={R - 1} fill={SHADOW} fillOpacity={0.16} /> : null}
-          <Circle cx={50} cy={50 + H} r={R} fill={tone.side} />
-          <Rect x={50 - R} y={50} width={2 * R} height={H} fill={tone.side} />
-        </>
-      ) : null}
+      {layer === 'base' ? <Circle cx={50} cy={50 + H} r={R - 1} fill={tone.side} stroke={th.outline} strokeWidth={2} /> : null}
       {layer === 'spin' ? (
         <>
-          <Circle cx={50} cy={50} r={R} fill={tone.top} />
-          {rich ? RIDGES.map((k, i) => <Line key={i} {...k} stroke={tone.side} strokeOpacity={0.7} strokeWidth={1.2} strokeLinecap="round" />) : null}
-          {/* recessed face: a slightly darker ring, then the flat top */}
-          <Circle cx={50} cy={50} r={29.5} fill={tone.side} fillOpacity={0.35} />
-          <Circle cx={50} cy={50.6} r={28} fill={tone.top} />
-          <Line x1={50} y1={23.5} x2={50} y2={31} stroke={off ? tone.side : tone.glyph} strokeWidth={3.4} strokeLinecap="round" />
+          <Circle cx={50} cy={50} r={R - 1} fill={tone.top} stroke={th.outline} strokeWidth={2} />
+          {rich ? REEDS.map((k, i) => <Line key={i} {...k} stroke={th.outline} strokeOpacity={0.55} strokeWidth={1.6} strokeLinecap="round" />) : null}
+          <Circle cx={50} cy={50} r={26} fill="none" stroke={th.outline} strokeWidth={1.5} strokeOpacity={0.45} />
+          {/* pointer notch: a small outlined pill at the top of the face */}
+          <Rect x={46.5} y={19.5} width={7} height={11} rx={3.5} fill={off ? POP.inkMuted : POP.surface} stroke={th.outline} strokeWidth={2} />
         </>
       ) : null}
       {layer === 'top' ? (
-        <>
-          {rich ? (
-            <>
-              <Defs>
-                <LinearGradient id={`kl${kind}`} x1="0" y1="0" x2="0" y2="1">
-                  <Stop offset="0" stopColor="#fff" stopOpacity={0.1} />
-                  <Stop offset="0.55" stopColor="#fff" stopOpacity={0} />
-                  <Stop offset="1" stopColor="#000" stopOpacity={0.06} />
-                </LinearGradient>
-              </Defs>
-              <Circle cx={50} cy={50} r={R} fill={`url(#kl${kind})`} />
-            </>
-          ) : null}
-          <SvgText
-            x={50}
-            y={kind === 'stake' ? 57 : 54}
-            textAnchor="middle"
-            fontFamily="monospace"
-            fontWeight="700"
-            letterSpacing={kind === 'mode' ? 0.6 : 0}
-            fontSize={kind === 'stake' ? (label.length > 2 ? 18 : 21) : label.length > 5 ? 10 : 11}
-            fill={off ? 'rgba(245,245,245,0.35)' : th.stakeValue}
-          >
-            {label}
-          </SvgText>
-        </>
+        <SvgText
+          x={50}
+          y={kind === 'stake' ? 57.5 : 54}
+          textAnchor="middle"
+          fontFamily={POP_FONT.label}
+          letterSpacing={kind === 'mode' ? 0.4 : 0}
+          fontSize={kind === 'stake' ? (label.length > 2 ? 19 : 22) : label.length > 5 ? 10.5 : 11.5}
+          fill={off ? POP.inkMuted : th.stakeValue}
+        >
+          {label}
+        </SvgText>
       ) : null}
     </Svg>
   )
@@ -122,7 +98,7 @@ export function DetentDial<T>(props: DetentDialProps<T>) {
   const th = useConsoleTheme()
   const [failed3d, setFailed3d] = useState(false)
   const use3d = !!Knob3D && !failed3d && !lowData
-  const tone3d = off ? GREY : kind === 'mode' ? th.modeKnob : th.stakeKnob
+  const tone3d = off ? { top: POP.surfaceTint, side: POP.press } : kind === 'mode' ? th.modeKnob : th.stakeKnob
   const reduce = useReduceMotion()
   const p = useRef(props)
   const instant = useRef(false)
