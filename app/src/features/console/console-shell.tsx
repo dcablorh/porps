@@ -152,8 +152,8 @@ export const ConsoleShell = React.memo(function ConsoleShell({ g, lowData }: { g
         {/* a couple of sticker sparkles, slightly rotated, as decoration */}
         {rich ? (
           <>
-            <Path d={sparkle(fx + fw * 0.36, g.deckY + 9, 7)} fill={POP.sunburst} stroke={POP.outline} strokeWidth={1.5} transform={`rotate(6 ${fx + fw * 0.36} ${g.deckY + 9})`} />
-            <Path d={sparkle(fx + fw * 0.64, g.deckY + 11, 5)} fill={POP.pink} stroke={POP.outline} strokeWidth={1.5} transform={`rotate(-6 ${fx + fw * 0.64} ${g.deckY + 11})`} />
+            <Path d={sparkle(fx + fw * 0.29, g.deckY + 9, 7)} fill={POP.sunburst} stroke={POP.outline} strokeWidth={1.5} transform={`rotate(6 ${fx + fw * 0.29} ${g.deckY + 9})`} />
+            <Path d={sparkle(fx + fw * 0.71, g.deckY + 11, 5)} fill={POP.pink} stroke={POP.outline} strokeWidth={1.5} transform={`rotate(-6 ${fx + fw * 0.71} ${g.deckY + 11})`} />
           </>
         ) : null}
       </Svg>

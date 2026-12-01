@@ -27,15 +27,9 @@ export function DeckCaptions({ g }: { g: ConsoleGeometry }) {
       {text}
     </Text>
   )
-  // Above the round keys: below them the body bevel crosses the text.
-  const keyTop = g.menuKey.cy - g.menuKey.r - 12
-  return (
-    <>
-      {cap('UP / DOWN LEVER', g.lever.cx, g.lever.slotY + g.lever.slotH + 2, 110)}
-      {cap('MENU', g.menuKey.cx, keyTop, 56)}
-      {cap('SOUND', g.soundKey.cx, keyTop, 56)}
-    </>
-  )
+  // Pop Trade deck: the lever caption sits in the gap between the screen frame and the top of the lever track.
+  // ☰ and ♪ have no free room around their outlined wells; their glyphs, long-press tips and the tour name them.
+  return <>{cap('UP / DOWN LEVER', g.lever.cx, g.deckY - 3, 110)}</>
 }
 
 /* ---------------------------------------------------------------- hint strip */
