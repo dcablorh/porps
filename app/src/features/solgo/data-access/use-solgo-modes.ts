@@ -6,7 +6,7 @@ import {
   getOpenMoonshotInstructionAsync,
   getRevealLuckyInstruction,
 } from '@project/anchor'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet as useMobileWallet } from '../../session/use-player-wallet'
 import { createLuckySecret, luckyCommitment, type MoonshotLeverage } from './modes'
 import { SOL_USD_PUSH_FEED } from './pyth-push-feed'
 import { useSendInstructions } from './use-send-instruction'

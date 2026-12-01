@@ -13,6 +13,7 @@ import {
   MobileWalletProvider,
 } from '@wallet-ui/react-native-kit'
 import { NetworkProvider } from '../features/network/network-provider'
+import { SessionLayer } from '../features/session/session-ui'
 import { usePrefsState } from '../features/solgo/data-access/player-prefs'
 import { POP, setPopTheme, usePopTheme } from '../features/theme/pop-theme'
 
@@ -47,6 +48,7 @@ export default function Layout() {
           <MobileWalletProvider cluster={selectedNetwork} identity={identity}>
             <PopThemeRoot>
               <Slot />
+              <SessionLayer />
             </PopThemeRoot>
           </MobileWalletProvider>
         )}

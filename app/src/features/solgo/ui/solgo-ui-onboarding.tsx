@@ -2,11 +2,12 @@
  * Onboarding 1/3 connect · 2/3 18+ gate + play-money + loss limit · 3/3 how a round works + feel toggles.
  * Frames 01, 02, 01c. Presentational: the container passes connect() and finish().
  */
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { PlayerPrefs } from '../data-access/use-onboarding'
 import { Plate } from './solgo-ui-primitives'
+import { describeWalletError } from '../data-access/wallet-errors'
 
 export function Toggle({
   label,
@@ -100,6 +101,31 @@ export function OnboardingView({
 }) {
   const insets = useSafeAreaInsets()
   const [step, setStep] = useState(0)
+  const [connecting, setConnecting] = useState(false)
+  const [connectError, setConnectError] = useState<string | null>(null)
+  // Success path: as soon as the wallet authorizes (we are back in SOLGO with an account), move on
+  // to step 2 by itself, whichever path delivered the account.
+  const wasConnected = useRef(connected)
+  useEffect(() => {
+    if (connected && !wasConnected.current && step === 0) {
+      setConnecting(false)
+      setConnectError(null)
+      setStep(1)
+    }
+    wasConnected.current = connected
+  }, [connected, step])
+  const runConnect = () => {
+    if (connecting) return
+    setConnecting(true)
+    setConnectError(null)
+    onConnect()
+      .then(() => {
+        setConnectError(null)
+        setStep(1)
+      })
+      .catch((e) => setConnectError(describeWalletError(e)))
+      .finally(() => setConnecting(false))
+  }
   const [p, setP] = useState(initial)
   const set = (k: keyof PlayerPrefs) => (v: boolean | number) => setP((x) => ({ ...x, [k]: v }))
   const header = ['1 / 3 · CONNECT', '2 / 3 · PLAY SAFE', '3 / 3 · HOW A ROUND WORKS'][step]
@@ -135,15 +161,21 @@ export function OnboardingView({
             </Text>
           </Plate>
           <Press
-            label={connected ? 'Connected ✓ Next' : 'Connect wallet'}
-            onPress={async () =>
-              connected
-                ? setStep(1)
-                : onConnect()
-                    .then(() => setStep(1))
-                    .catch(() => undefined)
-            }
+            label={connected ? 'Connected ✓ Next' : connecting ? 'Waiting for wallet…' : connectError ? 'Retry connect' : 'Connect wallet'}
+            disabled={connecting}
+            onPress={() => (connected ? setStep(1) : runConnect())}
           />
+          {connecting ? (
+            <Text className="mt-3 text-center font-mono text-[12px] text-ink-black">
+              Approve SOLGO in your wallet. You come back here automatically. No request after 30s? We will let you retry.
+            </Text>
+          ) : null}
+          {connectError && !connected ? (
+            <View className="mt-3 rounded-2xl border-2 border-ink-black bg-bubblegum-pink p-3">
+              <Text className="font-ui text-[14px] font-extrabold text-ink-black">Wallet didn&apos;t connect</Text>
+              <Text className="mt-1 font-mono text-[12px] text-ink-black">{connectError}</Text>
+            </View>
+          ) : null}
           <Pressable onPress={() => setStep(1)} className="mt-4 items-center" accessibilityRole="button">
             <Text className="font-mono text-[12px] text-lcd-text underline">Look around first</Text>
           </Pressable>

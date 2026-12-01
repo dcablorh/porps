@@ -5,6 +5,7 @@
  *  - there is no keeper and no websocket (RUN_KEEPER is ignored here; the keeper runs on the box);
  *  - history/leaderboard are rebuilt from the program's on-chain events on demand, cached per warm instance
  *    for HISTORY_TTL_SECS (default 10s). Nothing is persisted.
+ *  - /byte/v1/* is the Byte arena game API (src/byte), configured by BYTE_* env vars.
  */
 import { Hono } from 'hono'
 import { handle } from 'hono/vercel'
@@ -12,6 +13,7 @@ import { config, loadSignerFromEnv, log } from './config'
 import { History } from './history'
 import { rpc } from './rpc'
 import { createServer } from './server'
+import { createByteRoutes } from './byte/routes'
 
 const TTL_MS = Number(process.env.HISTORY_TTL_SECS ?? 10) * 1000
 const history = new History()
@@ -45,6 +47,8 @@ async function getApp() {
     else if (p === '/health') void refresh() // never block the health check on chain reads
     await next()
   })
+  // SOLGO x Byte game API (docs/byte/SOLGO-byte-spec.md). Mounted first so its paths never hit the relayer.
+  outer.route('/', createByteRoutes())
   outer.route('/', inner)
   app = outer
   return outer

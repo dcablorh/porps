@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Linking, Text, View } from 'react-native'
-import { useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake } from '../../console/console-context'
+import { useConsoleHint, useConsoleLever, useConsoleLocked, useConsolePress, useConsoleStake, useInConsole } from '../../console/console-context'
 import { formatPlay, playToLamports } from '../data-access/play-units'
 import { rangeMultiplier, UPDOWN_MULTIPLIER } from '../data-access/pricing'
 import { RELAYER_URL } from '../data-access/relayer'
@@ -81,6 +81,18 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
   )
 
   const dirWord = lever === 'up' ? 'UP' : 'DOWN'
+  const inConsole = useInConsole()
+  // Hint strip (console): the round length in words.
+  const dur = duration.secs < 60 ? `${duration.secs} seconds` : `${duration.secs / 60} minute${duration.secs === 60 ? '' : 's'}`
+  useConsoleHint(
+    t
+      ? null
+      : kind === 'updown'
+        ? lever === 'neutral'
+          ? `Pull the lever UP or DOWN to predict SOL in ${dur}.`
+          : `You called ${dirWord} for ${dur}. Turn STAKE, then press CALL ${dirWord}.`
+        : `SOL must stay inside the band for ${dur}. Lever ▲ tighter · ▼ wider, then LOCK BAND.`,
+  )
   const pill = `${stakePlay} PLAY`
   useConsolePress(
     bet.busy
@@ -149,10 +161,12 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
             right={kind === 'updown' ? 'WIN PAYS' : 'STAYS INSIDE → PAYS'}
             rightBig={formatPlay(payout)}
           />
+          {inConsole ? null : (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
             <Text style={mono}>{kind === 'updown' ? `LEVER ${lever === 'up' ? '▲' : lever === 'down' ? '▼' : '·'} · DIAL ${stakePlay} · PRESS` : 'LEVER ▲ TIGHTER · ▼ WIDER'}</Text>
             <Text style={mono}>{`= ${(stakeLamports / 1e9).toFixed(3)} SOL`}</Text>
           </View>
+          )}
         </>
       )}
       {bet.fail ? <Text style={[mono, { color: L.red, marginTop: 8 }]}>{`${bet.fail.title} · ${bet.fail.detail}`.toUpperCase()}</Text> : null}

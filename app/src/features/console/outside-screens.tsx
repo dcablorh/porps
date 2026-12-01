@@ -12,6 +12,9 @@ import { Card, Pill, Segmented, Stage, Tag, TopBar } from '../solgo/modes/ui'
 import { SolgoPositions } from '../solgo/solgo-positions'
 import { PlaySettingsCard } from '../solgo/ui/solgo-ui-limit'
 import { reportWalletError } from '../solgo/data-access/wallet-errors'
+import { SessionCard } from '../session/session-ui'
+import { UpdateSettingsRow } from '../update/update-ui'
+import { connectWithTimeout } from '../solgo/data-access/wallet-request'
 
 const backToPlay = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -28,7 +31,7 @@ export function BetsScreen() {
 
 export function SettingsScreen() {
   const { account, connect, disconnect } = useMobileWallet()
-  const balance = useBalanceQuery()
+  const balance = useBalanceQuery(account?.address)
   const limit = useLossLimit()
   const prefs = usePrefsState().prefs
   return (
@@ -46,9 +49,11 @@ export function SettingsScreen() {
           </View>
         </View>
         <View style={{ marginTop: 12 }}>
-          <Pill label={account ? 'DISCONNECT WALLET' : 'CONNECT WALLET'} onPress={() => void (account ? disconnect() : connect()).catch((e) => reportWalletError(e, account ? 'disconnect' : 'connect'))} />
+          <Pill label={account ? 'DISCONNECT WALLET' : 'CONNECT WALLET'} onPress={() => void (account ? disconnect() : connectWithTimeout(() => connect())).catch((e) => reportWalletError(e, account ? 'disconnect' : 'connect'))} />
         </View>
       </Card>
+      <SessionCard />
+      <UpdateSettingsRow />
       <View style={{ alignItems: 'center' }}>
         <PlaySettingsCard
           used={limit.usedPlay}

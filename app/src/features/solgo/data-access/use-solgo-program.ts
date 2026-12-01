@@ -10,7 +10,7 @@ import {
   getSettlePositionInstructionAsync,
   SOLGO_PROGRAM_ADDRESS,
 } from '@project/anchor'
-import { useMobileWallet } from '@wallet-ui/react-native-kit'
+import { usePlayerWallet as useMobileWallet } from '../../session/use-player-wallet'
 import { rememberNonce, resolvePositionNonce } from './position-nonce'
 import { fetchPushFeedPrice, SOL_USD_PUSH_FEED } from './pyth-push-feed'
 import { useSendInstructions } from './use-send-instruction'

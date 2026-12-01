@@ -1,0 +1,6 @@
+{
+  "versionCode": 14,
+  "versionName": "0.14.0",
+  "apk": "https://solgo-web.vercel.app/solgo.apk",
+  "notes": "Refined Mobile Wallet Adapter connect flow. Install over the top."
+}

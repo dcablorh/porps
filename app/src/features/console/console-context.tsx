@@ -28,6 +28,8 @@ export interface Slots {
   lever: LeverCfg | null
   /** A tx is signing/confirming or a round is live: lever + stake lock (spec §2). */
   locked: { on: boolean } | null
+  /** Optional one-line instruction for the hint strip (falls back to the mode's default). */
+  hint: { text: string; tone?: 'warn' } | null
 }
 
 interface Ctx {
@@ -59,7 +61,7 @@ async function patchConsoleStore(patch: Stored) {
 export const rememberMode = (m: ConsoleModeKey) => patchConsoleStore({ lastMode: m })
 
 export function useConsoleProviderState() {
-  const [slots, setSlots] = useState<Slots>({ press: null, lever: null, locked: null })
+  const [slots, setSlots] = useState<Slots>({ press: null, lever: null, locked: null, hint: null })
   const owners = useRef<Partial<Record<keyof Slots, object>>>({})
   const [stakes, setStakes] = useState<Record<ConsoleModeKey, number>>({ ...DEFAULT_STAKE })
   useEffect(() => {
@@ -120,6 +122,8 @@ export const useConsolePress = (cfg: PressCfg | null) => useRegister('press', cf
 export const useConsoleLever = (cfg: LeverCfg | null) => useRegister('lever', cfg)
 /** Lock lever + stake while signing or while a round is live. */
 export const useConsoleLocked = (on: boolean) => useRegister('locked', on ? { on: true } : null)
+/** Override the instruction line under the screen (e.g. with the round length). */
+export const useConsoleHint = (text: string | null, tone?: 'warn') => useRegister('hint', text ? { text, tone } : null)
 
 /**
  * Stake for a mode: the StakeDial value inside the console (remembered per mode),
