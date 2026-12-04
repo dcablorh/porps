@@ -38,8 +38,8 @@ const MODES = [
 ] as const
 
 const STEPS = [
-  { n: '1', title: 'Pick a game and a clock', body: 'Turn the mode knob. Rounds run from 30 seconds to 15 minutes.', bg: 'bg-lcd-yellow' },
-  { n: '2', title: 'Make the call', body: 'Flip the lever, dial a stake and see the exact payout before you press.', bg: 'bg-lcd-green' },
+  { n: '1', title: 'Pick a game and a clock', body: 'Press HOME to choose. Rounds run from 30 seconds to 15 minutes.', bg: 'bg-lcd-yellow' },
+  { n: '2', title: 'Make the call', body: 'Press ▲ or ▼, roll your stake and see the exact payout before you confirm.', bg: 'bg-lcd-green' },
   { n: '3', title: 'Pyth settles it', body: 'The oracle price at expiry decides. A keeper settles for you, on-chain.', bg: 'bg-lcd-pink' },
 ] as const
 
@@ -168,6 +168,8 @@ export function SolgoWebHome() {
   const reduce = useReduceMotion()
   const { width } = useWindowDimensions()
   const wide = width >= 900
+  // the device render is 590×1246; size it explicitly (the animated wrapper does not take size classes)
+  const deviceW = wide ? 340 : Math.min(320, width - 96)
   const rows = board.data?.rows.slice(0, 10) ?? []
   const live = price.data?.price
 
@@ -259,8 +261,10 @@ export function SolgoWebHome() {
             </View>
 
             <Animated.View
-              className={wide ? 'w-[360px]' : 'mt-10 w-full max-w-[340px] self-center'}
               style={{
+                width: deviceW,
+                alignSelf: 'center',
+                marginTop: wide ? 0 : 40,
                 opacity: card,
                 transform: [
                   { rotate: card.interpolate({ inputRange: [0, 1], outputRange: ['10deg', '4deg'] }) },
@@ -271,8 +275,8 @@ export function SolgoWebHome() {
               <Image
                 source={DEVICES[prefs.shell === 'smoked' ? 'smoked' : 'orange']}
                 accessibilityLabel="The SOLGO handheld showing a won call"
-                resizeMode="cover"
-                style={{ width: '100%', aspectRatio: 590 / 1246, borderRadius: 28 }}
+                resizeMode="contain"
+                style={{ width: deviceW, height: Math.round((deviceW * 1246) / 590), borderRadius: 28 }}
               />
             </Animated.View>
           </View>
@@ -302,8 +306,8 @@ export function SolgoWebHome() {
           }}
           className="mt-14 rounded-[32px] border border-lcd-line bg-lcd-panel2 p-6 md:p-10"
         >
-          <SectionTitle kicker="Five games, one console" title="Turn the knob, pick a game" />
-          <View className="flex-row flex-wrap justify-between">
+          <SectionTitle kicker="Five games, one console" title="Press HOME, pick a game" />
+          <View className="flex-row flex-wrap" style={{ columnGap: '2.75%' }}>
             {MODES.map((m, i) => (
               <Rise key={m.name} at={modeAt[i]} style={{ width: wide ? '31.5%' : '100%', marginBottom: 16 }}>
                 <View className="rounded-[22px] bg-lcd-panel p-6" style={{ minHeight: 170, borderWidth: 1.5, borderColor: m.bg }}>

@@ -150,7 +150,7 @@ export function HelpSheet({ mode, visible, onClose, onReplay }: { mode: ConsoleM
         </View>
       ))}
       <Text style={[s.sheetStep, { marginTop: 14 }]}>Start a session to sign once and trade without popups. It begins after you connect, or from Menu → Settings.</Text>
-      <Text style={[s.sheetStep, { marginTop: 8, opacity: 0.75 }]}>Tip: long-press any key, dial, the lever or the session pill to see what it does.</Text>
+      <Text style={[s.sheetStep, { marginTop: 8, opacity: 0.75 }]}>Tip: long-press any key, the wheel or the session pill to see what it does.</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         <Pressable onPress={onReplay} accessibilityRole="button" testID="help-replay" style={[s.sheetBtn, { backgroundColor: L.panel }]}>
           <Text style={s.sheetBtnText}>REPLAY TOUR</Text>

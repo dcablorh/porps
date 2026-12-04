@@ -80,7 +80,7 @@ export function SettingsScreen() {
           />
         </View>
       </Card>
-      <Toggle label="Sound effects" sub="Key clicks, knob ticks and the win chime." value={prefs.sounds} onPress={() => updatePrefs({ sounds: !prefs.sounds })} />
+      <Toggle label="Sound effects" sub="Key clicks, wheel ticks and the win chime." value={prefs.sounds} onPress={() => updatePrefs({ sounds: !prefs.sounds })} />
       <Toggle label="Low data" sub="A flat deck with no textures or springs. Good on mobile data." value={prefs.lowData} onPress={() => updatePrefs({ lowData: !prefs.lowData })} />
       <View style={{ marginTop: 16, backgroundColor: L.panel2, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 20 }}>
         <Text style={{ fontFamily: F.body, fontSize: 14, lineHeight: 20, color: L.text }}>
