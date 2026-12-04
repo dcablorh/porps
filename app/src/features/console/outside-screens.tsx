@@ -65,37 +65,45 @@ export function SettingsScreen() {
           onHaptics={(v) => updatePrefs({ haptics: v })}
         />
       </View>
-      {/* Pop Trade theme: Daylight (peach) or Night market (aubergine); the whole app re-draws on change. */}
+      {/* Device shell finish: frosted orange or smoked clear; the whole app re-draws on change. */}
       <Card style={{ marginTop: 12 }}>
-        <Tag>Theme</Tag>
+        <Tag>Shell</Tag>
         <View style={{ marginTop: 8 }}>
           <Segmented
             dark={false}
-            value={prefs.night ? 'night' : 'day'}
-            onChange={(v) => updatePrefs({ night: v === 'night' })}
+            value={prefs.shell === 'smoked' ? 'smoked' : 'orange'}
+            onChange={(v) => updatePrefs({ shell: v })}
             items={[
-              { key: 'day', label: 'DAYLIGHT' },
-              { key: 'night', label: 'NIGHT' },
+              { key: 'orange', label: 'ORANGE' },
+              { key: 'smoked', label: 'SMOKED' },
             ]}
           />
         </View>
       </Card>
-      <Pressable accessibilityRole="switch" accessibilityState={{ checked: prefs.lowData }} onPress={() => updatePrefs({ lowData: !prefs.lowData })} style={{ marginTop: 12 }}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <Tag>Low data</Tag>
-            <Text style={{ fontFamily: F.body, fontSize: 14, color: L.dim, marginTop: 2 }}>A flat deck with no stickers or springs. Good on mobile data.</Text>
-          </View>
-          <View style={{ width: 56, height: 32, borderRadius: 16, borderWidth: 2, borderColor: L.line, backgroundColor: prefs.lowData ? L.brand : L.panel2, padding: 2, alignItems: prefs.lowData ? 'flex-end' : 'flex-start' }}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: L.line, backgroundColor: prefs.lowData ? '#ffffff' : L.panel }} />
-          </View>
-        </Card>
-      </Pressable>
+      <Toggle label="Sound effects" sub="Key clicks, knob ticks and the win chime." value={prefs.sounds} onPress={() => updatePrefs({ sounds: !prefs.sounds })} />
+      <Toggle label="Low data" sub="A flat deck with no textures or springs. Good on mobile data." value={prefs.lowData} onPress={() => updatePrefs({ lowData: !prefs.lowData })} />
       <View style={{ marginTop: 16, backgroundColor: L.panel2, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 20 }}>
         <Text style={{ fontFamily: F.body, fontSize: 14, lineHeight: 20, color: L.text }}>
           {`PLAY credits live on Solana devnet. They have no cash value and you must be 18+. ${RELAYER_URL ? 'Network fees are on us, and bets settle by themselves at expiry.' : 'Settle your bets from My bets after expiry.'}`}
         </Text>
       </View>
     </Stage>
+  )
+}
+
+/** One settings row with a switch on the right. */
+function Toggle({ label, sub, value, onPress }: { label: string; sub: string; value: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={onPress} style={{ marginTop: 12 }}>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flex: 1, paddingRight: 12 }}>
+          <Tag>{label}</Tag>
+          <Text style={{ fontFamily: F.body, fontSize: 14, color: L.dim, marginTop: 2 }}>{sub}</Text>
+        </View>
+        <View style={{ width: 52, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: value ? L.brand : L.line, backgroundColor: value ? L.brand : L.panel2, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
+          <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: value ? L.onBrand : L.dim }} />
+        </View>
+      </Card>
+    </Pressable>
   )
 }

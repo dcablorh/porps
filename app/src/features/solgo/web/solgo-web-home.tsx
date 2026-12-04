@@ -1,6 +1,7 @@
 /**
- * Desktop-web landing for SOLGO, in Pop Trade (DESIGN.md) with a little motion: the hero coins stamp in, the live-price
- * card settles onto the page, a sticker ticker scrolls under the hero, and the mode and step cards rise in one by one.
+ * Desktop-web landing for SOLGO in the neon handheld style: dark glass panels, glowing type, the real device (a render
+ * of the app's own win screen, orange or smoked) floating beside the headline with a live-price card, a ticker, and the
+ * mode and step cards rising in one by one.
  * All motion uses transforms and opacity (native driver) and is skipped when the player has reduce-motion on.
  *
  * Wallet signing uses the Solana Mobile Wallet Adapter, which only exists on Android, so the web page is read-only on
@@ -9,8 +10,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, Linking, Pressable, ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
-import Svg, { Path } from 'react-native-svg'
+import { Animated, Easing, Image, Linking, Pressable, ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native'
 import { useReduceMotion } from '../../console/motion'
 import { updatePrefs, usePrefsState } from '../data-access/player-prefs'
 import { RELAYER_URL } from '../data-access/relayer'
@@ -19,20 +19,22 @@ import { useWebLeaderboard } from '../data-access/use-web-leaderboard'
 import { formatPlay } from '../modes/units'
 import { DigitRoll } from '../ui/solgo-ui-motion'
 import { Skeleton } from '../ui/solgo-ui-states'
-import { POP } from '../../theme/pop-theme'
+import { glow, POP } from '../../theme/pop-theme'
+import { SynthGrid } from '../../console/console-screens'
 
 const APK_URL = process.env.EXPO_PUBLIC_APK_URL || 'https://solgo-web.vercel.app/solgo.apk'
 const REPO_URL = process.env.EXPO_PUBLIC_REPO_URL
 const short = (w: string) => `${w.slice(0, 4)}…${w.slice(-4)}`
 
-const EDGE = 'border-2 border-lcd-line border-b-[5px] border-b-[#1c1c1c] active:translate-y-[3px] active:border-b-2'
+const EDGE = 'border-b-[5px] active:translate-y-[3px] active:border-b-2'
+const DEVICES = { orange: require('../../../../assets/brand/device-orange.jpg'), smoked: require('../../../../assets/brand/device-smoked.jpg') }
 
 const MODES = [
-  { name: 'Up / Down', line: 'Call whether SOL finishes above or below the strike.', chip: 'up to 1.90×', bg: 'bg-lcd-green' },
-  { name: 'Range', line: 'Bet the price stays inside a band you set. Tighter band, bigger pay.', chip: 'you pick the band', bg: 'bg-lcd-sky' },
-  { name: 'Lucky', line: 'Spin a provably fair wheel for a strike and a multiplier.', chip: 'commit · reveal', bg: 'bg-lcd-pink' },
-  { name: 'Moonshot', line: 'Go long or short at 2 to 25×, with hard payout caps.', chip: 'capped at 10×', bg: 'bg-lcd-orange' },
-  { name: 'Arcade', line: 'Two quick skill games. No stake, just points and badges.', chip: 'just for fun', bg: 'bg-lcd-mint' },
+  { name: 'Up / Down', line: 'Call whether SOL finishes above or below the strike.', chip: 'up to 1.90×', bg: POP.lime },
+  { name: 'Range', line: 'Bet the price stays inside a band you set. Tighter band, bigger pay.', chip: 'you pick the band', bg: POP.sky },
+  { name: 'Lucky', line: 'Spin a provably fair wheel for a strike and a multiplier.', chip: 'commit · reveal', bg: POP.pink },
+  { name: 'Moonshot', line: 'Go long or short at 2 to 25×, with hard payout caps.', chip: 'capped at 10×', bg: POP.tangerine },
+  { name: 'Arcade', line: 'Two quick skill games. No stake, just points and badges.', chip: 'just for fun', bg: POP.mint },
 ] as const
 
 const STEPS = [
@@ -102,14 +104,14 @@ function Ticker({ reduce }: { reduce: boolean }) {
   const copy = (key: string) => (
     <View key={key} onLayout={key === 'a' ? (e) => setW(e.nativeEvent.layout.width) : undefined} style={{ flexDirection: 'row', gap: 12, paddingRight: 12 }}>
       {TICKER.map((t, i) => (
-        <View key={`${key}${i}`} className={`rounded-full border-2 border-lcd-line px-4 py-2 ${i % 3 === 0 ? 'bg-lcd-green' : i % 3 === 1 ? 'bg-lcd-yellow' : 'bg-lcd-pink'}`}>
-          <Text className="font-mono text-[14px] uppercase tracking-[0.04em] text-lcd-ink">{t}</Text>
+        <View key={`${key}${i}`} className="rounded-[6px] px-4 py-1" style={{ borderWidth: 1, borderColor: i % 3 === 0 ? POP.lime : i % 3 === 1 ? POP.sunburst : POP.pink }}>
+          <Text className="font-mono text-[14px] uppercase tracking-[0.04em]" style={{ color: i % 3 === 0 ? POP.lime : i % 3 === 1 ? POP.sunburst : POP.pink }}>{t}</Text>
         </View>
       ))}
     </View>
   )
   return (
-    <View className="overflow-hidden rounded-full border-2 border-lcd-line bg-lcd-panel py-3" accessibilityElementsHidden>
+    <View className="overflow-hidden rounded-[14px] border border-lcd-line bg-lcd-panel py-3" accessibilityElementsHidden>
       <Animated.View style={{ flexDirection: 'row', transform: [{ translateX: x }] }}>
         {copy('a')}
         {copy('b')}
@@ -120,10 +122,10 @@ function Ticker({ reduce }: { reduce: boolean }) {
 
 /** Sticker pill button: outline + hard press edge. Primary = brand; on the brand slab use `bright`. */
 function Button({ label, onPress, tone = 'brand', role = 'link' }: { label: string; onPress: () => void; tone?: 'brand' | 'bright' | 'ghost'; role?: 'link' | 'button' }) {
-  const fill = tone === 'brand' ? 'bg-lcd-blue' : tone === 'bright' ? 'bg-lcd-yellow' : 'bg-lcd-panel'
-  const text = tone === 'brand' ? 'text-on-brand' : 'text-lcd-ink'
+  const fill = tone === 'ghost' ? 'bg-lcd-panel2 border-b-black' : 'bg-[#ff3b41] border-b-[#b3151c]'
+  const text = tone === 'ghost' ? 'text-lcd-text' : 'text-white'
   return (
-    <Pressable onPress={onPress} accessibilityRole={role} className={`items-center rounded-full px-7 py-4 ${fill} ${EDGE}`}>
+    <Pressable onPress={onPress} accessibilityRole={role} className={`items-center rounded-[14px] px-7 py-4 ${fill} ${EDGE}`}>
       <Text className={`font-mono text-[14px] uppercase tracking-[0.06em] ${text}`}>{label}</Text>
     </Pressable>
   )
@@ -149,25 +151,6 @@ function Coin({ size, fill, label, rotate = 0 }: { size: number; fill: string; l
   )
 }
 
-/** A coin that stamps in: drops from above with a small overshoot, after a delay. */
-function StampCoin({ at, ...coin }: { at: Animated.Value; size: number; fill: string; label: string; rotate?: number }) {
-  return (
-    <Animated.View style={{ opacity: at, transform: [{ translateY: at.interpolate({ inputRange: [0, 1], outputRange: [-36, 0] }) }, { scale: at.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
-      <Coin {...coin} />
-    </Animated.View>
-  )
-}
-
-function Sparkle({ size, fill, rotate = 0 }: { size: number; fill: string; rotate?: number }) {
-  const r = size / 2
-  const d = `M${r} 1 Q${r * 1.18} ${r * 0.82} ${size - 1} ${r} Q${r * 1.18} ${r * 1.18} ${r} ${size - 1} Q${r * 0.82} ${r * 1.18} 1 ${r} Q${r * 0.82} ${r * 0.82} ${r} 1Z`
-  return (
-    <Svg width={size} height={size} style={{ transform: [{ rotate: `${rotate}deg` }] }}>
-      <Path d={d} fill={fill} stroke={POP.outline} strokeWidth={2} strokeLinejoin="round" />
-    </Svg>
-  )
-}
-
 function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
   return (
     <View className="mb-6">
@@ -189,10 +172,6 @@ export function SolgoWebHome() {
   const live = price.data?.price
 
   // hero entrances: coins stamp in one after another, then the price card settles
-  const coinA = useEntrance(120)
-  const coinB = useEntrance(220)
-  const coinC = useEntrance(320)
-  const spark = useEntrance(420)
   const card = useEntrance(260)
   const heroLine = useEntrance(60)
   const modeAt = [useEntrance(200), useEntrance(280), useEntrance(360), useEntrance(440), useEntrance(520)]
@@ -209,7 +188,7 @@ export function SolgoWebHome() {
         {/* nav: pills on a surface strip */}
         <View className="flex-row items-center justify-between rounded-full border-2 border-lcd-line bg-lcd-panel px-3 py-2">
           <View className="flex-row items-center gap-2 pl-1">
-            <Coin size={34} fill={POP.sunburst} label="S" />
+            <Coin size={32} fill={POP.sunburst} label="S" />
             <Text className="font-display text-[22px] text-lcd-text">SOLGO</Text>
           </View>
           {wide ? (
@@ -227,77 +206,74 @@ export function SolgoWebHome() {
           ) : null}
           <View className="flex-row items-center gap-2">
             <Pressable
-              onPress={() => updatePrefs({ night: !prefs.night })}
+              onPress={() => updatePrefs({ shell: prefs.shell === 'smoked' ? 'orange' : 'smoked' })}
               accessibilityRole="switch"
-              accessibilityState={{ checked: !!prefs.night }}
-              accessibilityLabel="Night theme"
+              accessibilityState={{ checked: prefs.shell === 'smoked' }}
+              accessibilityLabel="Smoked shell"
               className="rounded-full border-2 border-lcd-line bg-lcd-panel2 px-3 py-2"
             >
-              <Text className="font-mono text-[12px] uppercase tracking-[0.04em] text-lcd-text">{prefs.night ? 'Daylight' : 'Night'}</Text>
+              <Text className="font-mono text-[12px] uppercase tracking-[0.04em] text-lcd-text">{prefs.shell === 'smoked' ? 'Orange' : 'Smoked'}</Text>
             </Pressable>
-            <Pressable onPress={getApp} accessibilityRole="link" className={`rounded-full bg-lcd-blue px-4 py-2 ${EDGE}`}>
-              <Text className="font-mono text-[12px] uppercase tracking-[0.04em] text-on-brand">Get the app</Text>
+            <Pressable onPress={getApp} accessibilityRole="link" className={`rounded-[10px] bg-[#ff3b41] border-b-[#b3151c] px-4 py-2 ${EDGE}`}>
+              <Text className="font-mono text-[12px] uppercase tracking-[0.04em] text-white">Get the app</Text>
             </Pressable>
           </View>
         </View>
 
-        {/* hero slab: brand, radius-lg, headline + stamped coin cluster + live price card */}
-        <View className={`mt-6 overflow-hidden rounded-[40px] border-2 border-lcd-line bg-lcd-blue p-8 ${wide ? 'flex-row items-center gap-10 p-14' : ''}`}>
-          <View className={wide ? 'flex-1' : ''}>
-            <Chip bg="bg-lcd-yellow" ink>
-              Play credits · Solana devnet
-            </Chip>
-            <Rise at={heroLine}>
-              <Text className={`mt-5 font-display uppercase text-on-brand ${wide ? 'text-[88px] leading-[0.9]' : 'text-[54px] leading-[0.92]'}`}>Call the next tick.</Text>
-            </Rise>
-            <Rise at={heroLine} style={{ marginTop: 20 }}>
-              <Text className="max-w-[520px] font-ui text-[18px] leading-[26px] text-on-brand">
-                A pocket price game for Solana Seeker. Pick a call, dial a stake, and let a live Pyth price decide the round in seconds.
-              </Text>
-            </Rise>
-            <View className="mt-8 flex-row flex-wrap gap-3">
-              <Button label={APK_URL ? 'Download for Android' : 'Get it on Android'} tone="bright" onPress={getApp} />
-              {REPO_URL ? <Button label="View the source" tone="ghost" onPress={() => Linking.openURL(REPO_URL)} /> : null}
-            </View>
+        {/* hero: glowing headline beside the device itself, with a live-price card and a synthwave floor */}
+        <View className="mt-6 overflow-hidden rounded-[32px] border border-lcd-line bg-lcd-panel">
+          <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+            <SynthGrid height={220} opacity={0.28} fade={POP.surface} />
           </View>
-
-          <View className={`${wide ? 'w-[400px]' : 'mt-10'} items-center`}>
-            <View className="flex-row items-end gap-2">
-              <StampCoin at={coinA} size={58} fill={POP.lime} label="▲" rotate={-8} />
-              <StampCoin at={coinB} size={74} fill={POP.sunburst} label="P" rotate={6} />
-              <StampCoin at={coinC} size={50} fill={POP.pink} label="▼" rotate={-4} />
-              <Animated.View style={{ opacity: spark, transform: [{ scale: spark }] }}>
-                <Sparkle size={30} fill={POP.sky} rotate={8} />
-              </Animated.View>
+          <View className={`p-8 ${wide ? 'flex-row items-center gap-10 p-14' : ''}`}>
+            <View className={wide ? 'flex-1' : ''}>
+              <Chip bg="bg-lcd-yellow" ink>
+                Play credits · Solana devnet
+              </Chip>
+              <Rise at={heroLine}>
+                <Text className={`mt-5 font-display uppercase text-lcd-text ${wide ? 'text-[84px] leading-[0.95]' : 'text-[52px] leading-[1]'}`}>Call the</Text>
+                <Text className={`font-display uppercase text-lcd-green ${wide ? 'text-[84px] leading-[0.95]' : 'text-[52px] leading-[1]'}`} style={glow('rgba(61,255,154,0.7)', 24)}>
+                  next tick.
+                </Text>
+              </Rise>
+              <Rise at={heroLine} style={{ marginTop: 20 }}>
+                <Text className="max-w-[480px] font-ui text-[18px] leading-[27px] text-lcd-dim">
+                  A pocket price game for Solana Seeker. Press ▲ or ▼, roll your stake, and let a live Pyth price decide the round in seconds.
+                </Text>
+              </Rise>
+              <View className="mt-8 flex-row flex-wrap gap-3">
+                <Button label={APK_URL ? 'Download for Android' : 'Get it on Android'} onPress={getApp} />
+                {REPO_URL ? <Button label="View the source" tone="ghost" onPress={() => Linking.openURL(REPO_URL)} /> : null}
+              </View>
+              <View className="mt-8 self-start rounded-[18px] border border-lcd-line bg-lcd px-5 py-4">
+                <View className="flex-row items-center gap-2">
+                  <View className={`h-2 w-2 rounded-full ${price.isError ? 'bg-lcd-red' : 'bg-lcd-green'}`} />
+                  <Text className="font-mono text-[12px] uppercase tracking-[0.08em] text-lcd-dim">{price.isError ? 'Price offline' : 'SOL / USD · Pyth · live'}</Text>
+                </View>
+                {price.isLoading ? (
+                  <Skeleton className="mt-2 h-[44px] w-44" />
+                ) : (
+                  <DigitRoll value={live ? `$${live.toFixed(2)}` : '···'} className="mt-1 font-mono text-[40px] leading-[46px] text-lcd-text" />
+                )}
+              </View>
             </View>
+
             <Animated.View
-              className="-mt-2 w-full max-w-[360px] rounded-[28px] border-2 border-lcd-line bg-lcd-panel p-6"
+              className={wide ? 'w-[360px]' : 'mt-10 w-full max-w-[340px] self-center'}
               style={{
                 opacity: card,
                 transform: [
-                  { rotate: card.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '-2deg'] }) },
-                  { translateY: card.interpolate({ inputRange: [0, 1], outputRange: [40, 0] }) },
+                  { rotate: card.interpolate({ inputRange: [0, 1], outputRange: ['10deg', '4deg'] }) },
+                  { translateY: card.interpolate({ inputRange: [0, 1], outputRange: [60, 0] }) },
                 ],
               }}
             >
-              <View className="flex-row items-center justify-between">
-                <Text className="font-mono text-[12px] uppercase tracking-[0.06em] text-lcd-dim">SOL / USD · Pyth</Text>
-                <View className={`flex-row items-center gap-1.5 rounded-full border-2 border-lcd-line px-2 py-0.5 ${price.isError ? 'bg-lcd-red' : 'bg-lcd-green'}`}>
-                  <View className="h-2 w-2 rounded-full bg-lcd-ink" />
-                  <Text className="font-mono text-[11px] uppercase text-lcd-ink">{price.isError ? 'offline' : 'live'}</Text>
-                </View>
-              </View>
-              {price.isLoading ? (
-                <Skeleton className="mt-3 h-[56px] w-48" />
-              ) : (
-                <DigitRoll value={live ? `$${live.toFixed(2)}` : '···'} className="mt-2 font-mono text-[56px] leading-[60px] text-lcd-text" />
-              )}
-              <View className="mt-4 flex-row flex-wrap gap-2">
-                <Chip bg="bg-lcd-green" ink>
-                  ▲ Up pays 1.90×
-                </Chip>
-                <Chip bg="bg-lcd-panel2">30s · 60s · 5m</Chip>
-              </View>
+              <Image
+                source={DEVICES[prefs.shell === 'smoked' ? 'smoked' : 'orange']}
+                accessibilityLabel="The SOLGO handheld showing a won call"
+                resizeMode="cover"
+                style={{ width: '100%', aspectRatio: 590 / 1246, borderRadius: 28 }}
+              />
             </Animated.View>
           </View>
         </View>
@@ -324,20 +300,24 @@ export function SolgoWebHome() {
           onLayout={(e) => {
             anchors.current.modes = e.nativeEvent.layout.y
           }}
-          className="mt-14 rounded-[40px] border-2 border-lcd-line bg-lcd-panel2 p-6 md:p-10"
+          className="mt-14 rounded-[32px] border border-lcd-line bg-lcd-panel2 p-6 md:p-10"
         >
           <SectionTitle kicker="Five games, one console" title="Turn the knob, pick a game" />
           <View className="flex-row flex-wrap justify-between">
             {MODES.map((m, i) => (
               <Rise key={m.name} at={modeAt[i]} style={{ width: wide ? '31.5%' : '100%', marginBottom: 16 }}>
-                <View className={`rounded-[28px] border-2 border-lcd-line p-6 ${m.bg}`} style={{ minHeight: 170 }}>
+                <View className="rounded-[22px] bg-lcd-panel p-6" style={{ minHeight: 170, borderWidth: 1.5, borderColor: m.bg }}>
                   <View className="flex-row items-start justify-between">
-                    <Text className="font-display text-[30px] uppercase leading-[1] text-lcd-ink">{m.name}</Text>
-                    <Coin size={40} fill={POP.surface} label={String(i + 1)} rotate={i % 2 ? 6 : -6} />
+                    <Text className="font-display text-[28px] uppercase leading-[1]" style={[{ color: m.bg }, glow(m.bg, 12)]}>
+                      {m.name}
+                    </Text>
+                    <Text className="font-mono text-[14px] text-lcd-dim">{`0${i + 1}`}</Text>
                   </View>
-                  <Text className="mt-3 font-ui text-[16px] leading-[23px] text-lcd-ink">{m.line}</Text>
-                  <View className="mt-4 self-start rounded-full border-2 border-lcd-line bg-white px-3 py-1">
-                    <Text className="font-mono text-[12px] uppercase tracking-[0.04em] text-lcd-ink">{m.chip}</Text>
+                  <Text className="mt-3 font-ui text-[16px] leading-[23px] text-lcd-text">{m.line}</Text>
+                  <View className="mt-4 self-start rounded-[6px] px-3 py-1" style={{ borderWidth: 1, borderColor: m.bg }}>
+                    <Text className="font-mono text-[12px] uppercase tracking-[0.04em]" style={{ color: m.bg }}>
+                      {m.chip}
+                    </Text>
                   </View>
                 </View>
               </Rise>
@@ -356,7 +336,7 @@ export function SolgoWebHome() {
           <View className={wide ? 'flex-row gap-4' : 'gap-4'}>
             {STEPS.map((s, i) => (
               <Rise key={s.n} at={stepAt[i]} style={{ flex: 1 }}>
-                <View className="rounded-[28px] border-2 border-lcd-line bg-lcd-panel p-6">
+                <View className="rounded-[22px] border border-lcd-line bg-lcd-panel p-6">
                   <View className={`h-14 w-14 items-center justify-center rounded-full border-2 border-lcd-line ${s.bg}`}>
                     <Text className="font-display text-[26px] text-lcd-ink">{s.n}</Text>
                   </View>
@@ -376,7 +356,7 @@ export function SolgoWebHome() {
           className="mt-14"
         >
           <SectionTitle kicker="Harmattan season · top 10 · net PLAY" title="Ghana ranks" />
-          <View className="rounded-[28px] border-2 border-lcd-line bg-lcd-panel px-6 py-2">
+          <View className="rounded-[22px] border border-lcd-line bg-lcd-panel px-6 py-2">
             {board.isLoading ? (
               <Text className="py-5 font-ui text-[16px] text-lcd-dim">Reading the ledger…</Text>
             ) : board.isError ? (
@@ -387,8 +367,8 @@ export function SolgoWebHome() {
               rows.map((r, i) => {
                 const up = r.netLamports >= 0n
                 return (
-                  <View key={r.wallet} className={`flex-row items-center gap-4 py-3 ${i ? 'border-t-2 border-dashed border-lcd-line' : ''}`}>
-                    <Coin size={40} fill={i === 0 ? POP.sunburst : i === 1 ? POP.sky : i === 2 ? POP.pink : POP.surfaceTint} label={String(i + 1)} />
+                  <View key={r.wallet} className={`flex-row items-center gap-4 py-3 ${i ? 'border-t border-dashed border-lcd-line' : ''}`}>
+                    <Coin size={40} fill={i === 0 ? POP.sunburst : i === 1 ? POP.sky : i === 2 ? POP.pink : POP.inkMuted} label={String(i + 1)} />
                     <View className="flex-1">
                       <Text className="font-mono text-[16px] text-lcd-text">{short(r.wallet)}</Text>
                       <Text className="font-ui text-[14px] text-lcd-dim">
@@ -407,7 +387,7 @@ export function SolgoWebHome() {
         </View>
 
         {/* play safe: plain, no jokes */}
-        <View className={`mt-14 rounded-[40px] border-2 border-lcd-line bg-lcd-panel p-8 ${wide ? 'flex-row items-center gap-10' : ''}`}>
+        <View className={`mt-14 rounded-[32px] border border-lcd-line bg-lcd-panel p-8 ${wide ? 'flex-row items-center gap-10' : ''}`}>
           <View className={wide ? 'flex-1' : ''}>
             <Text className="font-display text-[40px] uppercase leading-[1] text-lcd-text">Play money. Grown-ups only.</Text>
             <Text className="mt-3 font-ui text-[16px] leading-[24px] text-lcd-dim">
@@ -428,14 +408,12 @@ export function SolgoWebHome() {
           onLayout={(e) => {
             anchors.current.get = e.nativeEvent.layout.y
           }}
-          className="mt-14 items-center rounded-[40px] border-2 border-lcd-line bg-lcd-yellow p-10"
+          className="mt-14 items-center overflow-hidden rounded-[32px] border border-lcd-yellow bg-lcd-panel p-10"
         >
-          <View className="flex-row gap-2">
-            <Sparkle size={28} fill={POP.pink} rotate={-6} />
-            <Sparkle size={22} fill={POP.sky} rotate={6} />
-          </View>
-          <Text className={`mt-3 text-center font-display uppercase text-lcd-ink ${wide ? 'text-[64px] leading-[0.95]' : 'text-[40px] leading-[1]'}`}>Get SOLGO on Android</Text>
-          <Text className="mt-3 max-w-[560px] text-center font-ui text-[16px] leading-[24px] text-lcd-ink">
+          <Text className={`mt-1 text-center font-display uppercase text-lcd-yellow ${wide ? 'text-[60px] leading-[1]' : 'text-[38px] leading-[1.05]'}`} style={glow('rgba(255,210,58,0.55)', 18)}>
+            Get SOLGO on Android
+          </Text>
+          <Text className="mt-3 max-w-[560px] text-center font-ui text-[16px] leading-[24px] text-lcd-dim">
             Placing a call needs the app on a Seeker or any Android phone with a Solana wallet set to devnet. Desktop can watch the market and the ranks.
           </Text>
           <View className="mt-6 flex-row flex-wrap justify-center gap-3">

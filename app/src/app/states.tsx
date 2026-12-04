@@ -5,9 +5,10 @@
  */
 import { Redirect, useLocalSearchParams } from 'expo-router'
 import type { ReactNode } from 'react'
-import { ScrollView, Text, View } from 'react-native'
+import { Animated, ScrollView, Text, View } from 'react-native'
 import { CONSOLE_PREVIEW, LossLimitLock } from '../features/console/console-gate'
 import { ConsoleMenu } from '../features/console/console-menu'
+import { ResultScreen } from '../features/console/console-screens'
 import { L } from '../features/solgo/modes/tokens'
 import { ComingSoonCard } from '../features/solgo/ui/solgo-ui-coming-soon'
 import { LimitMeter } from '../features/solgo/ui/solgo-ui-limit'
@@ -16,17 +17,20 @@ import { Banner, EmptyBets, Skeleton, TxFailedSheet, WalletRejectedSheet } from 
 import { SolgoWebHome } from '../features/solgo/web/solgo-web-home'
 
 const noop = () => undefined
+const still = new Animated.Value(1)
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: L.screen }} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Text style={{ fontFamily: 'Nunito_900Black', fontSize: 12, letterSpacing: 0.6, color: L.dim }}>{title}</Text>
+      <Text style={{ fontFamily: 'ChakraPetch_600SemiBold', fontSize: 12, letterSpacing: 0.6, color: L.dim }}>{title}</Text>
       {children}
     </ScrollView>
   )
 }
 
 const STATES: Record<string, () => ReactNode> = {
+  'result-win': () => <ResultScreen result={{ won: true, net: '+45 PLAY', streak: 1 }} anim={still} onDismiss={noop} />,
+  'result-loss': () => <ResultScreen result={{ won: false, net: '−50 PLAY', streak: 0 }} anim={still} onDismiss={noop} />,
   // the desktop-web landing (normally only on non-preview web builds)
   landing: () => <SolgoWebHome />,
   'sheet-menu': () => <ConsoleMenu visible onClose={noop} />,
@@ -89,7 +93,7 @@ export default function StatesGallery() {
     return (
       <Page title="STATES">
         {Object.keys(STATES).map((k) => (
-          <Text key={k} style={{ fontFamily: 'Nunito_800ExtraBold', color: L.text }}>{`/states?s=${k}`}</Text>
+          <Text key={k} style={{ fontFamily: 'ChakraPetch_500Medium', color: L.text }}>{`/states?s=${k}`}</Text>
         ))}
       </Page>
     )
