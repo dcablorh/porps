@@ -5,8 +5,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { LeverFire, LeverPos } from './switch-lever'
-import { DEFAULT_STAKE, LUCKY_FIXED_STAKE, type ConsoleModeKey } from './console-modes'
+import { DEFAULT_STAKE, LUCKY_FIXED_STAKE, type ConsoleModeKey, type LeverFire, type LeverPos } from './console-modes'
 
 export interface PressCfg {
   label: string

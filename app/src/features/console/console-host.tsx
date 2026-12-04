@@ -1,8 +1,8 @@
 /**
- * The TickBox host (console-spec §1.2 composition): body art, the screen rect with a compact
- * header, knobs, lever and keys. Mode screens render as children and register their key
- * behaviour through console-context. The whole device sits in `deviceRoot`, which carries the
- * win shake and loss wobble (spec §8 rows 15–16).
+ * The neon handheld host: the translucent shell, the screen (header + mode content + the instruction strip beside the
+ * red key's notch), two CALL keys, the red ACTION key, the stake wheel and window, MENU and HOME. Mode screens render as
+ * children and register what the keys do through console-context. HOME shows the game list on screen; a settled round
+ * shows the win / loss screen. The whole device carries the win shake and loss wobble (spec §8 rows 15–16).
  */
 import { usePlayerWallet } from '../session/use-player-wallet'
 import { useSession } from '../session/session-store'
@@ -13,11 +13,11 @@ import { Animated, Easing, StyleSheet, Text, useWindowDimensions, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { isEnabled } from '../../config/features'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
-import { updatePrefs, usePrefsState } from '../solgo/data-access/player-prefs'
-import { hDetent, hLight, hMedium, hSelect, hToggle } from '../solgo/modes/haptic'
+import { usePrefsState } from '../solgo/data-access/player-prefs'
+import { hDetent, hLight, hSelect } from '../solgo/modes/haptic'
 import { LAMPORTS_PER_PLAY } from '../solgo/modes/units'
 import { preloadSfx, sfx } from '../solgo/modes/sfx'
-import { F, L, R } from '../solgo/modes/tokens'
+import { F, L } from '../solgo/modes/tokens'
 import { BalanceChip } from '../solgo/modes/ui'
 import { SessionPill } from '../session/session-ui'
 import { UpdateBanner } from '../update/update-ui'
@@ -26,19 +26,17 @@ import { ComingSoonCard } from '../solgo/ui/solgo-ui-coming-soon'
 import { ConsoleProvider, rememberMode, useConsoleProviderState } from './console-context'
 import { onResultFx } from './console-fx'
 import { consoleGeometry } from './console-geometry'
-import { CoachTour, ControlTip, DeckCaptions, HelpSheet, HintStrip, useTourSeen, type TipState } from './console-guide'
+import { CoachTour, ControlTip, HelpSheet, HintStrip, useTourSeen, type TipState } from './console-guide'
 import { CONTROL_TIPS, TOUR_STEPS, defaultHint, disabledReason, type ControlId } from './console-help'
 import { ConsoleMenu } from './console-menu'
-import { CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey } from './console-modes'
+import { CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey, type DialItem, type LeverFire } from './console-modes'
 import { ConsoleShell } from './console-shell'
-import { ConsoleThemeProvider, currentConsoleTheme, P } from './console-theme'
-import { DetentDial } from './detent-dial'
-import { PressKey, RoundKey } from './keys'
 import { useReduceMotion } from './motion'
-import { SwitchLever } from './switch-lever'
+import { ActionKey, CallKey, PillKey, StakeWheel, StakeWindow } from './deck'
+import { GameList, ResultScreen, useResult } from './console-screens'
 import { TiltProvider, useDeviceTilt } from './tilt'
 import { TILT_DEG, TILT_PARALLAX_DP } from './tilt-math'
-import { liveStyles } from '../theme/pop-theme'
+import { liveStyles, SHELL } from '../theme/pop-theme'
 
 const ScreenBody = memo(function ScreenBody({ children }: { children: ReactNode }) {
   return <View style={{ flex: 1 }}>{children}</View>
@@ -144,12 +142,23 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
   }
 
   const modeIndex = Math.max(0, CONSOLE_MODES.findIndex((m) => m.value === mode))
-  const [preview, setPreview] = useState(modeIndex)
-  const [seenIndex, setSeenIndex] = useState(modeIndex)
-  if (seenIndex !== modeIndex) {
-    setSeenIndex(modeIndex)
-    setPreview(modeIndex)
+  // HOME shows the game list; the keys and wheel move the highlight and the red key plays it.
+  const [home, setHome] = useState(false)
+  const [pick, setPick] = useState(modeIndex)
+  const openHome = () => {
+    setPick(modeIndex)
+    setHome((h) => !h)
   }
+  const play = (i: number) => {
+    setHome(false)
+    const key = CONSOLE_MODES[i].value
+    if (key !== mode) {
+      hLight()
+      sfx('mode-switch-whoosh')
+      router.replace(`/mode/${key}`)
+    }
+  }
+  const result = useResult(!lowData && !reduce)
   // Row 12 (Pop Trade motion): the new mode's screen pops in, fade + scale 0.96 → 1 with a small spring, under 250ms.
   const [fade] = useState(() => new Animated.Value(1))
   useEffect(() => {
@@ -194,156 +203,184 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
       ? { text: 'Connect a wallet to bet: press CONNECT WALLET below.', warn: true }
       : { text: slots.hint?.text ?? defaultHint(mode, lever?.kind === 'latched' ? lever.value : null), warn: slots.hint?.tone === 'warn' }
   const tipAt = (id: ControlId, x: number, y: number) => () => showTip(id, x, y)
+  const words = callWords(mode)
+  const latched = lever?.kind === 'latched' ? lever.value : null
+  const callOff = !lever || locked || !enabled
+  const call = (dir: LeverFire) => {
+    if (!lever) return
+    if (lever.kind === 'momentary') return lever.onFire(dir)
+    // Pressing the latched side again releases it (Up/Down has a neutral; Moonshot ignores neutral).
+    lever.onChange(lever.value === dir ? 'neutral' : dir)
+  }
+  const step = (d: -1 | 1) => {
+    hSelect()
+    setPick((i) => Math.min(CONSOLE_MODES.length - 1, Math.max(0, i + d)))
+  }
+  const dismissResult = result.shown ? result.dismiss : null
 
   return (
-    <ConsoleThemeProvider theme={currentConsoleTheme()}>
-      <View style={{ flex: 1, backgroundColor: P.stage, overflow: 'hidden' }} testID={`console-${mode}`} onTouchStart={() => tip && setTip(null)}>
-        <TiltProvider tilt={tilt}>
+    <View style={{ flex: 1, backgroundColor: SHELL.stage, overflow: 'hidden' }} testID={`console-${mode}`} onTouchStart={() => tip && setTip(null)}>
+      <TiltProvider tilt={tilt}>
         <Animated.View style={[StyleSheet.absoluteFill, tiltStyle]} {...touchProps}>
-        <Animated.View style={[StyleSheet.absoluteFill, fx.style]}>
-          <ConsoleShell g={g} lowData={lowData} />
-          <DeckCaptions g={g} />
+          <Animated.View style={[StyleSheet.absoluteFill, fx.style]}>
+            <ConsoleShell g={g} lowData={lowData} />
 
-          <View style={[s.screen, { left: g.screen.x, top: g.screen.y, width: g.screen.w, height: g.screen.h, borderRadius: g.screen.r }]}>
-            <Animated.View style={[{ flex: 1 }, parallax]}>
-            <View style={s.header}>
-              {preview !== modeIndex ? (
-                <View style={s.preview}>
-                  <Text style={s.previewText}>{`→ ${CONSOLE_MODES[preview].title}`}</Text>
-                </View>
-              ) : (
-                <View style={s.status}>
-                  <View style={[s.statusDot, { backgroundColor: offline || paused ? L.red : L.green }]} />
-                  <Text style={s.statusText}>{offline ? 'Prices paused' : paused ? 'Game paused' : 'Solana devnet'}</Text>
-                </View>
-              )}
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <SessionPill onHold={(x, y) => showTip('session', x, y)} />
-                {/* Staked modes vs the funds-free Arcade, told apart at a glance (the status strip already says devnet). */}
-                {session.status === 'none' ? (
-                  <View style={[s.modeTag, mode === 'arcade' ? { backgroundColor: L.mint } : { backgroundColor: L.yellow }]}>
-                    <Text style={[s.modeTagText, { color: L.ink }]}>{mode === 'arcade' ? 'JUST FOR FUN' : 'STAKED'}</Text>
+            {/* screen content, above the notch */}
+            <View style={[s.screen, { left: g.content.x, top: g.content.y, width: g.content.w, height: g.content.h, borderTopLeftRadius: g.screen.r, borderTopRightRadius: g.screen.r }]}>
+              <Animated.View style={[{ flex: 1 }, parallax]}>
+                <View style={s.header}>
+                  <View style={s.status}>
+                    <View style={[s.statusDot, { backgroundColor: offline || paused ? L.red : L.green }]} />
+                    <Text style={s.statusText} numberOfLines={1}>
+                      {home ? 'Select game' : offline ? 'Prices paused' : paused ? 'Game paused' : 'Solana devnet'}
+                    </Text>
                   </View>
-                ) : null}
-                <View style={{ transform: [{ scale: 0.82 }], marginRight: -6 }}>
-                  <BalanceChip lamports={balance.data ?? null} />
-                </View>
-              </View>
-            </View>
-            <UpdateBanner />
-            <ConsoleProvider value={ctx}>
-              <Animated.View style={{ flex: 1, opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>
-                <ScreenBody>
-                  {enabled ? (
-                    children
-                  ) : (
-                    <View style={{ padding: 14 }}>
-                      <ComingSoonCard full title={CONSOLE_MODES[modeIndex].title} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                    <SessionPill onHold={(x, y) => showTip('session', x, y)} />
+                    {session.status === 'none' ? (
+                      <View style={[s.modeTag, { borderColor: mode === 'arcade' ? L.mint : L.yellow }]}>
+                        <Text style={[s.modeTagText, { color: mode === 'arcade' ? L.mint : L.yellow }]}>{mode === 'arcade' ? 'FOR FUN' : 'STAKED'}</Text>
+                      </View>
+                    ) : null}
+                    <View style={{ transform: [{ scale: 0.8 }], marginRight: -8 }}>
+                      <BalanceChip lamports={balance.data ?? null} />
                     </View>
-                  )}
-                </ScreenBody>
+                  </View>
+                </View>
+                <UpdateBanner />
+                <ConsoleProvider value={ctx}>
+                  <Animated.View style={{ flex: 1, opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] }}>
+                    <ScreenBody>
+                      {enabled ? (
+                        children
+                      ) : (
+                        <View style={{ padding: 14 }}>
+                          <ComingSoonCard full title={CONSOLE_MODES[modeIndex].title} />
+                        </View>
+                      )}
+                    </ScreenBody>
+                  </Animated.View>
+                </ConsoleProvider>
               </Animated.View>
-            </ConsoleProvider>
-            <HintStrip text={hint.text} warn={hint.warn} stake={stakeLine} onHelp={() => setHelp(true)} />
-            </Animated.View>
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(26,26,26,0.25)', opacity: fx.veil }]} />
-          </View>
+              {home ? <GameList current={modeIndex} pick={pick} onPick={setPick} onPlay={play} /> : null}
+              {result.shown ? <ResultScreen result={result.shown} anim={result.anim} onDismiss={result.dismiss} /> : null}
+              <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,77,77,0.16)', opacity: fx.veil }]} />
+            </View>
 
-          <DetentDial
-            testID="console-mode-dial"
-            a11yLabel="Mode knob"
-            kind="mode"
-            center={g.mode}
-            items={CONSOLE_MODES}
-            index={preview}
-            lowData={lowData}
-            onIndex={setPreview}
-            onHold={tipAt('mode', g.mode.cx, g.mode.cy - 56)}
-            onCommit={(i) => {
-              const key = CONSOLE_MODES[i].value
-              if (key !== mode) {
-                hLight()
-                sfx('mode-switch-whoosh')
-                router.replace(`/mode/${key}`)
-              }
-            }}
-          />
-          <SwitchLever
-            g={g.lever}
-            lowData={lowData}
-            momentary={lever?.kind === 'momentary'}
-            value={lever?.kind === 'latched' ? lever.value : 'neutral'}
-            disabled={!lever || locked || !enabled}
-            onChange={(p) => (lever?.kind === 'latched' ? lever.onChange(p) : undefined)}
-            onFire={(p) => (lever?.kind === 'momentary' ? lever.onFire(p) : undefined)}
-            onHold={tipAt('lever', g.lever.cx, g.lever.slotY - 4)}
-          />
-          <DetentDial
-            testID="console-stake-dial"
-            a11yLabel="Stake knob"
-            kind="stake"
-            center={g.stake}
-            items={STAKE_ITEMS}
-            index={stakeIndex}
-            lowData={lowData}
-            off={stakeOff}
-            disabled={stakeOff || locked || mode === 'lucky'}
-            isAllowed={stakeAllowed}
-            onIndex={(i) => ctx.setStake(mode, STAKE_ITEMS[i].value)}
-            onHold={tipAt('stake', g.stake.cx, g.stake.cy - 56)}
-          />
+            {/* instruction strip, left of the red key's notch */}
+            <View style={{ position: 'absolute', left: g.strip.x, top: g.strip.y, width: g.strip.w, height: g.strip.h }}>
+              <HintStrip
+                text={home ? 'Move with ▲ ▼ or the wheel, then press PLAY.' : dismissResult ? 'Press any key to continue.' : hint.text}
+                warn={!home && !dismissResult && hint.warn}
+                stake={stakeLine}
+                onHelp={() => setHelp(true)}
+              />
+            </View>
 
-          <RoundKey testID="console-menu" k={g.menuKey} tone="menu" glyph="☰" lowData={lowData} a11y="Menu: wallet, bets, ranks, settings" onPress={() => setMenu(true)} onLongPress={tipAt('menu', g.menuKey.cx, g.menuKey.cy - g.menuKey.r)} />
-          <PressKey testID="console-press" rect={g.press} lowData={lowData} a11y={press.a11y ?? (press.pill ? `${press.label}, ${press.pill}` : press.label)} {...press} onLongPress={tipAt('press', g.press.x + g.press.w / 2, g.press.y)} />
-          <RoundKey
-            testID="console-sound"
-            k={g.soundKey}
-            tone="sound"
-            glyph="♪"
-            dim={!prefs.sounds}
-            lowData={lowData}
-            a11y={`Sound effects ${prefs.sounds ? 'on' : 'off'}. Tap to toggle`}
-            onPress={() => {
-              hToggle(!prefs.sounds)
-              updatePrefs({ sounds: !prefs.sounds })
-              // Turning sound on: a short marimba confirm once the players have loaded (off → silent, the key blip already played).
-              if (!prefs.sounds) setTimeout(() => sfx('boot-chime'), 350)
-            }}
-            onLongPress={tipAt('sound', g.soundKey.cx, g.soundKey.cy - g.soundKey.r)}
-          />
+            <CallKey
+              testID="console-up"
+              rect={g.up}
+              depth={g.depth}
+              dir="up"
+              label={home ? 'PREV' : words.up}
+              a11y={home ? 'Previous game' : words.upA11y}
+              selected={!home && latched === 'up'}
+              muted={!home && latched === 'down'}
+              disabled={!home && !dismissResult && (callOff || !words.up)}
+              lowData={lowData}
+              instant={mode === 'arcade' && !home}
+              onPress={() => (dismissResult ? dismissResult() : home ? step(-1) : call('up'))}
+              onHold={tipAt('call', g.up.x + g.up.w, g.up.y - 6)}
+            />
+            <CallKey
+              testID="console-down"
+              rect={g.down}
+              depth={g.depth}
+              dir="down"
+              label={home ? 'NEXT' : words.down}
+              a11y={home ? 'Next game' : words.downA11y}
+              selected={!home && latched === 'down'}
+              muted={!home && latched === 'up'}
+              disabled={!home && !dismissResult && (callOff || !words.down)}
+              lowData={lowData}
+              onPress={() => (dismissResult ? dismissResult() : home ? step(1) : call('down'))}
+              onHold={tipAt('call', g.down.x, g.down.y - 6)}
+            />
+
+            <ActionKey
+              testID="console-press"
+              rect={g.act}
+              depth={g.depth}
+              lowData={lowData}
+              a11y={press.a11y ?? (press.pill ? `${press.label}, ${press.pill}` : press.label)}
+              {...(dismissResult
+                ? { label: 'CONTINUE', onPress: dismissResult, a11y: 'Continue' }
+                : home
+                  ? { label: 'PLAY', pill: CONSOLE_MODES[pick].title, onPress: () => play(pick), a11y: `Play ${CONSOLE_MODES[pick].title}` }
+                  : press)}
+              onHold={tipAt('press', g.act.x + g.act.w / 2, g.act.y)}
+            />
+
+            <StakeWheel
+              rect={g.wheel}
+              items={(home ? CONSOLE_MODES : STAKE_ITEMS) as DialItem<ConsoleModeKey | number>[]}
+              index={home ? CONSOLE_MODES.length - 1 - pick : stakeIndex}
+              onIndex={(i) => (home ? setPick(CONSOLE_MODES.length - 1 - i) : ctx.setStake(mode, STAKE_ITEMS[i].value))}
+              off={!home && stakeOff}
+              disabled={!home && (stakeOff || locked || mode === 'lucky')}
+              isAllowed={home ? undefined : stakeAllowed}
+              lowData={lowData}
+              onHold={tipAt('stake', g.wheel.x, g.wheel.y)}
+            />
+            <StakeWindow rect={g.stakeWin} off={stakeOff} value={String(stakeValue)} prev={stakeIndex > 0 && mode !== 'lucky' ? STAKE_ITEMS[stakeIndex - 1].label : undefined} />
+
+            <PillKey testID="console-menu" rect={g.menu} depth={g.depth} label="MENU" lowData={lowData} a11y="Menu: wallet, bets, ranks, settings" onPress={() => setMenu(true)} onHold={tipAt('menu', g.menu.x + g.menu.w / 2, g.menu.y)} />
+            <PillKey testID="console-home" rect={g.home} depth={g.depth} label="HOME" active={home} lowData={lowData} a11y="Home: pick a game" onPress={openHome} onHold={tipAt('home', g.home.x + g.home.w / 2, g.home.y)} />
+          </Animated.View>
         </Animated.View>
-        </Animated.View>
-        </TiltProvider>
-        <ControlTip tip={tip} W={g.W} H={g.H} />
-        {tourStep !== null ? (
-          <CoachTour g={g} step={tourStep} onSkip={endTour} onNext={() => (tourStep + 1 >= TOUR_STEPS.length ? endTour() : setTourStep(tourStep + 1))} />
-        ) : null}
+      </TiltProvider>
+      <ControlTip tip={tip} W={g.W} H={g.H} />
+      {tourStep !== null ? <CoachTour g={g} step={tourStep} onSkip={endTour} onNext={() => (tourStep + 1 >= TOUR_STEPS.length ? endTour() : setTourStep(tourStep + 1))} /> : null}
 
-        <ConsoleMenu visible={menu} onClose={() => setMenu(false)} />
-        <HelpSheet
-          mode={mode}
-          visible={help}
-          onClose={() => setHelp(false)}
-          onReplay={() => {
-            setHelp(false)
-            setTourStep(0)
-          }}
-        />
-        <StatusBar style="dark" />
-      </View>
-    </ConsoleThemeProvider>
+      <ConsoleMenu visible={menu} onClose={() => setMenu(false)} />
+      <HelpSheet
+        mode={mode}
+        visible={help}
+        onClose={() => setHelp(false)}
+        onReplay={() => {
+          setHelp(false)
+          setTourStep(0)
+        }}
+      />
+      <StatusBar style={SHELL.statusBar} />
+    </View>
   )
+}
+
+/** What the two call keys say and do in each mode. An empty word means that key is not used. */
+function callWords(mode: ConsoleModeKey) {
+  switch (mode) {
+    case 'updown':
+      return { up: 'UP', down: 'DOWN', upA11y: 'Call up', downA11y: 'Call down' }
+    case 'range':
+      return { up: 'TIGHTER', down: 'WIDER', upA11y: 'Tighten the band', downA11y: 'Widen the band' }
+    case 'lucky':
+      return { up: '', down: 'SPIN', upA11y: 'Not used in Lucky', downA11y: 'Spin the wheel' }
+    case 'moonshot':
+      return { up: 'LONG', down: 'SHORT', upA11y: 'Go long', downA11y: 'Go short' }
+    case 'arcade':
+      return { up: 'GO', down: '', upA11y: 'Play, or tap in the game', downA11y: 'Not used in Arcade' }
+  }
 }
 
 const s = liveStyles(() =>
   StyleSheet.create({
-  screen: { position: 'absolute', overflow: 'hidden', backgroundColor: L.screen, borderWidth: 2, borderColor: L.line },
-  header: { height: 42, paddingHorizontal: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusDot: { width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: L.line },
-  statusText: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.dim, textTransform: 'uppercase' },
-  modeTag: { borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 9, paddingVertical: 2 },
-  modeTagText: { fontFamily: F.mono, fontSize: 10, letterSpacing: 0.6 },
-  preview: { backgroundColor: L.brand, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 10, paddingVertical: 3 },
-  previewText: { fontFamily: F.mono, fontSize: 11, color: L.onBrand, letterSpacing: 0.6 },
-}))
+    screen: { position: 'absolute', overflow: 'hidden', backgroundColor: L.screen },
+    header: { height: 40, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    status: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+    statusDot: { width: 7, height: 7, borderRadius: 4 },
+    statusText: { fontFamily: F.mono, fontSize: 11, letterSpacing: 1.2, color: L.dim, textTransform: 'uppercase', flexShrink: 1 },
+    modeTag: { borderRadius: 4, borderWidth: 1.5, paddingHorizontal: 6, paddingVertical: 1 },
+    modeTagText: { fontFamily: F.mono, fontSize: 9, letterSpacing: 1 },
+  }),
+)

@@ -1,4 +1,12 @@
-import type { DialItem } from './detent-dial'
+/** A value the stake wheel or the game list can hold. */
+export interface DialItem<T> {
+  value: T
+  label: string
+}
+
+/** The two call keys' state: which side is latched (Up/Down, Moonshot) or what a momentary press fires. */
+export type LeverPos = 'up' | 'neutral' | 'down'
+export type LeverFire = Exclude<LeverPos, 'neutral'>
 
 export type ConsoleModeKey = 'updown' | 'range' | 'lucky' | 'moonshot' | 'arcade'
 

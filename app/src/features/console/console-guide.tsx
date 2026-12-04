@@ -1,7 +1,6 @@
 /**
  * Discoverability layer for the console (Royale's v3 feedback: "finding some buttons or understanding what
  * they do is difficult"):
- *  - DeckCaptions: tiny engraved words under the controls that only had a glyph (MENU, SOUND, UP / DOWN LEVER).
  *  - HintStrip: one plain-words instruction line + the stake in SOL (GH₵ placeholder) + a ? HELP key.
  *  - ControlTip: the long-press tooltip bubble.
  *  - CoachTour: the 5-step first-run tour (shown once; HELP replays it).
@@ -19,34 +18,21 @@ import type { ConsoleGeometry } from './console-geometry'
 import type { ConsoleModeKey } from './console-modes'
 
 
-/* ------------------------------------------------------------------ captions */
-
-export function DeckCaptions({ g }: { g: ConsoleGeometry }) {
-  const cap = (text: string, cx: number, top: number, w = 80) => (
-    <Text key={text} pointerEvents="none" style={[s.caption, { left: cx - w / 2, top, width: w }]}>
-      {text}
-    </Text>
-  )
-  // Pop Trade deck: the lever caption sits in the gap between the screen frame and the top of the lever track.
-  // ☰ and ♪ have no free room around their outlined wells; their glyphs, long-press tips and the tour name them.
-  return <>{cap('UP / DOWN LEVER', g.lever.cx, g.deckY - 3, 110)}</>
-}
-
 /* ---------------------------------------------------------------- hint strip */
 
 export function HintStrip({ text, warn, stake, onHelp }: { text: string; warn?: boolean; stake: string; onHelp: () => void }) {
   return (
     <View style={s.strip} testID="console-hint">
-      <Text style={[s.hint, warn && { color: L.red }]} numberOfLines={2} accessibilityLiveRegion="polite">
+      <Text style={[s.hint, warn && { color: L.red }]} numberOfLines={3} accessibilityLiveRegion="polite">
         {warn ? `⚠ ${text}` : text}
       </Text>
       <View style={s.stripRow}>
-        <Text style={s.stake} numberOfLines={1}>
-          {stake}
-        </Text>
-        <Pressable onPress={onHelp} hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Help: how to play and replay the tour" testID="console-help" style={s.help}>
+        <Pressable onPress={onHelp} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }} accessibilityRole="button" accessibilityLabel="Help: how to play and replay the tour" testID="console-help" style={s.help}>
           <Text style={s.helpText}>? HELP</Text>
         </Pressable>
+        <Text style={s.stake} numberOfLines={2}>
+          {stake}
+        </Text>
       </View>
     </View>
   )
@@ -97,18 +83,18 @@ export function useTourSeen(): [boolean | null, (v: boolean) => void] {
 
 function targetRect(g: ConsoleGeometry, t: TourStep['target']) {
   const pad = 6
+  const box = (x: number, y: number, w: number, h: number, r: number) => ({ x: x - pad, y: y - pad, w: w + 2 * pad, h: h + 2 * pad, r })
   switch (t) {
-    case 'mode':
-    case 'stake': {
-      const c = t === 'mode' ? g.mode : g.stake
-      return { x: c.cx - 56, y: c.cy - 56, w: 112, h: 112, r: 56 }
-    }
-    case 'lever':
-      return { x: g.lever.cx - 34, y: g.lever.slotY - pad, w: 68, h: g.lever.slotH + 2 * pad + 12, r: 22 }
-    case 'press':
-      return { x: g.press.x - pad, y: g.press.y - pad, w: g.press.w + 2 * pad, h: g.press.h + g.press.depth + 2 * pad, r: 32 }
+    case 'home':
+      return box(g.home.x, g.home.y, g.home.w, g.home.h + 18, 22)
     case 'menu':
-      return { x: g.menuKey.cx - 32, y: g.menuKey.cy - 32, w: 64, h: 64 + 12, r: 32 }
+      return box(g.menu.x, g.menu.y, g.menu.w, g.menu.h + 18, 22)
+    case 'call':
+      return box(g.up.x, g.up.y, g.down.x + g.down.w - g.up.x, g.up.h, 20)
+    case 'stake':
+      return box(g.stakeWin.x, g.wheelSlot.y, g.wheelSlot.x + g.wheelSlot.w - g.stakeWin.x, g.wheelSlot.h, 18)
+    case 'press':
+      return box(g.act.x, g.act.y, g.act.w, g.act.h, 22)
   }
 }
 
@@ -117,7 +103,7 @@ export function CoachTour({ g, step, onNext, onSkip }: { g: ConsoleGeometry; ste
   if (!st) return null
   const r = targetRect(g, st.target)
   const last = step === TOUR_STEPS.length - 1
-  const veil = 'rgba(26,26,26,0.74)'
+  const veil = 'rgba(4,6,6,0.82)'
   const bubbleW = g.W - 32
   const bubbleBottom = g.H - r.y + 14 // bubble sits above the target
   const arrowX = Math.max(24, Math.min(bubbleW - 24, r.x + r.w / 2 - 16))
@@ -129,7 +115,7 @@ export function CoachTour({ g, step, onNext, onSkip }: { g: ConsoleGeometry; ste
       <Pressable style={[s.abs, { left: 0, top: r.y, width: r.x, height: r.h, backgroundColor: veil }]} />
       <Pressable style={[s.abs, { left: r.x + r.w, top: r.y, width: g.W - r.x - r.w, height: r.h, backgroundColor: veil }]} />
       <Pressable style={[s.abs, { left: r.x, top: r.y, width: r.w, height: r.h }]} />
-      <View pointerEvents="none" style={[s.abs, { left: r.x - 3, top: r.y - 3, width: r.w + 6, height: r.h + 6, borderRadius: r.r + 3, borderWidth: 3, borderColor: POP.pink }]} />
+      <View pointerEvents="none" style={[s.abs, { left: r.x - 3, top: r.y - 3, width: r.w + 6, height: r.h + 6, borderRadius: r.r + 3, borderWidth: 3, borderColor: POP.sunburst }]} />
       <View style={[s.bubble, { left: 16, width: bubbleW, bottom: bubbleBottom }]} accessibilityViewIsModal accessibilityLiveRegion="polite">
         <Text style={s.tourStep}>{`${st.title}   ${step + 1}/${TOUR_STEPS.length}`}</Text>
         <Text style={s.tourBody}>{st.body}</Text>
@@ -181,12 +167,11 @@ export function HelpSheet({ mode, visible, onClose, onReplay }: { mode: ConsoleM
 const s = liveStyles(() =>
   StyleSheet.create({
     abs: { position: 'absolute' },
-    caption: { position: 'absolute', textAlign: 'center', fontFamily: F.mono, fontSize: 9, letterSpacing: 0.4, color: POP.inkMuted },
-    strip: { backgroundColor: L.panel2, borderTopWidth: 2, borderColor: L.line, paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6, gap: 4 },
+    strip: { flex: 1, paddingLeft: 12, paddingRight: 10, paddingTop: 6, paddingBottom: 8, justifyContent: 'space-between' },
     hint: { fontFamily: F.body, fontSize: 12, lineHeight: 15, color: L.text },
-    stake: { flex: 1, fontFamily: F.mono, fontSize: 10.5, letterSpacing: 0.3, color: L.dim },
-    help: { backgroundColor: L.brand, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 10, height: 26, justifyContent: 'center' },
-    helpText: { fontFamily: F.mono, fontSize: 11, color: L.onBrand, letterSpacing: 0.4 },
+    stake: { flex: 1, fontFamily: F.mono, fontSize: 9.5, lineHeight: 12, letterSpacing: 0.3, color: L.dim },
+    help: { borderRadius: 6, borderWidth: 1.5, borderColor: L.brand, paddingHorizontal: 8, height: 24, justifyContent: 'center' },
+    helpText: { fontFamily: F.mono, fontSize: 10.5, color: L.brand, letterSpacing: 0.6 },
     tip: { backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, paddingHorizontal: 14, paddingVertical: 10 },
     tipText: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: L.text },
     tipArrow: { position: 'absolute', bottom: -7, width: 12, height: 12, backgroundColor: L.panel, borderRightWidth: 2, borderBottomWidth: 2, borderColor: L.line, transform: [{ rotate: '45deg' }] },
@@ -205,7 +190,7 @@ const s = liveStyles(() =>
     sheetStep: { flex: 1, fontFamily: F.body, fontSize: 15, lineHeight: 21, color: L.text },
     sheetBtn: { flex: 1, height: 52, borderRadius: R.full, borderWidth: 2, borderColor: L.line, borderBottomWidth: 5, borderBottomColor: POP.press, alignItems: 'center', justifyContent: 'center' },
     sheetBtnText: { fontFamily: F.mono, fontSize: 15, letterSpacing: 0.6, color: L.text, textTransform: 'uppercase' },
-    stripRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+    stripRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     skip: { height: 44, minWidth: 64, justifyContent: 'center', paddingHorizontal: 8 },
   }),
 )

@@ -6,7 +6,8 @@
 import { hHeavyAfter, hLossReject, hWinConfirm } from '../solgo/modes/haptic'
 import { sfx } from '../solgo/modes/sfx'
 
-type Listener = (won: boolean) => void
+/** `net` is the signed result in plain words (e.g. "+45 PLAY"), shown on the win / loss screen. */
+type Listener = (won: boolean, net?: string) => void
 const listeners = new Set<Listener>()
 export const onResultFx = (l: Listener) => {
   listeners.add(l)
@@ -17,7 +18,7 @@ export const onResultFx = (l: Listener) => {
 
 /** Dedupe: a round can report its result from two places (screen + current-round card). */
 let lastAt = 0
-export function playResultFx(won: boolean) {
+export function playResultFx(won: boolean, net?: string) {
   const now = Date.now()
   if (now - lastAt < 1500) return
   lastAt = now
@@ -29,5 +30,5 @@ export function playResultFx(won: boolean) {
     hLossReject()
     sfx('loss-boop')
   }
-  listeners.forEach((l) => l(won))
+  listeners.forEach((l) => l(won, net))
 }
