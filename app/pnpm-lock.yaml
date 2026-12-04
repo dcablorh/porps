@@ -18,6 +18,9 @@ importers:
       '@expo-google-fonts/bowlby-one':
         specifier: ^0.4.1
         version: 0.4.1
+      '@expo-google-fonts/chakra-petch':
+        specifier: ^0.4.1
+        version: 0.4.1
       '@expo-google-fonts/nunito':
         specifier: ^0.4.2
         version: 0.4.2
@@ -642,6 +645,9 @@ packages:
 
   '@expo-google-fonts/bowlby-one@0.4.1':
     resolution: {integrity: sha512-9XdRMlg+1XQmH2v+A9EEHAFMOOTWtcUMWgcEYwTuAEVgEPDz/ekG0mDPFPeEWTp/NC5dr59SKcZ93BdZnLzcrw==}
+
+  '@expo-google-fonts/chakra-petch@0.4.1':
+    resolution: {integrity: sha512-a0Lf+kHUO1UrCWTylvfssuoIpyoU+4ey8HoHmu0XSutFbq2FqkAGYChaiaHksQqayqv+X2R7cUKcBY+4zFqr1w==}
 
   '@expo-google-fonts/nunito@0.4.2':
     resolution: {integrity: sha512-1KCWphw/I2ugqfs9iRHUCkPTnomNgGPtF4AvqVquoEKxr0EL+mcLNLgeixsslbaSFevRR6/KJAE3sc8g0VaY0Q==}
@@ -5847,6 +5853,8 @@ snapshots:
       levn: 0.4.1
 
   '@expo-google-fonts/bowlby-one@0.4.1': {}
+
+  '@expo-google-fonts/chakra-petch@0.4.1': {}
 
   '@expo-google-fonts/nunito@0.4.2': {}
 

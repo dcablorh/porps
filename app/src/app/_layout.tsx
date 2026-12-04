@@ -1,7 +1,6 @@
 import '../global.css'
 
-import { BowlbyOne_400Regular } from '@expo-google-fonts/bowlby-one'
-import { Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black, useFonts } from '@expo-google-fonts/nunito'
+import { ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold, useFonts } from '@expo-google-fonts/chakra-petch'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Slot } from 'expo-router'
 import { useEffect } from 'react'
@@ -24,10 +23,10 @@ const networks = [createSolanaDevnet(), createSolanaLocalnet({ url: 'http://loca
 export const identity: AppIdentity = { name: 'SOLGO', uri: 'https://solgo-web.vercel.app', icon: 'favicon.ico' }
 const queryClient = new QueryClient()
 
-/** Pop Trade theme: follows the player's Night preference; the keyed View re-mounts the tree so every screen re-reads the tokens. */
+/** Shell finish: follows the player's preference; the keyed View re-mounts the tree so every screen re-reads the tokens. */
 function PopThemeRoot({ children }: { children: React.ReactNode }) {
   const { prefs } = usePrefsState()
-  useEffect(() => setPopTheme(prefs.night ? 'night' : 'daylight'), [prefs.night])
+  useEffect(() => setPopTheme(prefs.shell === 'smoked' ? 'smoked' : 'orange'), [prefs.shell])
   const theme = usePopTheme()
   return (
     <View key={theme} style={{ flex: 1, backgroundColor: POP.ground }}>
@@ -37,7 +36,7 @@ function PopThemeRoot({ children }: { children: React.ReactNode }) {
 }
 
 export default function Layout() {
-  const [fontsLoaded, fontError] = useFonts({ BowlbyOne_400Regular, Nunito_700Bold, Nunito_800ExtraBold, Nunito_900Black })
+  const [fontsLoaded, fontError] = useFonts({ ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold })
   // Hold the first frame until the fonts are in (or failed: fall back to system faces rather than block).
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: POP.ground }} />
   return (
