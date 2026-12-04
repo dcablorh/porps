@@ -70,7 +70,7 @@ export function ArcadeScreen({ onBack }: { onBack?: () => void }) {
       {view === 'summary' && summary ? (
         <View style={{ gap: 12 }}>
           <Plate>
-            <View style={{ backgroundColor: L.yellow, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 16 }}>
+            <View style={{ backgroundColor: L.panel, borderRadius: R.md, borderWidth: 1.5, borderColor: L.yellow, padding: 16 }}>
               <Tag>{summary.game === 'tick' ? 'TICK SNIPER' : 'CANDLE RECALL'} · RUN COMPLETE</Tag>
               <Display size={64}>{summary.score.toLocaleString('en-US')}</Display>
               <Text style={[mono, { color: L.text }]}>{summary.newBest ? 'NEW PERSONAL BEST' : `BEST ${state.best[summary.game].toLocaleString('en-US')}`}</Text>
@@ -93,7 +93,7 @@ export function ArcadeScreen({ onBack }: { onBack?: () => void }) {
       {view === 'hub' ? (
         <View style={{ gap: 14 }}>
           <Plate>
-            <Pressable accessibilityRole="button" accessibilityLabel="Play Tick Sniper" onPress={() => setView('tick')} style={{ backgroundColor: L.yellow, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 14 }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Play Tick Sniper" onPress={() => setView('tick')} style={{ backgroundColor: L.panel, borderRadius: R.md, borderWidth: 1.5, borderColor: L.yellow, padding: 14 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Tag>GAME 1 · TICK SNIPER</Tag>
                 <Tag>10 ROUNDS</Tag>
@@ -111,7 +111,7 @@ export function ArcadeScreen({ onBack }: { onBack?: () => void }) {
             </Pressable>
           </Plate>
 
-          <Pressable accessibilityRole="button" accessibilityLabel="Play Candle Recall" onPress={() => setView('candle')} style={{ backgroundColor: L.green, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Play Candle Recall" onPress={() => setView('candle')} style={{ backgroundColor: L.panel, borderRadius: R.md, borderWidth: 1.5, borderColor: L.green, padding: 14, flexDirection: 'row', gap: 12, alignItems: 'center' }}>
             <View style={{ backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 6, flexDirection: 'row', alignItems: 'center', gap: 2 }}>
               <CandleShape candle={{ up: true, size: 1 }} size={0.5} />
               <CandleShape candle={{ up: false, size: 0 }} size={0.5} />

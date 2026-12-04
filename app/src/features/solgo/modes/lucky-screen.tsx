@@ -107,7 +107,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
     if (phase === 'live' && closed && (settled || refunded)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the position account closing on chain
       setPhase('done')
-      if (settled) playResultFx(!!settled.won)
+      if (settled) playResultFx(!!settled.won, ticket ? `${formatPlay((settled.won ? payLamports : 0n) - ticket.stake, true)} PLAY` : undefined)
       else hWarn()
     }
   }, [phase, closed, settled, refunded])
@@ -349,7 +349,7 @@ export function LuckyScreen({ onBack }: { onBack?: () => void }) {
         <LuckyWheel ref={wheel} hubLabel={hubLabel} hubDisabled={!canStart} onPressHub={canStart && phase === 'setup' ? onSpin : undefined} />
       </View>
       <NoticeLine center>
-        {inConsole ? 'PULL THE LEVER DOWN TO SPIN · SPRINGS BACK' : 'OUTER = PAYOUT · INNER = STRIKE VS NOW'}
+        {inConsole ? 'PRESS ▼ SPIN OR THE RED KEY' : 'OUTER = PAYOUT · INNER = STRIKE VS NOW'}
       </NoticeLine>
 
       {phase === 'setup' ? (

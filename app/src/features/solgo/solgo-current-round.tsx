@@ -84,7 +84,7 @@ export function SolgoCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; fee
   useEffect(() => {
     if (entry && !resulted.current) {
       resulted.current = true
-      playResultFx(entry.status === 'WON')
+      playResultFx(entry.status === 'WON', entry.status === 'REFUNDED' ? undefined : `${formatPlay(BigInt(entry.payout ?? '0') - ticket.stake, { signed: true })} PLAY`)
     }
   }, [entry])
 

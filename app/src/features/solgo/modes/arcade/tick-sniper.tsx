@@ -104,19 +104,19 @@ export function TickSniper({ onFinish, onExit }: { onFinish: (score: number) => 
   }
 
   // Console: PressBar TAP (fires on press-in for timing) or lever push ▲ (spec §2, Arcade).
-  useConsolePress({ label: state === 'ready' ? 'START' : 'TAP', pill: 'OR PUSH LEVER', instant: true, disabled: state === 'result', onPress: onTap })
+  useConsolePress({ label: state === 'ready' ? 'START' : 'TAP', pill: 'OR ▲ GO', instant: true, disabled: state === 'result', onPress: onTap })
   useConsoleLever({ kind: 'momentary', onFire: (p) => (p === 'up' ? onTap() : hWarn()) })
 
   const left = pos.interpolate({ inputRange: [0, 1], outputRange: [0, W - 4] })
   return (
     <View>
-      <View style={{ backgroundColor: L.yellow, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 14 }}>
+      <View style={{ backgroundColor: L.panel, borderRadius: R.md, borderWidth: 1.5, borderColor: L.yellow, padding: 14 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <Tag>GAME 1 · TICK SNIPER</Tag>
           <Tag>{`ROUND ${i + 1}/${TICK_ROUNDS}`}</Tag>
         </View>
         <Display size={inConsole ? 24 : 34} style={{ marginVertical: 8 }}>
-          {inConsole ? 'PUSH THE LEVER WHEN THE TICK HITS THE SLOT' : 'TAP WHEN THE TICK\nLANDS IN THE SLOT'}
+          {inConsole ? 'HIT THE RED KEY WHEN THE TICK LANDS IN THE SLOT' : 'TAP WHEN THE TICK\nLANDS IN THE SLOT'}
         </Display>
         <View style={{ width: W, height: H, alignSelf: 'center', backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, overflow: 'hidden' }}>
           <Svg width={W} height={H}>

@@ -30,7 +30,7 @@ export function Sparkline({ points, lines = [], width = 330, height = 150 }: { p
   }, [points, lines, width, height])
 
   return (
-    <View style={{ borderRadius: 6, backgroundColor: L.panel, overflow: 'hidden', width, height }}>
+    <View style={{ borderRadius: 6, overflow: 'hidden', width, height }}>
       <Svg width={width} height={height}>
         {[1, 2, 3].map((i) => (
           <Line key={`h${i}`} x1={0} x2={width} y1={(height / 4) * i} y2={(height / 4) * i} stroke={L.line} strokeOpacity={0.6} strokeWidth={1} strokeDasharray="2 4" />
@@ -41,11 +41,11 @@ export function Sparkline({ points, lines = [], width = 330, height = 150 }: { p
         {lines.map((l) => (
           <G2 key={l.label} y={y(l.value)} color={l.color} label={l.label} width={width} />
         ))}
-        {path ? <Path d={path} fill="none" stroke={L.brand} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" /> : null}
+        {path ? <Path d={path} fill="none" stroke={L.green} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /> : null}
         {dot ? (
           <>
-            <Circle cx={dot.x} cy={dot.y} r={9} fill={L.yellow} stroke={L.line} strokeWidth={2} />
-            <Circle cx={dot.x} cy={dot.y} r={3} fill={L.line} />
+            <Circle cx={dot.x} cy={dot.y} r={9} fill={L.yellow} fillOpacity={0.28} />
+            <Circle cx={dot.x} cy={dot.y} r={4.5} fill={L.yellow} />
           </>
         ) : null}
       </Svg>
@@ -57,8 +57,8 @@ function G2({ y, color, label, width }: { y: number; color: string; label: strin
   const w = label.length * 6.6 + 12
   return (
     <>
-      <Line x1={0} x2={width} y1={y} y2={y} stroke={L.line} strokeWidth={1.5} strokeDasharray="6 6" />
-      <Rect x={6} y={y - 19} width={w} height={17} rx={8.5} fill={color} stroke={L.line} strokeWidth={1.5} />
+      <Line x1={0} x2={width} y1={y} y2={y} stroke={color} strokeWidth={1.5} strokeDasharray="5 5" />
+      <Rect x={6} y={y - 19} width={w} height={17} rx={8.5} fill={color} strokeWidth={0} />
       <SvgText x={12} y={y - 7} fontSize={10} fontFamily={F.mono} fill={L.ink}>
         {label}
       </SvgText>

@@ -2,6 +2,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Animated, Text, View } from 'react-native'
 import { Sparkline, type SparkLine } from './sparkline'
+import { SynthGrid } from '../../console/console-screens'
+import { glow } from '../../theme/pop-theme'
 import { F, L, R } from './tokens'
 import { Display } from './ui'
 
@@ -52,12 +54,16 @@ export function PricePanel({ title, price, points, lines, ribbon, minHeight = 20
         <View>
           <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }}>{title}</Text>
           <Animated.View style={{ opacity: blink }}>
-            <Display size={38} color={L.text}>
+            <Display size={38} color={L.text} style={glow('rgba(61,255,154,0.55)', 12)}>
               {price}
             </Display>
           </Animated.View>
         </View>
         {ribbon}
+      </View>
+      {/* the synthwave floor sits behind the line */}
+      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+        <SynthGrid height={Math.round(Math.max(60, box.h * 0.6))} opacity={0.22} fade={L.panel} />
       </View>
       <View style={{ flex: 1 }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         {box.w > 0 && box.h > 20 ? (
@@ -84,20 +90,18 @@ export function Ribbon({ text, tone }: { text: string; tone: 'matcha' | 'red' | 
 export function PayoutStrip({ left, leftBig, right, rightBig }: { left: string; leftBig: string; right: string; rightBig: string }) {
   return (
     <View style={{ marginTop: 10 }}>
-      <View style={{ backgroundColor: L.brand, borderRadius: R.md, borderWidth: 2, borderColor: L.line, padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+      <View style={{ backgroundColor: L.panel, borderRadius: R.md, borderWidth: 1.5, borderColor: 'rgba(61,255,154,0.45)', padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
         <View>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.onBrand }}>{left}</Text>
-          <Display size={28} color={L.onBrand}>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 1, color: L.dim }}>{left}</Text>
+          <Display size={28} color={L.text}>
             {leftBig}
           </Display>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.onBrand }}>{right}</Text>
-          <View style={{ backgroundColor: L.yellow, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 12, paddingVertical: 2, marginTop: 2 }}>
-            <Display size={24} color={L.ink}>
-              {rightBig}
-            </Display>
-          </View>
+          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 1, color: L.dim }}>{right}</Text>
+          <Display size={28} color={L.green} style={glow('rgba(61,255,154,0.7)', 14)}>
+            {rightBig}
+          </Display>
         </View>
       </View>
     </View>

@@ -89,7 +89,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
     if (phase === 'live' && closed && (settled || refunded)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reacting to the position account closing on chain
       setPhase('done')
-      if (settled) playResultFx(p ? settled.payout > p.stake : settled.payout > 0n)
+      if (settled) playResultFx(p ? settled.payout > p.stake : settled.payout > 0n, p ? `${formatPlay(settled.payout - p.stake, true)} PLAY` : undefined)
       else hWarn()
     }
   }, [phase, closed, settled, refunded])
@@ -207,7 +207,7 @@ export function MoonshotScreen({ onBack }: { onBack?: () => void }) {
 
   return (
     <Stage dock={dock}>
-      <TopBar title="MOONSHOT" onBack={onBack} balance={balance.data ?? null} right={inConsole ? <Text style={[mono, { textAlign: 'right', color: side === 'long' ? L.text : L.red }]}>{side === 'long' ? 'LEVER ▲ LONG' : 'LEVER ▼ SHORT'}</Text> : undefined} />
+      <TopBar title="MOONSHOT" onBack={onBack} balance={balance.data ?? null} right={inConsole ? <Text style={[mono, { textAlign: 'right', color: side === 'long' ? L.text : L.red }]}>{side === 'long' ? '▲ LONG' : '▼ SHORT'}</Text> : undefined} />
 
       {phase === 'setup' || phase === 'launching' ? (
         <View style={{ gap: 12 }}>

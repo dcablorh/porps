@@ -89,9 +89,9 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
       ? null
       : kind === 'updown'
         ? lever === 'neutral'
-          ? `Pull the lever UP or DOWN to predict SOL in ${dur}.`
+          ? `Press ▲ or ▼ to call SOL in ${dur}.`
           : `You called ${dirWord} for ${dur}. Turn STAKE, then press CALL ${dirWord}.`
-        : `SOL must stay inside the band for ${dur}. Lever ▲ tighter · ▼ wider, then LOCK BAND.`,
+        : `SOL must stay inside the band for ${dur}. ▲ tighter · ▼ wider, then LOCK BAND.`,
   )
   const pill = `${stakePlay} PLAY`
   useConsolePress(
@@ -130,7 +130,7 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
 
   const ribbon =
     kind === 'updown' ? (
-      <Ribbon text={lever === 'up' ? '▲ UP LATCHED' : lever === 'down' ? '▼ DOWN LATCHED' : 'LEVER NEUTRAL'} tone={lever === 'up' ? 'matcha' : lever === 'down' ? 'red' : 'ink'} />
+      <Ribbon text={lever === 'up' ? '▲ UP LATCHED' : lever === 'down' ? '▼ DOWN LATCHED' : 'NO CALL YET'} tone={lever === 'up' ? 'matcha' : lever === 'down' ? 'red' : 'ink'} />
     ) : (
       <Text style={[mono, { color: L.ink, backgroundColor: L.yellow, borderWidth: 2, borderColor: L.line, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 2, marginTop: 6, overflow: 'hidden' }]}>{`±${(halfBps / 100).toFixed(2)}%`}</Text>
     )
@@ -163,7 +163,7 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
           />
           {inConsole ? null : (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 }}>
-            <Text style={mono}>{kind === 'updown' ? `LEVER ${lever === 'up' ? '▲' : lever === 'down' ? '▼' : '·'} · DIAL ${stakePlay} · PRESS` : 'LEVER ▲ TIGHTER · ▼ WIDER'}</Text>
+            <Text style={mono}>{kind === 'updown' ? `CALL ${lever === 'up' ? '▲' : lever === 'down' ? '▼' : '·'} · STAKE ${stakePlay}` : '▲ TIGHTER · ▼ WIDER'}</Text>
             <Text style={mono}>{`= ${(stakeLamports / 1e9).toFixed(3)} SOL`}</Text>
           </View>
           )}
