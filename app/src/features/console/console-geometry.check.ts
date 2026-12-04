@@ -1,49 +1,33 @@
-// Run: npx tsx src/features/console/console-geometry.check.ts — compares against console-geometry.json v2.0-tickbox.
+// Run: npx tsx src/features/console/console-geometry.check.ts — sanity checks for the neon deck geometry.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
-import { consoleGeometry } from './console-geometry'
+import { consoleGeometry, type Rect } from './console-geometry'
 
-const near = (a: number, b: number, msg: string) => assert.ok(Math.abs(a - b) < 0.06, `${msg}: ${a} vs ${b}`)
+const inside = (a: Rect, W: number, H: number, msg: string) => assert.ok(a.x >= 0 && a.y >= 0 && a.x + a.w <= W && a.y + a.h <= H, `${msg} off the window`)
+const apart = (a: Rect, b: Rect, msg: string) =>
+  assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, `${msg} overlap`)
 
-const base = consoleGeometry(360, 800)
-assert.deepEqual(base.screen, { x: 16, y: 64, w: 322, h: 464, r: 8 })
-assert.deepEqual(base.insets, { left: 16, top: 64, right: 22, bottom: 272 })
-assert.equal(base.deckY, 544)
-assert.equal(base.bb - base.deckY, 226)
-assert.deepEqual(base.bezel, { x: 10, y: 58, w: 334, h: 476, r: 14 })
-assert.equal(base.mode.cx, 73.2)
-assert.equal(base.stake.cx, 280.8)
-assert.equal(base.mode.cy, 624)
-assert.deepEqual([base.lever.up, base.lever.mid, base.lever.down, base.lever.travel], [578, 624, 670, 46])
-assert.equal(base.lever.cx, 177)
-assert.deepEqual(base.press, { x: 74, y: 704, w: 206, h: 52, depth: 6 })
-assert.deepEqual([base.menuKey.cx, base.menuKey.cy, base.soundKey.cx, base.soundKey.cy], [44, 730, 310, 730])
-assert.equal(base.press.w, base.fw - 140)
-
-const seeker = consoleGeometry(1080 / 2.75, 2400 / 2.75)
-near(seeker.screen.h, 536.73, 'seeker screen h')
-near(seeker.deckY, 616.73, 'seeker deckY')
-near(seeker.press.w, 238.73, 'seeker press w')
-near(seeker.soundKey.cx, 342.73, 'seeker sound key x')
-assert.equal(seeker.deckY + 226, seeker.bb)
-
-// Taller phones only grow the screen.
-const tall = consoleGeometry(360, 900)
-assert.equal(tall.bb - tall.deckY, 226)
-assert.equal(tall.screen.h - base.screen.h, 100)
-
-// Cross-check against the Designer JSON when the design folder is on this machine.
-const json = '/workspace/solgo-design/brand/console/console-geometry.json'
-if (existsSync(json)) {
-  const j = JSON.parse(readFileSync(json, 'utf8'))
-  assert.equal(j.version, '2.0-tickbox')
-  const b = j.baseline_360x800_dp
-  assert.deepEqual(base.screen, b.screen)
-  assert.deepEqual(base.press, b.press)
-  assert.equal(base.lever.slotY, b.lever.slotY)
-  assert.equal(base.mode.cx, b.modeDial.cx)
-  const s = j.seeker_393x873_dp
-  near(seeker.lever.cx, s.lever.cx, 'seeker lever cx')
-  near(seeker.screen.h, s.screen.h, 'seeker screen h (json)')
+for (const [W, H] of [
+  [360, 800],
+  [1080 / 2.75, 2400 / 2.75],
+  [412, 915],
+  [320, 640],
+]) {
+  const g = consoleGeometry(W, H)
+  const keys: [string, Rect][] = [
+    ['up', g.up],
+    ['down', g.down],
+    ['act', g.act],
+    ['wheelSlot', g.wheelSlot],
+    ['menu', g.menu],
+    ['home', g.home],
+    ['stakeWin', g.stakeWin],
+  ]
+  for (const [n, r] of keys) inside(r, W, H, `${n} @${W}x${H}`)
+  for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) apart(keys[i][1], keys[j][1], `${keys[i][0]}/${keys[j][0]} @${W}x${H}`)
+  // the action key sits in the notch, below the content area and right of the strip
+  assert.ok(g.act.y >= g.notch.y && g.act.x >= g.notch.x, `act in notch @${W}x${H}`)
+  assert.ok(g.content.h > 300, `content tall enough @${W}x${H}: ${g.content.h}`)
+  assert.ok(g.strip.w > 150 && g.strip.h > 60, `strip room @${W}x${H}`)
+  assert.ok(g.stakeWin.w >= 48, `stake window wide enough @${W}x${H}: ${g.stakeWin.w}`)
 }
-console.log('console geometry v2.0-tickbox OK')
+console.log('console geometry (neon deck) OK')

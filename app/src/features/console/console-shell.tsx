@@ -1,161 +1,154 @@
 /**
- * ConsoleShell: the static body of the handheld, drawn in code from the geometry so it fits any window without
- * stretching. Pop Trade look (DESIGN.md): a white plastic body with a 2px outline and a hard near-black edge (no soft
- * shadow, no gradients), rainbow sticker tabs poking out of the edges, a flat pink thumb dial, outlined lavender wells
- * under every moving part, chunky uppercase Nunito legends and a rainbow strip along the bottom edge.
- * Moving parts (knobs, lever, keys) and the screen are RN views drawn over it.
+ * ConsoleShell: the static body of the neon handheld, drawn in code from the geometry. A translucent plastic shell
+ * (frosted orange over a purple back, or smoked clear) with a circuit board showing through, an inner rim, four screws,
+ * dark wells under every control and the notched black screen glass. Content and keys are RN views drawn over it.
  *
- * Low-data keeps the body, wells and legends and drops the stickers, tabs and strip.
+ * Low-data drops the circuit board, sheen and floor shadow.
  */
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
-import Svg, { Circle, ClipPath, Defs, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg'
-import { POP, POP_FONT } from '../theme/pop-theme'
-import type { ConsoleGeometry } from './console-geometry'
-import { DIAL_ANGLES } from './console-geometry'
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop, Text as SvgText } from 'react-native-svg'
+import { POP, POP_FONT, SHELL } from '../theme/pop-theme'
+import type { ConsoleGeometry, Rect as R } from './console-geometry'
 
-const MODE_LABELS = ['U/D', 'RNG', 'LKY', 'MOON', 'ARC']
-const STAKE_LABELS = ['10', '25', '50', '100', '250']
-const rad = (deg: number) => (deg * Math.PI) / 180
-const O = 2 // outline width
-const EDGE = 5 // hard bottom edge of the body
+/** The screen outline: a rounded rectangle whose bottom-right corner is cut away around the red key. */
+export function screenPath(g: ConsoleGeometry) {
+  const { x, y, w, h, r } = g.screen
+  const { x: nx, y: ny } = g.notch
+  const right = x + w
+  const bottom = y + h
+  const k = r
+  return [
+    `M${x + r} ${y}`,
+    `H${right - r}`,
+    `Q${right} ${y} ${right} ${y + r}`,
+    `V${ny - r}`,
+    `Q${right} ${ny} ${right - r} ${ny}`,
+    `H${nx + k}`,
+    `Q${nx} ${ny} ${nx} ${ny + k}`,
+    `V${bottom - r}`,
+    `Q${nx} ${bottom} ${nx - r} ${bottom}`,
+    `H${x + r}`,
+    `Q${x} ${bottom} ${x} ${bottom - r}`,
+    `V${y + r}`,
+    `Q${x} ${y} ${x + r} ${y}`,
+    'Z',
+  ].join(' ')
+}
 
-function Well({ cx, cy, labels, title }: { cx: number; cy: number; labels: string[]; title: string }) {
+/** Deterministic circuit board: the same traces every render (a tiny seeded generator, no Math.random). */
+function circuit(g: ConsoleGeometry) {
+  let seed = 7
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+  const top = g.bt + 6
+  const height = g.bb - g.bt - 16
+  const traces = Array.from({ length: 46 }, () => {
+    const x = g.fx + 8 + rnd() * (g.fw - 70)
+    const y = top + rnd() * height
+    const a = 14 + rnd() * 40
+    const b = 8 + rnd() * 24
+    const down = rnd() > 0.5 ? 1 : -1
+    return { d: `M${x.toFixed(1)} ${y.toFixed(1)} h${a.toFixed(1)} l${b.toFixed(1)} ${(b * down).toFixed(1)} h${(a / 2).toFixed(1)}`, ex: x + a * 1.5 + b, ey: y + b * down }
+  })
+  const chips = Array.from({ length: 22 }, () => ({
+    x: g.fx + 8 + rnd() * (g.fw - 40),
+    y: top + rnd() * height,
+    w: 6 + rnd() * 18,
+    h: 4 + rnd() * 10,
+  }))
+  return { traces, chips }
+}
+
+function Screw({ x, y }: { x: number; y: number }) {
   return (
     <G>
-      <Circle cx={cx} cy={cy} r={50} fill={POP.surfaceTint} stroke={POP.outline} strokeWidth={O} />
-      {DIAL_ANGLES.map((a, i) => {
-        const s = Math.sin(rad(a))
-        const c = Math.cos(rad(a))
-        return (
-          <G key={a}>
-            <Line x1={cx + 42 * s} y1={cy - 42 * c} x2={cx + 48 * s} y2={cy - 48 * c} stroke={POP.outline} strokeWidth={2.5} strokeLinecap="round" />
-            <SvgText x={cx + 61 * s} y={cy - 61 * c + 3.5} textAnchor="middle" fontFamily={POP_FONT.label} fontSize={9} fill={POP.inkMuted}>
-              {labels[i]}
-            </SvgText>
-          </G>
-        )
-      })}
-      <SvgText x={cx} y={cy + 69} textAnchor="middle" fontFamily={POP_FONT.label} fontSize={10} letterSpacing={0.6} fill={POP.ink}>
-        {title}
-      </SvgText>
+      <Circle cx={x} cy={y} r={7.5} fill="#000" fillOpacity={0.28} />
+      <Circle cx={x} cy={y - 0.8} r={6.2} fill={SHELL.screw} />
+      <Line x1={x - 3.2} y1={y - 0.8} x2={x + 3.2} y2={y - 0.8} stroke="#4a4d52" strokeWidth={1.8} strokeLinecap="round" />
+      <Line x1={x} y1={y - 4} x2={x} y2={y + 2.4} stroke="#4a4d52" strokeWidth={1.8} strokeLinecap="round" />
     </G>
   )
 }
 
-/** A small outlined pill legend (▲ UP on lime, ▼ DN on ember): meaning by arrow + word + colour, never colour alone. */
-function Legend({ x, y, text, fill }: { x: number; y: number; text: string; fill: string }) {
-  const w = text.length * 6.6 + 14
-  return (
-    <G>
-      <Rect x={x} y={y - 9} width={w} height={18} rx={9} fill={fill} stroke={POP.outline} strokeWidth={O} />
-      <SvgText x={x + w / 2} y={y + 3.5} textAnchor="middle" fontFamily={POP_FONT.label} fontSize={9.5} fill={POP.onBright}>
-        {text}
-      </SvgText>
-    </G>
-  )
+/** A dark recess behind a control. */
+function Well({ r, pad, rx }: { r: R; pad: number; rx: number }) {
+  return <Rect x={r.x - pad} y={r.y - pad} width={r.w + 2 * pad} height={r.h + 2 * pad} rx={rx} fill="#000" fillOpacity={0.34} />
 }
-
-/** Four-point sparkle sticker. */
-const sparkle = (cx: number, cy: number, r: number) =>
-  `M${cx} ${cy - r} Q${cx + r * 0.18} ${cy - r * 0.18} ${cx + r} ${cy} Q${cx + r * 0.18} ${cy + r * 0.18} ${cx} ${cy + r} Q${cx - r * 0.18} ${cy + r * 0.18} ${cx - r} ${cy} Q${cx - r * 0.18} ${cy - r * 0.18} ${cx} ${cy - r}Z`
 
 export const ConsoleShell = React.memo(function ConsoleShell({ g, lowData }: { g: ConsoleGeometry; lowData?: boolean }) {
   const rich = !lowData
-  const { fx, fw, fr, bt, bb, rBody, bezel, lever, press, menuKey, soundKey } = g
-  const bodyH = bb - bt - EDGE
-  const RAINBOW = [POP.sunburst, POP.mint, POP.sky, POP.pink]
+  const { fx, fw, fr, bt, bb, rBody, up, down, act, wheelSlot, stakeWin } = g
+  const bodyH = bb - bt - 6
+  const board = circuit(g)
+  const screen = screenPath(g)
   return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: POP.ground, overflow: 'hidden' }]}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: SHELL.stage, overflow: 'hidden' }]}>
       <Svg width={g.W} height={g.H}>
         <Defs>
-          <ClipPath id="bodyClip">
+          <ClipPath id="shellClip">
             <Rect x={fx} y={bt} width={fw} height={bodyH} rx={rBody} />
           </ClipPath>
+          <LinearGradient id="shellSheen" x1="0" y1="0" x2="1" y2="0.7">
+            <Stop offset="0" stopColor="#fff" stopOpacity={0.34} />
+            <Stop offset="0.28" stopColor="#fff" stopOpacity={0.04} />
+            <Stop offset="0.72" stopColor="#000" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000" stopOpacity={0.22} />
+          </LinearGradient>
+          <RadialGradient id="floor" cx="0.5" cy="0.5" r="0.5">
+            <Stop offset="0" stopColor="#2a1850" stopOpacity={0.35} />
+            <Stop offset="1" stopColor="#2a1850" stopOpacity={0} />
+          </RadialGradient>
         </Defs>
 
-        {/* sticker tabs behind the body (outlined, flat) */}
-        {rich ? (
-          <>
-            <Rect x={fx + fw * 0.62} y={bt - 11} width={46} height={24} rx={8} fill={POP.sunburst} stroke={POP.outline} strokeWidth={O} />
-            <Rect x={fr - 10} y={bt + 96} width={16} height={60} rx={8} fill={POP.sky} stroke={POP.outline} strokeWidth={O} />
-            <Rect x={fr - 10} y={bt + 170} width={16} height={40} rx={8} fill={POP.ember} stroke={POP.outline} strokeWidth={O} />
-          </>
-        ) : null}
+        {/* floor shadow, then the back of the case peeking out to the right and below */}
+        {rich ? <Ellipse cx={g.W / 2} cy={bb} rx={g.W * 0.52} ry={20} fill="url(#floor)" /> : null}
+        <Rect x={fx + 7} y={bt + 8} width={fw} height={bodyH} rx={rBody} fill={SHELL.back} />
 
-        {/* hard press edge, then the body face with its outline */}
-        <Rect x={fx} y={bt + EDGE} width={fw} height={bodyH} rx={rBody} fill={POP.press} />
-        <Rect x={fx} y={bt} width={fw} height={bodyH} rx={rBody} fill={POP.surface} />
-        {/* rainbow strip along the bottom edge of the face */}
+        {/* translucent front shell: an opaque base colour, the board seen through it, then the tinted plastic */}
+        <Rect x={fx} y={bt} width={fw} height={bodyH} rx={rBody} fill={SHELL.body} />
         {rich ? (
-          <G clipPath="url(#bodyClip)">
-            {RAINBOW.map((c, i) => (
-              <Rect key={c} x={fx + (fw / RAINBOW.length) * i} y={bt + bodyH - 12} width={fw / RAINBOW.length + 0.5} height={12} fill={c} />
+          <G clipPath="url(#shellClip)">
+            <Rect x={fx} y={bt} width={fw} height={bodyH} fill="#1b130e" fillOpacity={0.55} />
+            {board.traces.map((t, i) => (
+              <G key={i}>
+                <Path d={t.d} stroke={SHELL.pcb} strokeWidth={1.4} fill="none" strokeOpacity={0.75} />
+                <Circle cx={t.ex} cy={t.ey} r={2.2} fill={SHELL.pcb} />
+              </G>
             ))}
-            <Line x1={fx} x2={fr} y1={bt + bodyH - 12} y2={bt + bodyH - 12} stroke={POP.outline} strokeWidth={O} />
+            {board.chips.map((c, i) => (
+              <Rect key={i} x={c.x} y={c.y} width={c.w} height={c.h} rx={1.5} fill={i % 3 ? '#0c0c0e' : SHELL.pcb} fillOpacity={0.75} />
+            ))}
+            <Rect x={fx} y={bt} width={fw} height={bodyH} fill={SHELL.body} fillOpacity={SHELL.bodyOpacity - 0.2} />
           </G>
         ) : null}
-        <Rect x={fx + O / 2} y={bt + O / 2} width={fw - O} height={bodyH - O} rx={rBody - 1} fill="none" stroke={POP.outline} strokeWidth={O} />
+        {rich ? <Rect x={fx} y={bt} width={fw} height={bodyH} rx={rBody} fill="url(#shellSheen)" /> : null}
 
-        {/* the thumb dial overlapping the left edge: a flat pink sticker with an inner ring */}
-        {rich ? (
-          <G>
-            <Circle cx={fx + 1} cy={g.deckY + 12} r={15} fill={POP.press} />
-            <Circle cx={fx} cy={g.deckY + 9} r={15} fill={POP.pink} stroke={POP.outline} strokeWidth={O} />
-            <Circle cx={fx} cy={g.deckY + 9} r={9} fill="none" stroke={POP.outline} strokeWidth={1.5} strokeOpacity={0.5} />
-          </G>
-        ) : null}
+        {/* moulded rim: bright outer lip and a fainter inner one */}
+        <Rect x={fx + 1} y={bt + 1} width={fw - 2} height={bodyH - 2} rx={rBody - 1} fill="none" stroke={SHELL.rim} strokeOpacity={0.9} strokeWidth={2} />
+        <Rect x={fx + 7} y={bt + 7} width={fw - 14} height={bodyH - 14} rx={rBody - 7} fill="none" stroke={SHELL.rim} strokeOpacity={0.35} strokeWidth={1.2} />
 
-        {/* top strip: power LED, wordmark, speaker grille */}
-        <Circle cx={fx + 27} cy={bt + 12} r={4.5} fill={POP.lime} stroke={POP.outline} strokeWidth={1.5} />
-        <SvgText x={fx + 37} y={bt + 16.5} fontFamily={POP_FONT.display} fontSize={12} letterSpacing={0.6} fill={POP.ink}>
+        <Screw x={fx + 16} y={bt + 15} />
+        <Screw x={fr - 16} y={bt + 15} />
+        <Screw x={fx + 16} y={bb - 18} />
+        <Screw x={fr - 16} y={bb - 18} />
+
+        {/* engraved wordmark between the top screws */}
+        <SvgText x={fx + fw / 2} y={bt + 18} textAnchor="middle" fontFamily={POP_FONT.display} fontSize={12} letterSpacing={4} fill={SHELL.caption} fillOpacity={0.85}>
           SOLGO
         </SvgText>
-        {Array.from({ length: 2 }, (_, r) =>
-          Array.from({ length: 9 }, (_, c) => <Circle key={`${r}-${c}`} cx={fr - 108 + c * 9 + r * 4.5} cy={bt + 9 + r * 7} r={1.8} fill={POP.ink} />),
-        )}
 
-        {/* screws */}
-        {[
-          [fx + 12, bt + 12],
-          [fr - 13, bt + 12],
-          [fx + 13, bb - EDGE - 20],
-          [fr - 14, bb - EDGE - 20],
-        ].map(([x, y]) => (
-          <G key={`${x}-${y}`}>
-            <Circle cx={x} cy={y} r={4} fill={POP.surface} stroke={POP.outline} strokeWidth={1.5} />
-            <Line x1={x - 2} y1={y} x2={x + 2} y2={y} stroke={POP.outline} strokeWidth={1.5} strokeLinecap="round" />
-          </G>
-        ))}
+        {/* screen glass with its dark gasket */}
+        <Path d={screen} fill="none" stroke={SHELL.gasket} strokeWidth={11} strokeLinejoin="round" />
+        <Path d={screen} fill={POP.ground} />
+        <Path d={screen} fill="none" stroke="#000" strokeWidth={1.5} />
 
-        {/* screen frame: a hard edge under the screen, which draws its own ground + outline */}
-        <Rect x={bezel.x + 2} y={bezel.y + 4} width={bezel.w - 4} height={bezel.h - 4} rx={18} fill={POP.press} />
-
-        {/* knob wells */}
-        <Well cx={g.mode.cx} cy={g.mode.cy} labels={MODE_LABELS} title="MODE" />
-        <Well cx={g.stake.cx} cy={g.stake.cy} labels={STAKE_LABELS} title="STAKE" />
-
-        {/* lever slot: an outlined lavender track with a dark groove */}
-        <Rect x={lever.cx - lever.slotW / 2 - 4} y={lever.slotY - 4} width={lever.slotW + 8} height={lever.slotH + 8} rx={(lever.slotW + 8) / 2} fill={POP.surfaceTint} stroke={POP.outline} strokeWidth={O} />
-        <Rect x={lever.cx - 4} y={lever.slotY + 12} width={8} height={lever.slotH - 24} rx={4} fill={POP.press} />
-        {[lever.up, lever.mid, lever.down].map((y) => (
-          <Line key={y} x1={lever.cx - 38} y1={y} x2={lever.cx - 30} y2={y} stroke={POP.outline} strokeWidth={2.5} strokeLinecap="round" />
-        ))}
-        <Legend x={lever.cx + 28} y={lever.up} text="▲ UP" fill={POP.lime} />
-        <Legend x={lever.cx + 28} y={lever.down} text="▼ DN" fill={POP.ember} />
-
-        {/* key wells */}
-        <Rect x={press.x - 6} y={press.y - 5} width={press.w + 12} height={press.h + press.depth + 10} rx={(press.h + 10) / 2} fill={POP.surfaceTint} stroke={POP.outline} strokeWidth={O} />
-        <Circle cx={menuKey.cx} cy={menuKey.cy + menuKey.depth / 2} r={menuKey.r + 7} fill={POP.surfaceTint} stroke={POP.outline} strokeWidth={O} />
-        <Circle cx={soundKey.cx} cy={soundKey.cy + soundKey.depth / 2} r={soundKey.r + 7} fill={POP.surfaceTint} stroke={POP.outline} strokeWidth={O} />
-
-        {/* a couple of sticker sparkles, slightly rotated, as decoration */}
-        {rich ? (
-          <>
-            <Path d={sparkle(fx + fw * 0.29, g.deckY + 9, 7)} fill={POP.sunburst} stroke={POP.outline} strokeWidth={1.5} transform={`rotate(6 ${fx + fw * 0.29} ${g.deckY + 9})`} />
-            <Path d={sparkle(fx + fw * 0.71, g.deckY + 11, 5)} fill={POP.pink} stroke={POP.outline} strokeWidth={1.5} transform={`rotate(-6 ${fx + fw * 0.71} ${g.deckY + 11})`} />
-          </>
-        ) : null}
+        {/* wells */}
+        <Well r={up} pad={4} rx={19} />
+        <Well r={down} pad={4} rx={19} />
+        <Well r={act} pad={5} rx={20} />
+        <Well r={wheelSlot} pad={0} rx={14} />
+        <Rect x={wheelSlot.x} y={wheelSlot.y} width={wheelSlot.w} height={wheelSlot.h} rx={14} fill="#000" fillOpacity={0.3} />
+        <Well r={stakeWin} pad={3} rx={11} />
       </Svg>
     </View>
   )
