@@ -1,0 +1,15 @@
+target/
+node_modules/
+test-ledger/
+.anchor/
+*.so.bak
+# never commit keys or secrets
+*.json.key
+*keypair*.json
+id.json
+.env
+.env.*
+deploy/*.json
+!deploy/README.md
+state/
+tests/fixtures/*.so
