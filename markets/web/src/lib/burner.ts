@@ -1,0 +1,70 @@
+/**
+ * Burner wallet: a devnet keypair kept in this browser, funded by the pm-AMM faucet (mUSDC)
+ * and the Porps gas drip (a little devnet SOL for fees). Devnet play money only.
+ */
+import { Connection, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { AnchorProvider, type Wallet } from '@anchor-lang/core'
+import { getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { PmAmmClient } from '@pm-amm/sdk'
+import bs58 from 'bs58'
+import { BURNER_KEY, FAUCET_URL, MUSDC_MINT, PM_AMM_PROGRAM_ID } from './config'
+import type { Transaction, VersionedTransaction } from '@solana/web3.js'
+
+export function loadOrCreateBurner(): Keypair {
+  const saved = localStorage.getItem(BURNER_KEY)
+  if (saved) {
+    try { return Keypair.fromSecretKey(bs58.decode(saved)) } catch { /* replace a corrupt entry */ }
+  }
+  const kp = Keypair.generate()
+  localStorage.setItem(BURNER_KEY, bs58.encode(kp.secretKey))
+  return kp
+}
+export const exportBurner = () => localStorage.getItem(BURNER_KEY)
+export function resetBurner() { localStorage.removeItem(BURNER_KEY) }
+
+export interface Balances { sol: number; usdc: number }
+export async function getBalances(conn: Connection, kp: Keypair): Promise<Balances> {
+  const [lamports, usdc] = await Promise.all([
+    conn.getBalance(kp.publicKey),
+    conn.getTokenAccountBalance(getAssociatedTokenAddressSync(MUSDC_MINT, kp.publicKey)).then((r) => Number(r.value.uiAmount ?? 0)).catch(() => 0),
+  ])
+  return { sol: lamports / LAMPORTS_PER_SOL, usdc }
+}
+
+/** Ask the faucets for whatever is low. Returns a short status line for the UI. */
+export async function ensureFunded(conn: Connection, kp: Keypair, b: Balances): Promise<string | null> {
+  const wallet = kp.publicKey.toBase58()
+  const notes: string[] = []
+  if (b.usdc < 5) {
+    const r = await fetch(FAUCET_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet, role: 'player' }) })
+    const j = await r.json().catch(() => ({}))
+    if (r.ok && j.signature) { await conn.confirmTransaction(j.signature, 'confirmed').catch(() => {}); notes.push('+1,000 mUSDC') }
+    else if (r.status === 429) notes.push('mUSDC faucet: next claim in under an hour')
+  }
+  if (b.sol < 0.004) {
+    const r = await fetch('/api/gas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet }) })
+    const j = await r.json().catch(() => ({}))
+    if (r.ok && j.signature) { await conn.confirmTransaction(j.signature, 'confirmed').catch(() => {}); notes.push(`+${j.sol} SOL for fees`) }
+    else if (j.error) notes.push(j.error)
+  }
+  return notes.length ? notes.join(' · ') : null
+}
+
+class KeypairWallet implements Wallet {
+  constructor(readonly payer: Keypair) {}
+  get publicKey() { return this.payer.publicKey }
+  async signTransaction<T extends Transaction | VersionedTransaction>(tx: T): Promise<T> {
+    if ('version' in tx) (tx as VersionedTransaction).sign([this.payer])
+    else (tx as Transaction).partialSign(this.payer)
+    return tx
+  }
+  async signAllTransactions<T extends Transaction | VersionedTransaction>(txs: T[]): Promise<T[]> {
+    return Promise.all(txs.map((t) => this.signTransaction(t)))
+  }
+}
+
+export function burnerClient(conn: Connection, kp: Keypair) {
+  const provider = new AnchorProvider(conn, new KeypairWallet(kp), { commitment: 'confirmed' })
+  return PmAmmClient.fromProvider(provider, PM_AMM_PROGRAM_ID, MUSDC_MINT)
+}
+export const readOnlyClient = (conn: Connection) => PmAmmClient.readOnly(conn, PM_AMM_PROGRAM_ID, MUSDC_MINT)
