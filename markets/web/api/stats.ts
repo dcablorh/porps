@@ -83,17 +83,21 @@ async function sync(conn: Connection) {
   if (sigs[0]) newest = sigs[0].signature
 }
 
-async function marketCounts(conn: Connection) {
-  const accs = await conn.getProgramAccounts(PROGRAM_ID, {
-    dataSlice: { offset: 0, length: 0 },
-    filters: [{ dataSize: 443 }, { memcmp: { offset: 8, bytes: BUILDER } }],
-  })
-  return accs.length
+/** Every Porps market and its asset and horizon, read from the market name the keeper wrote. */
+const NAME_RE = /([A-Z]{2,6}) ≥ \$[\d.]+ · [^\u0000]+? · (15m|1h)/
+async function marketInfo(conn: Connection) {
+  const accs = await conn.getProgramAccounts(PROGRAM_ID, { filters: [{ dataSize: 443 }, { memcmp: { offset: 8, bytes: BUILDER } }] })
+  const info = new Map<string, { asset: string; horizon: string }>()
+  for (const a of accs) {
+    const r = NAME_RE.exec(new TextDecoder().decode(a.account.data))
+    if (r) info.set(a.pubkey.toBase58(), { asset: r[1], horizon: r[2] })
+  }
+  return { count: accs.length, info }
 }
 
 export async function computeStats() {
   const conn = new Connection(RPC, 'confirmed')
-  const [, markets] = await Promise.all([sync(conn), marketCounts(conn)])
+  const [, { count: markets, info }] = await Promise.all([sync(conn), marketInfo(conn)])
   const everything = [...trades.values()].sort((a, b) => b.ts - a.ts)
   const all = everything.filter((t) => !INTERNAL.has(t.trader))
   const internal = everything.length - all.length
@@ -106,6 +110,19 @@ export async function computeStats() {
     byDay.set(d, e)
   }
   const r = (n: number) => Math.round(n * 100) / 100
+  type Agg = { trades: number; volume: number; fees: number; users: Set<string> }
+  const group = (key: (t: Trade) => string) => {
+    const g = new Map<string, Agg>()
+    for (const t of all) {
+      const k = key(t)
+      const e = g.get(k) || { trades: 0, volume: 0, fees: 0, users: new Set<string>() }
+      e.trades++; e.volume += t.usdc; e.fees += t.fee; e.users.add(t.trader)
+      g.set(k, e)
+    }
+    return Object.fromEntries([...g.entries()].map(([k, e]) => [k, { trades: e.trades, volume: r(e.volume), fees: r(e.fees), users: e.users.size }]))
+  }
+  const marketsByAsset: Record<string, number> = {}
+  for (const v of info.values()) marketsByAsset[v.asset] = (marketsByAsset[v.asset] || 0) + 1
   return {
     updatedAt: Math.floor(Date.now() / 1000),
     builder: BUILDER,
@@ -118,7 +135,12 @@ export async function computeStats() {
     internalTrades: internal,
     upShare: all.length ? r(all.filter((t) => t.side === 'up').length / all.length) : 0,
     days: [...byDay.entries()].sort().map(([day, e]) => ({ day, trades: e.trades, volume: r(e.volume), fees: r(e.fees), users: e.users.size })),
-    recent: all.slice(0, 25),
+    last24: (() => { const c = Date.now() / 1000 - 86400; const l = all.filter((t) => t.ts >= c); return { users: new Set(l.map((t) => t.trader)).size, trades: l.length, volume: r(l.reduce((s, t) => s + t.usdc, 0)), fees: r(l.reduce((s, t) => s + t.fee, 0)) } })(),
+    byAsset: group((t) => info.get(t.market)?.asset || 'SOL'),
+    byHorizon: group((t) => info.get(t.market)?.horizon || '15m'),
+    byMarket: group((t) => t.market),
+    marketsByAsset,
+    recent: all.slice(0, 25).map((t) => ({ ...t, asset: info.get(t.market)?.asset || 'SOL', horizon: info.get(t.market)?.horizon || '' })),
   }
 }
 
