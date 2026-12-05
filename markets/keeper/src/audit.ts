@@ -22,6 +22,7 @@ export interface OpenRecord {
   c?: string // raw Pyth confidence (same exponent)
   k: string // strike in USD at the asset's decimals (YES wins if the settle print is >= k)
   end: number // market end unix ts
+  r?: string // porps_resolver program id, when the market was opened through it
 }
 export interface ResolveRecord {
   p: 'porps'
@@ -40,6 +41,8 @@ export interface ResolveRecord {
   end: number
   w: 'yes' | 'no'
   stale?: true // no print at or after expiry within the grace window; latest print used
+  r?: string // porps_resolver program id, when settled through it
+  audit?: string // its Audit PDA for this market
 }
 
 export function memoIx(record: OpenRecord | ResolveRecord, signer: PublicKey): TransactionInstruction {

@@ -21,7 +21,7 @@ Why wallet-first:
 - The relayer is account 0 (fee payer) and appears in **no** instruction's account list. It can't be the bettor, a transfer source or any writable account.
 - There are exactly 2 signers: the relayer and the player.
 - There are no address lookup tables, and the transaction is legacy or v0.
-- Every instruction is SOLGO or ComputeBudget. There is exactly one SOLGO instruction, and it is from the allowlist: `open_position`, `open_moonshot`, `open_lucky`, `reveal_lucky`, `settle_position` or `refund_expired`. For opens, the `user` must be the signing player.
+- Every instruction is Porps or ComputeBudget. There is exactly one Porps instruction, and it is from the allowlist: `open_position`, `open_moonshot`, `open_lucky`, `reveal_lucky`, `settle_position` or `refund_expired`. For opens, the `user` must be the signing player.
 - The compute unit limit is ≤ `MAX_COMPUTE_UNIT_LIMIT` and the price is ≤ `MAX_COMPUTE_UNIT_PRICE`. No other ComputeBudget instructions are allowed.
 - The player's signature is present and valid, and the relayer slot is empty.
 - The per-wallet rate limit holds (`RATE_LIMIT_PER_MINUTE` and `RATE_LIMIT_PER_DAY`). Over the limit the relayer answers 429.
@@ -101,14 +101,14 @@ and a BTC Range on a feed that goes stale. The script never calls settle. It che
 
 ## Running it persistently (devnet demo box)
 
-`services/relayer/scripts/run-supervised.sh` restarts the relayer + keeper on crash (logs in `~/solgo-run/logs/relayer.log`,
-history index in `~/solgo-run/history.json`, no key material in the script; the fee-payer path is passed by env).
+`services/relayer/scripts/run-supervised.sh` restarts the relayer + keeper on crash (logs in `~/porps-run/logs/relayer.log`,
+history index in `~/porps-run/history.json`, no key material in the script; the fee-payer path is passed by env).
 `run-tunnel.sh` does the same for a cloudflared quick tunnel (`--protocol http2`; the URL changes on every restart and is
-written to `~/solgo-run/tunnel-url.txt`).
+written to `~/porps-run/tunnel-url.txt`).
 
 ```bash
-setsid nohup ~/solgo-keys/run-relayer.sh >/dev/null 2>&1 </dev/null &   # copies of the scripts above
-setsid nohup ~/solgo-keys/run-tunnel.sh  >/dev/null 2>&1 </dev/null &
+setsid nohup ~/porps-keys/run-relayer.sh >/dev/null 2>&1 </dev/null &   # copies of the scripts above
+setsid nohup ~/porps-keys/run-tunnel.sh  >/dev/null 2>&1 </dev/null &
 RELAYER_URL=https://<tunnel>.trycloudflare.com pnpm devnet:check          # end-to-end through the public URL
 ```
 
@@ -123,10 +123,10 @@ Extra endpoint: `GET /v1/leaderboard?since=<unix>` (net PLAY per wallet from the
 
 ## Vercel deployment (serverless relayer + static web)
 
-* Relayer: project `solgo-relayer`, https://solgo-relayer.vercel.app. Built with `services/relayer/vercel/build.sh`
+* Relayer: project `porps-relayer`, https://porps-relayer.vercel.app. Built with `services/relayer/vercel/build.sh`
   (esbuild bundle of `src/vercel.ts` into one Node function, deployed from local files). Env: `FEE_PAYER_SECRET_KEY`
   (Sensitive), `RPC_URL`, rate limits, `CORS_ORIGINS` (the web domains; native apps send no Origin), `RUN_KEEPER=false`.
-* Web: project `solgo`, https://solgo-app.vercel.app (built with `app/scripts/build-web.sh https://solgo-relayer.vercel.app`).
+* Web: project `porps`, https://porps-app.vercel.app (built with `app/scripts/build-web.sh https://porps-relayer.vercel.app`).
 * The keeper is NOT on Vercel: it runs on the box (`run-relayer.sh`) with the same fee payer. History and leaderboard on
   Vercel are rebuilt from program events per warm instance (10s cache, nothing persisted). The first request on a cold
   instance takes several seconds. Rate limits are per instance.

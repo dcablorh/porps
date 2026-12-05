@@ -112,10 +112,10 @@ export function useResult(animate: boolean) {
   // Preview builds only (EXPO_PUBLIC_CONSOLE_PREVIEW=1): lets the screenshot script show the win screen on web.
   useEffect(() => {
     if (Platform.OS !== 'web' || process.env.EXPO_PUBLIC_CONSOLE_PREVIEW !== '1') return
-    const w = globalThis as unknown as { __solgoResult?: (won: boolean, net: string) => void }
-    w.__solgoResult = (won, net) => playResultFx(won, net)
+    const w = globalThis as unknown as { __porpsResult?: (won: boolean, net: string) => void }
+    w.__porpsResult = (won, net) => playResultFx(won, net)
     return () => {
-      delete w.__solgoResult
+      delete w.__porpsResult
     }
   }, [])
   useEffect(() => {

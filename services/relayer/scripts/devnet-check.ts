@@ -27,11 +27,11 @@ import {
   type Address,
   type Instruction,
 } from '@solana/kit'
-import { findPositionPda, getOpenPositionInstructionAsync } from '../src/solgo'
+import { findPositionPda, getOpenPositionInstructionAsync } from '../src/porps'
 import { readPriceUpdate } from '../src/pyth'
 import { rpc } from '../src/rpc'
 import { sendIxs } from '../src/send'
-import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from '../../../app/src/features/solgo/data-access/pricing'
+import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from '../../../app/src/features/porps/data-access/pricing'
 import { getTransferSolInstruction } from '../../../app/anchor/scripts/system-transfer'
 
 const env = process.env

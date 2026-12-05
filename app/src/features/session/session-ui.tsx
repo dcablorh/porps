@@ -2,9 +2,9 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, Text, ToastAndroid, View } from 'react-native'
-import { reportWalletError } from '../solgo/data-access/wallet-errors'
-import { F, L } from '../solgo/modes/tokens'
-import { Pill, Tag } from '../solgo/modes/ui'
+import { reportWalletError } from '../porps/data-access/wallet-errors'
+import { F, L } from '../porps/modes/tokens'
+import { Pill, Tag } from '../porps/modes/ui'
 import { DEFAULT_SESSION_BUDGET_SOL, lamportsToSol, SESSION_BUDGETS_SOL, solToLamports } from './session-core'
 import { useSessionActions, useSessionLifecycle } from './session-actions'
 import { useSession } from './session-store'
@@ -59,7 +59,7 @@ function useEndSession() {
     Alert.alert(
       'End session?',
       open > 0
-        ? `You have ${open} open round(s). They still settle after you end; their payouts are swept back automatically while SOLGO is open. Everything else returns to your wallet now (no wallet prompt).`
+        ? `You have ${open} open round(s). They still settle after you end; their payouts are swept back automatically while PORPS is open. Everything else returns to your wallet now (no wallet prompt).`
         : 'The remaining session balance returns to your wallet now. No wallet prompt.',
       [
         { text: 'Keep playing', style: 'cancel' },
@@ -204,7 +204,7 @@ export function SessionLayer() {
   // Preview builds only (web): the screenshot script opens the sheet without a wallet.
   useEffect(() => {
     if (Platform.OS !== 'web' || process.env.EXPO_PUBLIC_CONSOLE_PREVIEW !== '1') return
-    ;(globalThis as unknown as { __solgoStartSheet?: () => void }).__solgoStartSheet = () => setOpen(true)
+    ;(globalThis as unknown as { __porpsStartSheet?: () => void }).__porpsStartSheet = () => setOpen(true)
   }, [])
   useEffect(() => {
     if (!s.loaded || !account) return

@@ -36,7 +36,7 @@ async function checkFetch() {
   server.close()
   assert.deepEqual(remote, payload)
   assert.equal(isNewer(remote!, 6), true)
-  writeFileSync('/tmp/solgo-update-check.ok', 'ok\n')
+  writeFileSync('/tmp/porps-update-check.ok', 'ok\n')
   console.log('update-core.check: ok (fake v9.9.9 is newer than installed 6)')
 }
 

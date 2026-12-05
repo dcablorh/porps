@@ -11,7 +11,7 @@ if [ -n "$LINK" ]; then cp -a "$LINK/.vercel" "$OUT/"; rm -rf "$LINK"; printf '.
 npx esbuild src/vercel.ts --bundle --platform=node --target=node22 --format=cjs \
   --external:bufferutil --external:utf-8-validate --minify --outfile="$OUT/api/index.js"
 cat > "$OUT/package.json" <<'J'
-{ "name": "solgo-relayer", "private": true, "engines": { "node": "22.x" } }
+{ "name": "porps-relayer", "private": true, "engines": { "node": "22.x" } }
 J
 cat > "$OUT/vercel.json" <<'J'
 {

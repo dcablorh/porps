@@ -3,7 +3,7 @@ import { useAppState } from '../state'
 import { ASSETS } from '../lib/assets'
 import { liveRounds, resolvedRounds } from '../lib/derive'
 import { K } from '../design/kit'
-import { AddrLink, AssetIcon, Foot, Html, Ico, num, Sec, short, TF, TxLink, windowText } from '../ui'
+import { AddrLink, AssetIcon, Foot, Html, Ico, num, Sec, short, TF, TxLink, windowText, roundId } from '../ui'
 import { BUILDER } from '../lib/config'
 import { go } from '../router'
 
@@ -32,6 +32,7 @@ function bars(vals: number[], labels: string[], w: number, h: number, m: boolean
 export function StatsScreen({ m }: { m: boolean }) {
   const { stats, markets, now } = useAppState()
   const [metric, setMetric] = useState<'volume' | 'trades' | 'users'>('volume')
+  const [range, setRange] = useState(14)
   const [w, setW] = useState(0)
   if (!stats) return <div className="panel footnote" style={{ padding: 24, marginTop: 24 }}>Reading traction from chain…</div>
   const ms = markets || []
@@ -40,7 +41,7 @@ export function StatsScreen({ m }: { m: boolean }) {
   const upPct = resolved.length ? Math.round((upWins / resolved.length) * 100) : 0
   const h1 = stats.byHorizon['1h']?.volume || 0, m15 = stats.byHorizon['15m']?.volume || 0
   const hPct = h1 + m15 ? Math.round((h1 / (h1 + m15)) * 100) : 0
-  const days = stats.days.slice(-14)
+  const days = stats.days.slice(-range)
   const vals = days.map((d) => d[metric])
   const labels = days.map((d) => new Date(d.day + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }))
   const l24 = stats.last24
@@ -49,8 +50,10 @@ export function StatsScreen({ m }: { m: boolean }) {
   )
   const byMarket = Object.entries(stats.byMarket).map(([pda, a]) => ({ pda, a, x: ms.find((k) => k.pda.toBase58() === pda) })).filter((r) => r.x).sort((p, q) => q.a.volume - p.a.volume).slice(0, 5)
   const rk = ['var(--color-lcd-yellow)', 'var(--color-lcd-sky)', 'var(--color-lcd-pink)', 'var(--color-lcd-dim)', 'var(--color-lcd-dim)']
-  const split = (title: string, aL: string, aV: number, aC: string, bL: string, bC: string) => (
-    <div className="col gap10"><div className="label">{title}</div><div className="row between mono" style={{ fontSize: 13, letterSpacing: '.06em' }}><span style={{ color: aC }}>{aL} <span className="num">{aV}%</span></span><span style={{ color: bC }}><span className="num">{100 - aV}%</span> {bL}</span></div><div className="splitbar"><i style={{ width: `${aV}%`, background: aC }} /><i style={{ width: `${100 - aV}%`, background: bC }} /></div></div>
+  const split = (title: string, aL: string, aV: number, aC: string, bL: string, bC: string, empty?: string) => (
+    <div className="col gap10"><div className="label">{title}</div>
+      {empty ? <><div className="footnote" style={{ fontSize: 13 }}>{empty}</div><div className="splitbar"><i style={{ width: '100%', background: 'var(--color-lcd-line)' }} /></div></>
+        : <><div className="row between mono" style={{ fontSize: 13, letterSpacing: '.06em' }}><span style={{ color: aC }}>{aL} <span className="num">{aV}%</span></span><span style={{ color: bC }}><span className="num">{100 - aV}%</span> {bL}</span></div><div className="splitbar"><i style={{ width: `${aV}%`, background: aC }} /><i style={{ width: `${100 - aV}%`, background: bC }} /></div></>}</div>
   )
   const assetRows = ASSETS.map((a) => ({ a, s: stats.byAsset[a.symbol] || { users: 0, trades: 0, volume: 0, fees: 0 }, mk: stats.marketsByAsset[a.symbol] || 0 }))
   const assetTable = m ? (
@@ -70,6 +73,7 @@ export function StatsScreen({ m }: { m: boolean }) {
     <div className="plate" style={{ padding: m ? 16 : 24, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="row between" style={{ alignItems: 'flex-end', gap: 12, ...(m ? { flexDirection: 'column', alignItems: 'stretch' } : {}) }}><Sec kicker="Per day · UTC" title={`${metric[0].toUpperCase()}${metric.slice(1)} over time`} />
         <div className="seg">{(['volume', 'trades', 'users'] as const).map((k) => <span key={k} className={metric === k ? 'on' : ''} onClick={() => setMetric(k)}>{k[0].toUpperCase() + k.slice(1)}</span>)}</div></div>
+      <div className="seg" style={{ alignSelf: 'flex-start' }}>{[7, 14, 30].map((d) => <span key={d} className={range === d ? 'on' : ''} onClick={() => setRange(d)}>{d}D</span>)}</div>
       <div className="chart" ref={(el) => { if (el && el.clientWidth !== w) setW(el.clientWidth) }} style={{ height: m ? 240 : 340, borderRadius: 16 }}>
         {days.length ? (w > 0 && <Html h={K.synth(w, (m ? 240 : 340) * 0.5, { id: 'vg', opacity: 0.14 }) + bars(vals, labels, w, m ? 240 : 340, m, metric === 'volume' ? 'mUSDC' : '')} />) : <div className="footnote" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>No outside trades yet. The first one shows up here within a minute.</div>}
       </div>
@@ -80,8 +84,8 @@ export function StatsScreen({ m }: { m: boolean }) {
     <div className="panel" style={{ padding: m ? 18 : 24, display: 'flex', flexDirection: 'column', gap: 22 }}>
       <div className="disp" style={{ fontSize: 22, lineHeight: 1 }}>Rounds</div>
       <div className="col" style={{ gap: 0 }}><div className="kv"><span className="dim">Markets created</span><span className="mono num">{n0(ms.length || stats.markets)}</span></div><div className="kv"><span className="dim">Resolved by Pyth</span><span className="mono num">{n0(resolved.length)}</span></div><div className="kv"><span className="dim">Open now</span><span className="mono num">{liveRounds(ms, now).length}</span></div></div>
-      {split('Outcomes', 'UP', upPct, '#3dff9a', 'DOWN', '#ff4d4d')}
-      {split('Volume by round', '1H', hPct, '#ff8a3d', '15M', '#3dd8ff')}
+      {split('Outcomes', 'UP', upPct, '#3dff9a', 'DOWN', '#ff4d4d', resolved.length ? undefined : 'No resolved rounds yet')}
+      {split('Volume by round', '1H', hPct, '#ff8a3d', '15M', '#3dd8ff', h1 + m15 ? undefined : 'No outside volume yet')}
       <div className="footnote" style={{ fontSize: 12.5, lineHeight: '18px' }}>Fees are the 2% pm-AMM fee paid on each trade's mUSDC leg, read from the transaction. Mock USDC has no cash value.</div>
     </div>
   )
@@ -95,7 +99,7 @@ export function StatsScreen({ m }: { m: boolean }) {
         return (
           <div className="trow" key={pda} style={{ cursor: 'pointer' }} onClick={() => go(x!.account.resolved ? `/r/${pda}` : `/trade/${pda}`)}>
             <span className="coin" style={{ width: 36, height: 36, fontSize: 15, background: rk[i] }}>{i + 1}</span>
-            <div className="col gap4"><span className="row gap8"><AssetIcon a={x!.asset} size={20} /><TF h={x!.horizon} /><span className="mono num" style={{ fontSize: 15 }}>{windowText(x!, false)}</span></span><span className="footnote num" style={{ fontSize: 12.5 }}>{x!.asset.symbol} ≥ ${num(x!.strike, 2)} · {short(pda, 4)}</span></div>
+            <div className="col gap4"><span className="row gap8"><AssetIcon a={x!.asset} size={20} /><TF h={x!.horizon} /><span className="mono num" style={{ fontSize: 15 }}>{windowText(x!, false)}</span></span><span className="footnote num" style={{ fontSize: 12.5 }}>{roundId(x!)} · strike ${num(x!.strike, 2)}</span></div>
             <span className="mono num" style={{ fontSize: 16 }}>{num(a.volume, 2)} <span className="dim nu" style={{ fontSize: 12 }}>mUSDC</span></span><span className="mono num" style={{ fontSize: 16 }}>{a.trades}</span>{res}
           </div>
         )

@@ -3,7 +3,7 @@
  * Values are copied 1:1 from dcablorh's redesign (branch ui/redesign @ 6d64ef9):
  *   app/src/features/theme/pop-theme.ts (NEON, RADIUS, OUTLINE_W, PRESS_EDGE, POP_FONT)
  *   app/src/global.css (--color-lcd-* Uniwind tokens)
- *   app/src/features/solgo/web/solgo-web-home.tsx (CTA red, press edge)
+ *   app/src/features/porps/web/porps-web-home.tsx (CTA red, press edge)
  * The --color-lcd-* names match the repo's Tailwind/Uniwind classes (bg-lcd-panel, text-lcd-dim, ...).
  * Anything marked NEW is added by this design pass for the market screens.
  */
@@ -31,7 +31,7 @@
   --color-lcd-mint: #2ee6c8;     /* POP.mint */
   --color-press: #000000;        /* POP.press : hard bottom edge under keys */
 
-  /* web CTA (solgo-web-home Button) */
+  /* web CTA (porps-web-home Button) */
   --color-cta: #ff3b41;
   --color-cta-edge: #b3151c;
 
@@ -83,5 +83,10 @@
   --press-edge-key: 4px; /* PRESS_EDGE */
 
   /* layout */
-  --page-max: 1180px;  /* solgo-web-home max-w-[1180px] */
+  /* NEW (multi-asset): original house tints for coin glyphs, not official brand colours */
+  --asset-sol: #c084fc;
+  --asset-btc: #ffd23a;
+  --asset-eth: #8ea0ff;
+
+  --page-max: 1180px;  /* porps-web-home max-w-[1180px] */
 }

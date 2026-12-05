@@ -11,7 +11,7 @@ import {
   type Address,
   type Signature,
 } from '@solana/kit'
-import { findPositionPda, getOpenPositionInstructionDataDecoder, OPEN_POSITION_DISCRIMINATOR, SOLGO_PROGRAM_ADDRESS } from './solgo'
+import { findPositionPda, getOpenPositionInstructionDataDecoder, OPEN_POSITION_DISCRIMINATOR, SOLGO_PROGRAM_ADDRESS } from './porps'
 import type { Rpc } from './rpc'
 
 const cache = new Map<string, bigint>()

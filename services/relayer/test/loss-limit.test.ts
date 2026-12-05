@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayStartMs, LossLimitReached, realizedLossLamports } from '../../../app/src/features/solgo/data-access/loss-limit-core'
+import { dayStartMs, LossLimitReached, realizedLossLamports } from '../../../app/src/features/porps/data-access/loss-limit-core'
 
 const noon = Date.UTC(2026, 10, 28, 12, 0, 0)
 const e = (status: 'WON' | 'LOST' | 'REFUNDED', stake: number, payout: number, settledAt: number) =>

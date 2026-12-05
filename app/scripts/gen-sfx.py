@@ -1,4 +1,4 @@
-"""Synthesise the SOLGO console sound cues (console-spec §8.2) from scratch: sines, noise and envelopes only,
+"""Synthesise the PORPS console sound cues (console-spec §8.2) from scratch: sines, noise and envelopes only,
 no samples, nothing downloaded. Mono 16-bit 22.05 kHz WAV, each well under 30 KB, soft plastic + paper
 character (thock, not click; a marimba-ish chime; nothing casino-like).
 Run: python3 scripts/gen-sfx.py   (needs numpy). Deterministic: fixed RNG seed."""

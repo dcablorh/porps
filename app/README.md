@@ -1,6 +1,6 @@
-# SOLGO app
+# Porps app
 
-The SOLGO Expo app and Anchor program. See the [root README](../README.md) for the product, architecture and play-money disclaimer.
+The Porps Expo app and Anchor program. See the [root README](../README.md) for the product, architecture and play-money disclaimer.
 
 It started from the Expo + Anchor + Uniwind template (`create-solana-dapp`).
 

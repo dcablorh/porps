@@ -1,5 +1,5 @@
 /**
- * Scripted stand-in for Byte: plays one full SOLGO run over the HTTP API exactly as the spec declares it.
+ * Scripted stand-in for Byte: plays one full PORPS run over the HTTP API exactly as the spec declares it.
  *   BASE=http://localhost:8795 npx tsx scripts/byte-agent-e2e.ts [--cash-out-after N]
  * Strategy: follow the gap between the live market (referencePrice) and the oracle, else 1-minute momentum.
  */

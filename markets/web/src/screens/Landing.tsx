@@ -44,12 +44,12 @@ function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number })
 export function Landing({ m }: { m: boolean }) {
   const { markets, now, prints, stats, kp, balances } = useAppState()
   const live = liveRounds(markets || [], now)
-  const first = live.find((x) => x.asset.symbol === 'SOL') || live[0]
+  // the device shows a BTC round when one is live (as in the design), else the first live round
+  const first = live.find((x) => x.asset.symbol === 'BTC') || live[0]
   const last = resolvedRounds(markets || [])[0]
   const cta = (t: string) => <span className="btn" style={{ cursor: 'pointer', ...(m ? { width: '100%' } : {}) }} onClick={() => go('/markets')}>{t} <Ico n="ext" s={12} c="#fff" /></span>
-  const sp = first ? prints[first.asset.symbol] : prints.SOL
   const hero = (
-    <div className="plate hero">
+    <div className="plate hero land">
       <Html h={K.synth('100%', m ? 150 : 240, { id: 'hg', opacity: 0.22 })} />
       <div className={`col ${m ? '' : 'gap20'}`} style={{ position: 'relative', ...(m ? { alignItems: 'stretch', width: '100%', gap: 16 } : {}) }}>
         <span className="chip yellow">Mock USDC · Solana devnet</span>
@@ -57,21 +57,17 @@ export function Landing({ m }: { m: boolean }) {
         <div className="dim" style={{ maxWidth: 520, fontSize: m ? 16 : 18, lineHeight: m ? '24px' : '27px' }}>Rolling 1 hour and 15 minute rounds on {ASSETS.map((a) => a.symbol).join(', ')}. Press <Ico n="up" s={13} c="#3dff9a" /> Up or <Ico n="down" s={13} c="#ff4d4d" /> Down, see your payout first, and a live Pyth price settles the round. No install, no wallet setup.</div>
         <div className={m ? 'col gap10' : 'row gap12'} style={{ marginTop: m ? 0 : 6 }}>{cta('Open markets')}<a className="btn ghost" style={m ? { width: '100%' } : undefined} href="#how">How it works</a></div>
         <div className={m ? 'col gap10' : 'row gap12'} style={{ marginTop: m ? 4 : 14 }}>
-          <div className="plate" style={{ background: 'var(--color-lcd)', borderRadius: 18, padding: '14px 18px', borderWidth: 1.5, ...(m ? { width: '100%' } : { minWidth: 292 }) }}>
-            <div className="row gap8"><span className="dot" /><span className="kicker" style={{ fontSize: 11 }}>{first?.asset.symbol || 'SOL'} / USD · Pyth · live</span></div>
-            <div className="row between" style={{ alignItems: 'flex-end', marginTop: 2 }}><span className="disp num glow-gs" style={{ fontSize: 36, lineHeight: 1.1 }}>{sp ? `$${num(sp.usd, 2)}` : '…'}</span>{first && <span style={{ marginBottom: 6 }}><Lead m={first} print={sp} /></span>}</div>
+          <div className="plate" style={{ background: 'var(--color-lcd)', borderRadius: 18, padding: '14px 16px', borderWidth: 1.5, ...(m ? { width: '100%' } : { flex: 1, minWidth: 300, maxWidth: 420 }) }}>
+            <div className="row gap8" style={{ marginBottom: 8 }}><span className="dot" /><span className="kicker" style={{ fontSize: 11 }}>Pyth · live · {ASSETS.map((a) => a.symbol).join(', ')}</span></div>
+            <PriceTicker compact />
           </div>
-          {first && <div className="plate" style={{ background: 'var(--color-lcd)', borderRadius: 18, padding: '14px 18px', borderWidth: 1.5, ...(m ? { width: '100%' } : { flex: 1 }) }}>
-            <div className="row between" style={{ marginBottom: 10 }}><span className="row gap8"><TF h={first.horizon} /><span className="kicker" style={{ fontSize: 11 }}>Live round · closes in <span className="num" style={{ color: 'var(--color-lcd-text)' }}>{clock(first.endTs - now)}</span></span></span></div>
-            <OddsRow up={marketState(first.account, now).price} />
-          </div>}
         </div>
       </div>
       <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', ...(m ? { marginTop: 36, paddingBottom: 6 } : {}) }}><Device w={m ? 280 : 340} x={first} rot={4} /></div>
     </div>
   )
-  const ticker = ['▲ Up or ▼ Down', '15M and 1H rounds', 'Burner wallet · no install', 'Pyth settles', 'Mock USDC · no cash value', 'Devnet only']
-  const cols = ['var(--color-lcd-green)', 'var(--color-lcd-sky)', 'var(--color-lcd-yellow)', 'var(--color-lcd-pink)', 'var(--color-lcd-yellow)', 'var(--color-lcd-green)']
+  const ticker = [ASSETS.map((a) => a.symbol).join(' · '), '▲ Up or ▼ Down', '15M and 1H rounds', 'Burner wallet · no install', 'Pyth settles', 'Mock USDC · no cash value', 'Devnet only']
+  const cols = ['var(--color-lcd-green)', 'var(--color-lcd-orange)', 'var(--color-lcd-sky)', 'var(--color-lcd-yellow)', 'var(--color-lcd-pink)', 'var(--color-lcd-yellow)', 'var(--color-lcd-green)']
   const ru = last?.account.winningSide === 1
   const steps = (
     <div className="col gap20" id="how">
@@ -125,8 +121,8 @@ export function Landing({ m }: { m: boolean }) {
       <div className="panel feat">
         <span className="chip panel2" style={{ color: 'var(--color-lcd-pink)' }}><Ico n="oracle" s={14} /> Pyth settlement</span>
         <div className="disp" style={{ fontSize: m ? 26 : 28, lineHeight: 1 }}>Every result has a receipt</div>
-        <div className="dim" style={{ fontSize: 16, lineHeight: '23px' }}>Each resolved round shows both Pyth prices, publish times, the feed ID, confidence and the settle transaction with its audit memo.</div>
-        <div className="mini col" style={{ gap: 0 }}><PriceTicker compact /></div>
+        <div className="dim" style={{ fontSize: 16, lineHeight: '23px' }}>Settlement uses the Pyth price for each asset. Every resolved round shows both prices, publish times, the feed ID, confidence and the settle transaction with its audit record.</div>
+        <div className="mini col gap10"><div className="row gap8">{ASSETS.map((a) => <AssetIcon key={a.symbol} a={a} size={22} />)}</div><div className="footnote" style={{ fontSize: 13 }}>{ASSETS.map((a) => a.symbol).join(', ').replace(/, ([^,]*)$/, ' and $1')}</div></div>
         {last && <div><a className="plink" style={{ cursor: 'pointer' }} onClick={() => go(`/r/${last.pda.toBase58()}`)}>See the latest receipt <Ico n="ext" s={12} /></a></div>}
       </div>
     </div>
@@ -136,7 +132,7 @@ export function Landing({ m }: { m: boolean }) {
       <div className="row between" style={{ alignItems: 'flex-end', gap: 12 }}><Sec kicker="Live on devnet" title="Open now" />{m ? null : <a className="plink" style={{ cursor: 'pointer' }} onClick={() => go('/markets')}>All markets <Ico n="ext" s={12} /></a>}</div>
       <div style={{ display: 'grid', gridTemplateColumns: m ? '1fr' : '1fr 1fr', gap: 16 }}>{live.slice(0, 4).map((x) => (
         <div className="panel" key={x.pda.toBase58()} style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, cursor: 'pointer' }} onClick={() => go(`/trade/${x.pda.toBase58()}`)}>
-          <div className="row between"><span className="row gap8"><AssetIcon a={x.asset} size={22} /><TF h={x.horizon} /><span className="mono num dim" style={{ fontSize: 13 }}>{windowText(x, !m)}</span></span><Lead m={x} print={prints[x.asset.symbol]} /></div>
+          <div className="row between"><span className="row gap8"><AssetIcon a={x.asset} size={22} /><TF h={x.horizon} /><span className="mono num dim" style={{ fontSize: 13 }}>{x.asset.symbol} · {windowText(x, false)}</span></span><Lead m={x} print={prints[x.asset.symbol]} /></div>
           <div className="row between"><div className="col gap4"><span className="label">Strike</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>${num(x.strike, 2)}</span></div><div className="col gap4" style={{ alignItems: 'center' }}><span className="label">Closes in</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{clock(x.endTs - now)}</span></div><div className="col gap4" style={{ alignItems: 'flex-end' }}><span className="label">Volume · <span className="nu">mUSDC</span></span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{num(stats?.byMarket?.[x.pda.toBase58()]?.volume ?? 0, 2)}</span></div></div>
           <OddsRow up={marketState(x.account, now).price} />
         </div>))}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useAppState, conn } from '../state'
 import { fetchAudit, type AuditRecord, type PorpsMarket } from '../lib/markets'
-import { BUILDER, PM_AMM_PROGRAM_ID, addrUrl, txUrl } from '../lib/config'
+import { BUILDER, PM_AMM_PROGRAM_ID, RESOLVER_AUTHORITY, RESOLVER_ID, addrUrl, txUrl } from '../lib/config'
+import { fetchResolverAudit, type ResolverAudit } from '../lib/resolver'
 import { resolvedRounds, awaitingRounds } from '../lib/derive'
-import { AddrLink, AssetIcon, AssetTabs, day, Foot, hms, Ico, Link, num, RoundChart, short, TF, tf, windowText } from '../ui'
+import { AddrLink, AssetIcon, AssetTabs, day, Foot, hms, Ico, Link, num, RoundChart, short, TF, tf, windowText, roundId } from '../ui'
 import { ResolvedRow, useAssetFilter } from './Markets'
 import { usePositions } from './Positions'
 import { go } from '../router'
@@ -40,7 +41,9 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
   const x = markets?.find((k) => k.pda.toBase58() === pda)
   const [audit, setAudit] = useState<AuditRecord[] | null>(null)
   const [signer, setSigner] = useState<Signer | null>(null)
+  const [ra, setRa] = useState<ResolverAudit | null>(null)
   useEffect(() => { if (x) fetchAudit(conn, x.pda).then(setAudit).catch(() => setAudit([])) }, [pda, !!x])
+  useEffect(() => { if (x?.viaResolver && x.account.resolved) fetchResolverAudit(conn, x.pda).then(setRa).catch(() => {}) }, [pda, !!x?.viaResolver, x?.account.resolved])
   const r = audit?.find((a) => a.t === 'resolve')
   const o = audit?.find((a) => a.t === 'open')
   useEffect(() => {
@@ -63,7 +66,14 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
   const mine = positions.filter((q) => q.m.pda.toBase58() === pda)
   const rawTxt = (rec: AuditRecord) => `raw ${rec.px} × 10^${rec.ex}`
   const late = !!r?.stale || (r ? r.pt < r.end : false)
-  const checks: { ok: boolean; text: string }[] = r ? [
+  const viaR = !!x.viaResolver
+  const raPx = ra ? Number(ra.price) * 10 ** ra.expo : NaN
+  const checks: { ok: boolean; text: string }[] = viaR && r ? [
+    { ok: !!ra && ra.feedId === a.feedId && r.fid === a.feedId, text: ra ? `Audit PDA feed ID matches Porps' ${a.symbol}/USD feed` : 'Reading the porps_resolver Audit account…' },
+    { ok: !!signer && signer.programs.includes(RESOLVER_ID.toBase58()), text: signer ? 'Settle tx calls porps_resolver resolve, which checks the Pyth print on chain and resolves pm-AMM as its PDA' : 'Checking the settle transaction…' },
+    { ok: !!ra && ra.publishTime >= x.endTs, text: ra ? `Print published ${ra.publishTime - x.endTs}s after close, accepted by the program's settle window` : 'Checking the publish time…' },
+    { ok: !!ra && (ra.outcome === 'up') === up, text: 'Audit outcome (Up wins at or above the strike) matches the on-chain result' },
+  ] : r ? [
     { ok: r.feed === a.account.toBase58() && r.fid === a.feedId, text: `Feed account and feed ID match Porps' ${a.symbol}/USD config` },
     { ok: !!signer && signer.payer === BUILDER.toBase58() && signer.programs.includes(PM_AMM_PROGRAM_ID.toBase58()), text: signer ? 'Settle tx signed by the Porps keeper (the market authority) and calls pm-AMM resolve' : 'Checking the settle transaction signer…' },
     { ok: !late && r.pt - r.end <= RESOLVE_GRACE_SECS, text: late ? `Late print: no Pyth update at or after close within ${RESOLVE_GRACE_SECS / 60} minutes, so the latest print settled it` : 'Print published at or after close, inside the 10 minute settle window' },
@@ -80,7 +90,7 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
         <div className="col gap10">
           <div className="row gap8"><AssetIcon a={a} size={22} /><TF h={x.horizon} /><span className="pill neutral">Resolved</span>{m ? null : <span className="pill neutral num">{short(pda, 4)}</span>}</div>
           <div className="disp" style={{ fontSize: m ? 28 : 40, lineHeight: 1 }}>{a.symbol} up or down</div>
-          <div className="mono dim num" style={{ fontSize: m ? 12 : 14, letterSpacing: '.04em' }}>{day(x.endTs)} · {windowText(x)}</div>
+          <div className="mono dim num" style={{ fontSize: m ? 12 : 14, letterSpacing: '.04em' }}>{day(x.endTs)} · {windowText(x)} · ROUND {roundId(x)}</div>
         </div>
         {m ? null : verdict}
       </div>
@@ -120,10 +130,11 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
         {row('Feed ID', <span className="addr" style={{ fontSize: 13 }}>0x{r.fid}</span>)}
         {Number.isFinite(c(r)) ? row('Confidence', mono(`± $${num(c(r), Math.max(a.dp, 4))}`), `${num((c(r) / p(r)) * 100, 3)}% of price, as published by Pyth`) : null}
         {row('Publish time', mono(`${hms(r.pt)} UTC`), r.pt >= r.end ? `${r.pt - r.end}s after the ${hms(r.end)} close, inside the settle window` : `Before the ${hms(r.end)} close: late fallback after the 10 minute grace window`)}
-        {row('Round account', addr(pda, addrUrl(pda)), 'pm-AMM market, authority = Porps keeper')}
+        {row('Round account', addr(pda, addrUrl(pda)), viaR ? `pm-AMM market, authority = porps_resolver PDA ${short(RESOLVER_AUTHORITY.toBase58(), 4)}` : 'pm-AMM market, authority = Porps keeper')}
+        {viaR && ra ? row('Audit account', addr(ra.account, addrUrl(ra.account)), <>porps_resolver Audit PDA · price {num(raPx, Math.max(a.dp, 4))} · slot {ra.resolvedSlot.toLocaleString('en-US')} · resolver {short(ra.resolver, 4)}</>) : null}
         {row('Audit record', <span className="row gap8 addr" style={{ wordBreak: 'normal' }}>SPL Memo in the settle tx</span>, signer ? `Same transaction as the resolve · slot ${signer.slot.toLocaleString('en-US')}` : 'Same transaction as the resolve')}
         {row('Price account', addr(r.feed, addrUrl(r.feed)), `Pyth ${a.symbol}/USD push feed on devnet`)}
-        {row('Settlement tx', <span className="row gap8 addr" style={{ wordBreak: 'normal' }}>{short(r.sig, 6)} <Link href={txUrl(r.sig)} small>View on Explorer</Link></span>, `Signed by the keeper ${short(BUILDER.toBase58(), 4)}`)}
+        {row('Settlement tx', <span className="row gap8 addr" style={{ wordBreak: 'normal' }}>{short(r.sig, 6)} <Link href={txUrl(r.sig)} small>View on Explorer</Link></span>, signer && viaR ? `Sent by ${short(signer.payer, 4)} · resolve is permissionless` : `Signed by the keeper ${short(BUILDER.toBase58(), 4)}`)}
         <div className="col gap10" style={{ padding: '14px 0 6px', borderTop: '1px dashed var(--color-lcd-line)' }}>
           <span className="label" style={{ color: 'var(--color-lcd-text)' }}>Checks this page ran on chain data</span>
           {checks.map((k) => <div className="check" key={k.text}><span className="ok" style={k.ok ? undefined : { background: 'var(--color-lcd-yellow)' }}><Ico n={k.ok ? 'check' : 'info'} s={12} c="#06110b" /></span><span>{k.text}</span></div>)}
@@ -134,7 +145,7 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
           <a className="btn ghost" style={{ padding: '12px 20px', fontSize: 13, color: 'var(--color-lcd-green)' }} href={`https://www.pyth.network/price-feeds/crypto-${a.symbol.toLowerCase()}-usd`} target="_blank" rel="noreferrer">View on Pyth <Ico n="ext" s={12} /></a>
           {r ? <Link href={txUrl(r.sig)} small>Solana Explorer</Link> : <AddrLink a={pda}>Solana Explorer</AddrLink>}
         </div>
-        <span className="footnote num" style={{ fontSize: 12, textAlign: 'center' }}>Trust model: the Porps keeper wallet resolves from Pyth and writes this record in the same transaction. Cluster: devnet.</span>
+        <span className="footnote num" style={{ fontSize: 12, textAlign: 'center' }}>{viaR ? 'Trust model: the porps_resolver program checks the Pyth print on chain (feed, verification, confidence, publish window) and is the only key that can resolve this market. Anyone can call it. Cluster: devnet.' : 'Trust model: the Porps keeper wallet resolves from Pyth and writes this record in the same transaction. Cluster: devnet.'}</span>
       </div>
     </div>
   )

@@ -4,13 +4,13 @@ import { History } from './history'
 import { Keeper } from './keeper'
 import { rpc, rpcSubscriptions } from './rpc'
 import { createServer } from './server'
-import { SOLGO_PROGRAM_ADDRESS } from './solgo'
+import { SOLGO_PROGRAM_ADDRESS } from './porps'
 
 async function main() {
   const feePayer = await loadSigner(config.feePayerKeypairPath)
   const keeperSigner = config.keeperKeypairPath ? await loadSigner(config.keeperKeypairPath) : feePayer
   const { value: bal } = await rpc.getBalance(feePayer.address).send()
-  log('info', 'solgo relayer booting', {
+  log('info', 'porps relayer booting', {
     rpc: config.rpcUrl,
     program: SOLGO_PROGRAM_ADDRESS,
     feePayer: feePayer.address,

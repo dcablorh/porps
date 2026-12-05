@@ -17,7 +17,7 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
-import { getWalletBlockhash, walletRequest, connectWithTimeout } from '../solgo/data-access/wallet-request'
+import { getWalletBlockhash, walletRequest, connectWithTimeout } from '../porps/data-access/wallet-request'
 import {
   buildSigned,
   newSessionSeed,
@@ -84,7 +84,7 @@ export async function sweepSession(rpc: Rpc): Promise<{ signature: Signature | n
   const { value: balance } = await rpc.getBalance(signer.address, { commitment: 'confirmed' }).send()
   const amount = sweepableLamports(balance)
   if (amount <= 0n) return { signature: null, swept: 0n }
-  // Fee payer = the session key itself: the relayer only sponsors SOLGO instructions, and this
+  // Fee payer = the session key itself: the relayer only sponsors PORPS instructions, and this
   // keeps the sweep working even if the relayer is down. Costs one 5,000-lamport base fee.
   const { wire } = await buildSigned(rpc as never, signer.address, [transferSolInstruction(signer.address, record.owner, amount)], [signer])
   const signature = await sendAndConfirmWire(rpc as never, wire)

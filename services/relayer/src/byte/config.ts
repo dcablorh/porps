@@ -1,5 +1,5 @@
 /**
- * SOLGO x Byte: configuration. All key material comes from env (Vercel Sensitive) or files outside the repo.
+ * PORPS x Byte: configuration. All key material comes from env (Vercel Sensitive) or files outside the repo.
  *
  *   BYTE_HOUSE_SECRET_KEY  house keypair as a JSON byte array (funds runs, pays fees, receives sweeps)
  *   BYTE_HOUSE_KEYPAIR     same, as a file path (local dev); default /home/box/solgo-keys/byte-house.json

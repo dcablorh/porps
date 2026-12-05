@@ -26,7 +26,7 @@ import {
   SOLGO_PROGRAM_ADDRESS,
   type Config,
   type Position,
-} from './solgo'
+} from './porps'
 
 const STATUS_OPEN = 0
 const STATUS_PENDING_REVEAL = 4
@@ -134,7 +134,7 @@ export class Keeper {
     if (this.cfg && Date.now() - this.cfg.at < 30_000) return this.cfg.value
     const [pda] = await findConfigPda()
     const c = await fetchMaybeConfig(rpc, pda)
-    if (!c.exists) throw new Error('SOLGO config not initialized on this cluster')
+    if (!c.exists) throw new Error('PORPS config not initialized on this cluster')
     this.cfg = { at: Date.now(), value: c.data }
     return c.data
   }

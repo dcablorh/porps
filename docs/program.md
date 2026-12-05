@@ -1,4 +1,4 @@
-# The solgo program
+# The porps program
 
 Program ID (devnet and localnet): **`FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E`**
 Source: `app/anchor/programs/solgo`. Client: `app/anchor/src/client/js` (regenerate with `pnpm anchor:build && pnpm codama:js` in `app/`).

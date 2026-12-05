@@ -6,7 +6,9 @@ import { marketState } from '../lib/pm-amm-helpers'
 import type { PorpsMarket } from '../lib/markets'
 import { HALT_SECS } from '../lib/config'
 import { K } from '../design/kit'
-import { Html, AssetIcon, AssetTabs, clock, Foot, hm, hms, horizonSecs, Ico, Lead, num, OddsRow, Ring, RoundChart, TF, windowText } from '../ui'
+import { Html, AssetIcon, AssetTabs, clock, Foot, hm, hms, horizonSecs, Ico, Lead, num, OddsRow, Ring, RoundChart, roundId, TF, windowText } from '../ui'
+import { conn } from '../state'
+import { useSettle } from '../lib/settle'
 import { go } from '../router'
 
 export function useAssetFilter() {
@@ -14,17 +16,23 @@ export function useAssetFilter() {
   return [on, (s: string) => { localStorage.setItem('porps-asset', s); setOn(s) }] as const
 }
 
+/** Live Pyth price per asset, with the move since the current 1H round opened (its Pyth strike). */
 export function PriceTicker({ compact = false }: { compact?: boolean }) {
-  const { prints } = useAppState()
+  const { prints, markets, now } = useAppState()
+  const live = liveRounds(markets || [], now)
   return (
     <div className="atick">
       {ASSETS.map((a) => {
         const p = prints[a.symbol]
+        const r = live.find((x) => x.asset.symbol === a.symbol && x.horizon === '1h') || live.find((x) => x.asset.symbol === a.symbol)
+        const mv = p && r ? p.usd - r.strike : null
         return (
           <div className="arow" key={a.symbol}>
             <span className="row gap8"><AssetIcon a={a} size={compact ? 20 : 22} /><span className="sym">{a.symbol}</span></span>
             <span className="px num">{p ? `$${num(p.usd, 2)}` : '…'}</span>
-            <span className="mv num dim">±{p ? num(p.conf, 2) : '…'}</span>
+            {mv != null
+              ? <span className={`mv num ${mv >= 0 ? 'green' : 'red'}`} title={`Since the ${roundId(r!)} open`}><Ico n={mv >= 0 ? 'up' : 'down'} s={9} /> {mv >= 0 ? '+' : '−'}{num(Math.abs(mv), a.dp >= 4 ? 3 : 2)}</span>
+              : <span className="mv num dim" title="Pyth confidence">±{p ? num(p.conf, 2) : '…'}</span>}
           </div>
         )
       })}
@@ -50,7 +58,7 @@ export function LiveCard({ x, m, i }: { x: PorpsMarket; m: boolean; i: number })
         <div className={`col ${m ? 'gap8' : 'gap10'}`}>
           <div className="row gap8"><AssetIcon a={x.asset} size={m ? 22 : 24} /><TF h={x.horizon} />{halted ? <span className="pill band">Closing</span> : <span className="pill win"><span className="dot" style={{ background: '#06110b', boxShadow: 'none', width: 6, height: 6 }} />Live</span>}</div>
           <div className="disp" style={{ fontSize: m ? 22 : 26, lineHeight: 1 }}>{x.asset.symbol} up or down</div>
-          <div className="mono dim num" style={{ fontSize: m ? 12 : 13, letterSpacing: '.04em' }}>{windowText(x)}</div>
+          <div className="mono dim num" style={{ fontSize: m ? 12 : 13, letterSpacing: '.04em' }}>{windowText(x)}{m ? '' : ` · ROUND ${roundId(x)}`}</div>
         </div>
         <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={m ? 54 : 64} left={left} total={total} text={clock(left)} /><span className="label" style={{ fontSize: 10 }}>Left</span></div>
       </div>
@@ -91,7 +99,7 @@ export function NextCard({ a, h, start, m }: { a: AssetInfo; h: string; start: n
         <div className="col gap10">
           <div className="row gap8"><AssetIcon a={a} size={22} /><TF h={h} /><span className="pill neutral">Up next</span></div>
           <div className="disp" style={{ fontSize: 22, lineHeight: 1 }}>{a.symbol} up or down</div>
-          <div className="mono dim num" style={{ fontSize: 13, letterSpacing: '.04em' }}>{windowText(w)}</div>
+          <div className="mono dim num" style={{ fontSize: 13, letterSpacing: '.04em' }}>{windowText(w)} · ROUND {roundId({ asset: a, horizon: h, startTs: start })}</div>
         </div>
         <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={56} left={left} total={total} text={clock(left)} color="#ffd23a" /><span className="label" style={{ fontSize: 10 }}>Opens in</span></div>
       </div>
@@ -109,12 +117,13 @@ export function ResolvedRow({ x, m }: { x: PorpsMarket; m: boolean }) {
   const { stats } = useAppState()
   const up = x.account.winningSide === 1
   const vol = stats?.byMarket?.[x.pda.toBase58()]?.volume
+  const r = useSettle(conn, x.pda, true)
   return (
     <div className={m ? 'mrow' : 'rrow'} style={{ cursor: 'pointer' }} onClick={() => go(`/r/${x.pda.toBase58()}`)}>
       <span className={`avatar ${up ? 'up' : 'down'}`} style={{ width: m ? 38 : 40, height: m ? 38 : 40 }}><Ico n={up ? 'up' : 'down'} s={14} c="#06110b" /></span>
       <div className="f1 col gap4">
-        <span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: m ? 14 : 15 }}>{x.asset.symbol} · {x.horizon === '1h' ? '1H' : '15M'} · {windowText(x, false)}</span></span>
-        <span className="footnote num">Strike ${num(x.strike, 2)}{vol != null && !m ? ` · ${num(vol, 2)} mUSDC` : ''}</span>
+        <span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: m ? 14 : 15 }}>{x.asset.symbol} · {x.horizon === '1h' ? '1H' : '15M'} · {windowText(x, false)}</span>{m ? null : <span className="footnote num" style={{ fontSize: 12 }}>{roundId(x)}</span>}</span>
+        <span className="footnote num">{r?.s ? `$${num(x.strike, 2)} to $${num(Number(r.s), 2)}` : `Strike $${num(x.strike, 2)}`}{!m ? ` · ${num(vol ?? 0, 2)} mUSDC` : ''}</span>
       </div>
       <span className={`pill ${up ? 'win' : 'lose'}`}><Ico n={up ? 'up' : 'down'} s={9} /> {up ? 'Up' : 'Down'}</span>
     </div>

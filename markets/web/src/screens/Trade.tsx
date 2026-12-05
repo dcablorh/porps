@@ -4,7 +4,7 @@ import { marketState, quoteSwap } from '../lib/pm-amm-helpers'
 import type { PorpsMarket } from '../lib/markets'
 import { HALT_SECS } from '../lib/config'
 import { poolValue } from '../lib/derive'
-import { AddrLink, AssetIcon, clock, Foot, hms, Ico, Lead, num, OddsRow, Ring, RoundChart, TF, tf, windowText } from '../ui'
+import { AddrLink, AssetIcon, clock, Foot, hms, Ico, Lead, num, OddsRow, Ring, RoundChart, TF, tf, windowText, roundId } from '../ui'
 import { go } from '../router'
 
 const PRESETS = [5, 10, 25, 50, 100]
@@ -106,7 +106,7 @@ export function Trade({ pda, side, m }: { pda: string; side: 'up' | 'down' | nul
         <div className="col gap10">
           <div className="row gap8"><AssetIcon a={x.asset} size={24} /><TF h={x.horizon} /><span className="pill win"><span className="dot" style={{ background: '#06110b', boxShadow: 'none', width: 6, height: 6 }} />{left > 0 ? 'Live' : 'Settling'}</span></div>
           <div className="disp" style={{ fontSize: m ? 28 : 40, lineHeight: 1 }}>{x.asset.symbol} up or down</div>
-          <div className="mono dim num" style={{ fontSize: m ? 12 : 14, letterSpacing: '.04em' }}>{windowText(x)} · settles on Pyth {x.asset.symbol}/USD at {hms(x.endTs)}</div>
+          <div className="mono dim num" style={{ fontSize: m ? 12 : 14, letterSpacing: '.04em' }}>{windowText(x)} · ROUND {roundId(x)} · settles on Pyth {x.asset.symbol}/USD at {hms(x.endTs)}</div>
         </div>
         <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={m ? 64 : 84} left={left} total={total} text={clock(left)} /><span className="label" style={{ fontSize: 10 }}>Round closes</span></div>
       </div>

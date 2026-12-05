@@ -1,7 +1,7 @@
 /** ☰ sheet inside the shell (console-spec §6): Bets / Ranks / Me / Settings live outside it. */
 import { router } from 'expo-router'
 import { Pressable, Text } from 'react-native'
-import { Sheet } from '../solgo/ui/solgo-ui-states'
+import { Sheet } from '../porps/ui/porps-ui-states'
 
 const ITEMS: { label: string; href: '/bets' | '/mode/ranks' | '/settings' }[] = [
   { label: 'MY BETS', href: '/bets' },
@@ -12,7 +12,7 @@ const ITEMS: { label: string; href: '/bets' | '/mode/ranks' | '/settings' }[] = 
 export function ConsoleMenu({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   return (
     <Sheet visible={visible} onClose={onClose}>
-      <Text className="font-mono text-[11px] font-bold tracking-[0.12em] text-lcd-dim">SOLGO · MENU</Text>
+      <Text className="font-mono text-[11px] font-bold tracking-[0.12em] text-lcd-dim">PORPS · MENU</Text>
       {ITEMS.map((it) => (
         <Pressable
           key={it.href}

@@ -9,12 +9,12 @@ import { Animated, ScrollView, Text, View } from 'react-native'
 import { CONSOLE_PREVIEW, LossLimitLock } from '../features/console/console-gate'
 import { ConsoleMenu } from '../features/console/console-menu'
 import { ResultScreen } from '../features/console/console-screens'
-import { L } from '../features/solgo/modes/tokens'
-import { ComingSoonCard } from '../features/solgo/ui/solgo-ui-coming-soon'
-import { LimitMeter } from '../features/solgo/ui/solgo-ui-limit'
-import { InkingBeat, LiveProjection } from '../features/solgo/ui/solgo-ui-motion'
-import { Banner, EmptyBets, Skeleton, TxFailedSheet, WalletRejectedSheet } from '../features/solgo/ui/solgo-ui-states'
-import { SolgoWebHome } from '../features/solgo/web/solgo-web-home'
+import { L } from '../features/porps/modes/tokens'
+import { ComingSoonCard } from '../features/porps/ui/porps-ui-coming-soon'
+import { LimitMeter } from '../features/porps/ui/porps-ui-limit'
+import { InkingBeat, LiveProjection } from '../features/porps/ui/porps-ui-motion'
+import { Banner, EmptyBets, Skeleton, TxFailedSheet, WalletRejectedSheet } from '../features/porps/ui/porps-ui-states'
+import { PorpsWebHome } from '../features/porps/web/porps-web-home'
 
 const noop = () => undefined
 const still = new Animated.Value(1)
@@ -32,7 +32,7 @@ const STATES: Record<string, () => ReactNode> = {
   'result-win': () => <ResultScreen result={{ won: true, net: '+45 PLAY', streak: 1 }} anim={still} onDismiss={noop} />,
   'result-loss': () => <ResultScreen result={{ won: false, net: '−50 PLAY', streak: 0 }} anim={still} onDismiss={noop} />,
   // the desktop-web landing (normally only on non-preview web builds)
-  landing: () => <SolgoWebHome />,
+  landing: () => <PorpsWebHome />,
   'sheet-menu': () => <ConsoleMenu visible onClose={noop} />,
   'sheet-wallet': () => <WalletRejectedSheet visible onRetry={noop} onClose={noop} />,
   'sheet-tx-failed': () => (

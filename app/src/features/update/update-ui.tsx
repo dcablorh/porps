@@ -1,6 +1,6 @@
 import { Pressable, Text, View } from 'react-native'
-import { F, L } from '../solgo/modes/tokens'
-import { Card, Pill, Tag } from '../solgo/modes/ui'
+import { F, L } from '../porps/modes/tokens'
+import { Card, Pill, Tag } from '../porps/modes/ui'
 import { useAppUpdate } from './update-store'
 
 const TIP = 'Your data and session stay. Android may ask to allow installs from your browser once.'

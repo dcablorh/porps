@@ -1,5 +1,5 @@
 /**
- * SOLGO neon handheld tokens. One dark palette for the screen and every page (near-black glass, glowing mint / yellow /
+ * PORPS neon handheld tokens. One dark palette for the screen and every page (near-black glass, glowing mint / yellow /
  * red, a synthwave grid), and two switchable SHELL finishes for the device body: frosted orange over a purple back
  * (default) and smoked clear. The names (POP, ground, surface, brand…) are kept from the earlier Pop Trade pass so every
  * screen keeps reading the same keys; only the values changed.

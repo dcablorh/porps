@@ -47,7 +47,7 @@ async function getApp() {
     else if (p === '/health') void refresh() // never block the health check on chain reads
     await next()
   })
-  // SOLGO x Byte game API (docs/byte/SOLGO-byte-spec.md). Mounted first so its paths never hit the relayer.
+  // PORPS x Byte game API (docs/byte/PORPS-byte-spec.md). Mounted first so its paths never hit the relayer.
   outer.route('/', createByteRoutes())
   outer.route('/', inner)
   app = outer

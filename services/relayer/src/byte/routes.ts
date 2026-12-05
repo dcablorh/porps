@@ -1,5 +1,5 @@
 /**
- * HTTP surface for Byte (https://app.bytearena.fun). Spec: docs/byte/SOLGO-byte-spec.md.
+ * HTTP surface for Byte (https://app.bytearena.fun). Spec: docs/byte/PORPS-byte-spec.md.
  *
  *   POST /byte/v1/start                 {callsign}            -> {apiKey, runId, watchUrl, state}
  *   GET  /byte/v1/state                 Bearer apiKey         -> state
@@ -78,7 +78,7 @@ export function createByteRoutes(): Hono {
   })
 
   app.post('/byte/v1/start', async (c) => {
-    if (!C.enabled) throw new GameError('SOLGO Byte runs are paused', 503)
+    if (!C.enabled) throw new GameError('PORPS Byte runs are paused', 503)
     const body = (await c.req.json().catch(() => ({}))) as { callsign?: string }
     const ip = (c.req.header('x-forwarded-for') ?? c.req.header('x-real-ip') ?? 'local').split(',')[0].trim()
     const runId = newRunId()

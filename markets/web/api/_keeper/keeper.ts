@@ -10,6 +10,7 @@ import {
 } from './config.js'
 import { formatFixed, readPrints, toFixedDp, type PythPrint } from './pyth.js'
 import { memoIx, type OpenRecord, type ResolveRecord } from './audit.js'
+import { R, RESOLVER_AUTHORITY, resolverStatus, useResolverFor, type ResolverStatus } from './resolver.js'
 
 const MARKET_SIZE = 443
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -64,6 +65,9 @@ export class Keeper {
   lastFaucet = 0
   /** Markets whose liquidity is already back (or that had nothing to claim), per process. */
   done = new Set<string>()
+  /** porps_resolver status, refreshed every few minutes. */
+  rs: ResolverStatus | null = null
+  rsAt = 0
 
   constructor(public kp: Keypair, private store?: LedgerStore) {
     this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, MUSDC_MINT)
@@ -76,13 +80,25 @@ export class Keeper {
     return this.kp.publicKey
   }
 
-  async ownMarkets() {
+  async resolver() {
+    if (Date.now() - this.rsAt > 5 * 60_000) {
+      const prev = this.rs?.why
+      this.rs = await resolverStatus(this.conn, this.me).catch((e) => ({ deployed: false, ready: false, why: short(e), feeds: new Set<string>() }))
+      this.rsAt = Date.now()
+      if (this.rs.why !== prev) log(`resolver: ${this.rs.why}`)
+    }
+    return this.rs!
+  }
+
+  /** Markets whose pm-AMM authority is the keeper (direct path) or the resolver's authority PDA. */
+  async ownMarkets(withResolver = false) {
     const ns = this.client.program.account as unknown as { market: { all(f: unknown[]): Promise<{ publicKey: PublicKey; account: unknown }[]> } }
-    const all = await ns.market.all([
-      { dataSize: MARKET_SIZE },
-      { memcmp: { offset: 8, bytes: this.me.toBase58() } },
-    ])
-    return all.map((a) => ({ pda: a.publicKey as PublicKey, m: a.account as unknown as MarketAccount }))
+    const q = (auth: PublicKey) => ns.market.all([{ dataSize: MARKET_SIZE }, { memcmp: { offset: 8, bytes: auth.toBase58() } }])
+    const [mine, viaPda] = await Promise.all([q(this.me), withResolver ? q(RESOLVER_AUTHORITY) : Promise.resolve([])])
+    return [
+      ...mine.map((a) => ({ pda: a.publicKey as PublicKey, m: a.account as unknown as MarketAccount, viaResolver: false })),
+      ...viaPda.map((a) => ({ pda: a.publicKey as PublicKey, m: a.account as unknown as MarketAccount, viaResolver: true })),
+    ]
   }
 
   async balances() {
@@ -107,7 +123,7 @@ export class Keeper {
   }
 
   /** Create the market for window [start, start + h) with strike = the current Pyth print. */
-  async createMarket(a: Asset, h: Horizon, endTs: number, print: PythPrint) {
+  async createMarket(a: Asset, h: Horizon, endTs: number, print: PythPrint, viaResolver = false) {
     const strike = toFixedDp(print.price, print.exponent, a.dp)
     const name = marketName(a, strike, endTs, h)
     const marketId = marketIdFor(a, h, endTs)
@@ -117,16 +133,24 @@ export class Keeper {
       feed: a.account.toBase58(), fid: a.feedId,
       px: print.price.toString(), ex: print.exponent, pt: print.publishTime, c: print.conf.toString(), k: formatFixed(strike, a.dp), end: endTs,
     }
-    const ixs = [
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
-      await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000 }),
-      await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(h.liquidity * 1_000_000) }),
-      memoIx(record, this.me),
-    ]
-    const sig = await this.send(ixs)
+    if (viaResolver) record.r = R.RESOLVER_PROGRAM_ID.toBase58()
+    const deposit = await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(h.liquidity * 1_000_000) })
+    const cu = () => ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 })
+    let sig: string
+    if (viaResolver) {
+      // create_market (strike read on chain from the same push account) carries ~20 accounts, so one tx
+      // with the deposit and memo exceeds 1232 bytes; the deposit and audit memo go in a second tx.
+      // Both touch the market account, so readers still find the memo by the market's signatures.
+      // a previous attempt may have created the market but failed to fund it: skip straight to the deposit
+      const create = (await this.conn.getAccountInfo(market, 'confirmed')) ? 'exists' : await this.send([cu(), R.createMarketIx({ admin: this.me, marketId, endTs, horizonSecs: h.secs, name, feedId: a.feedId, priceUpdate: a.account, initialPriceBps: 5000 })])
+      log(`resolver create_market ${market.toBase58()} sig=${create}`)
+      sig = await this.send([cu(), deposit, memoIx(record, this.me)])
+    } else {
+      sig = await this.send([cu(), await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000 }), deposit, memoIx(record, this.me)])
+    }
     this.ledger.markets[market.toBase58()] = { horizon: h.label, end: endTs, strike: record.k, open: sig }
     this.save()
-    log(`created ${a.symbol} ${h.label} ${name} market=${market.toBase58()} sig=${sig}`)
+    log(`created ${a.symbol} ${h.label} ${name}${viaResolver ? ' via porps_resolver' : ''} market=${market.toBase58()} sig=${sig}`)
     return { market, sig }
   }
 
@@ -168,6 +192,46 @@ export class Keeper {
     log(`resolved ${nameOf(m)} settle=${record.s} -> ${w.toUpperCase()}${stale ? ' (stale)' : ''} sig=${sig}`)
   }
 
+  /**
+   * Settle a resolver-owned market with the permissionless `resolve`. The program checks the Pyth print
+   * (feed, full verification, confidence, publish time inside its settle window) and writes the Audit PDA.
+   */
+  async resolveViaResolver(pda: PublicKey, m: MarketAccount, print: PythPrint) {
+    const parsed = parseName(nameOf(m))
+    if (!parsed) return
+    const rs = await this.resolver()
+    const pm = await this.conn.getAccountInfo(R.porpsMarketPda(pda), 'confirmed')
+    if (!pm || !rs.cfg) return
+    const pmk = R.decodePorpsMarket(pm.data)
+    const p = { feedId: print.feedIdHex, price: print.price, conf: print.conf, exponent: print.exponent, publishTime: print.publishTime, fullyVerified: print.verified }
+    const why = R.checkSettlePrint(p, rs.cfg, pmk)
+    if (why === 'PriceBeforeExpiry') return
+    if (why) { log(`resolver: cannot settle ${pda.toBase58()} yet (${why}); needs a print inside its settle window`); return }
+    await this.withdrawBeforeResolve(pda)
+    const a = parsed.asset
+    const settle = toFixedDp(print.price, print.exponent, a.dp)
+    // on chain: UP iff settle >= strike at full precision (exponents normalised)
+    const up = print.price * 10n ** BigInt(Math.max(0, print.exponent - pmk.strikeExpo)) >= pmk.strikePrice * 10n ** BigInt(Math.max(0, pmk.strikeExpo - print.exponent))
+    const record: ResolveRecord = {
+      p: 'porps', v: 1, t: 'resolve', a: a.symbol, m: pda.toBase58(),
+      feed: a.account.toBase58(), fid: a.feedId,
+      px: print.price.toString(), ex: print.exponent, pt: print.publishTime, c: print.conf.toString(),
+      s: formatFixed(settle, a.dp), k: parsed.strike, end: m.endTs.toNumber(), w: up ? 'yes' : 'no',
+      r: R.RESOLVER_PROGRAM_ID.toBase58(), audit: R.auditPda(pda).toBase58(),
+    }
+    const sig = await this.send([
+      // the audit memo alone costs ~150-250k CU (long, non-ASCII); resolve + CPI ~45k
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 }),
+      R.resolveIx(this.me, pda, a.account),
+      memoIx(record, this.me),
+    ])
+    const e = (this.ledger.markets[pda.toBase58()] ||= { horizon: parsed.horizon, end: record.end, strike: parsed.strike })
+    e.resolve = sig
+    e.winner = record.w
+    this.save()
+    log(`resolved via porps_resolver ${nameOf(m)} settle=${record.s} -> ${record.w.toUpperCase()} audit=${record.audit} sig=${sig}`)
+  }
+
   /** After resolution: claim LP residuals if we still hold LP shares, then redeem any winning tokens. */
   async recover(pda: PublicKey, m: MarketAccount) {
     const key = pda.toBase58()
@@ -187,15 +251,17 @@ export class Keeper {
 
   async tick() {
     const t = now()
-    const [markets, prints] = await Promise.all([this.ownMarkets(), readPrints(this.conn, ALL_ASSETS)])
+    const rs = await this.resolver()
+    const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
     const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
 
     // 1. settle expired markets on the first print at or after close (or the latest one after the grace window)
-    for (const { pda, m, p } of porps) {
+    for (const { pda, m, p, viaResolver } of porps) {
       const end = m.endTs.toNumber()
       if (m.resolved || end > t) continue
       const print = prints.get(p!.asset.symbol)
       if (!print) continue
+      if (viaResolver) { await this.resolveViaResolver(pda, m, print).catch((err) => log('resolver resolve failed', pda.toBase58(), short(err))); continue }
       if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
       else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
     }
@@ -218,7 +284,7 @@ export class Keeper {
         if (exists) continue
         if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label}`); continue }
         await this.topUpUsdc(h.liquidity + 10)
-        await this.createMarket(a, h, end, print).catch((err) => log('create failed', a.symbol, h.label, short(err)))
+        await this.createMarket(a, h, end, print, useResolverFor(rs, a.symbol, t - print.publishTime)).catch((err) => log('create failed', a.symbol, h.label, short(err)))
         sol -= 0.03
       }
     }

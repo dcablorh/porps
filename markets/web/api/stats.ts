@@ -3,7 +3,8 @@
  * its mUSDC leg: half to the protocol DAO, half to the market creator, which is the Porps keeper's
  * mUSDC account. So the keeper account's history lists every Porps trade. For each trade we read
  * the trader (fee payer), the mUSDC they paid or received, the fee and the market from the parsed
- * transaction. Cached in memory and at the CDN for a minute.
+ * transaction. Markets opened through porps_resolver have the resolver's authority PDA as creator,
+ * so its mUSDC account is read the same way. Cached in memory and at the CDN for a minute.
  */
 import { Connection, PublicKey, type ParsedTransactionWithMeta } from '@solana/web3.js'
 import { getAssociatedTokenAddressSync } from '@solana/spl-token'
@@ -13,6 +14,10 @@ const PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
 const MUSDC = '3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ'
 const BUILDER = process.env.PORPS_BUILDER || 'AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre'
 const DAO = '4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph'
+const RESOLVER_ID = new PublicKey(process.env.PORPS_RESOLVER_PROGRAM_ID || '7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s')
+/** porps_resolver's authority PDA: the pm-AMM authority (and fee creator) of markets opened through it. */
+const RESOLVER_AUTH = PublicKey.findProgramAddressSync([Buffer.from('authority')], RESOLVER_ID)[0].toBase58()
+const CREATORS = [BUILDER, RESOLVER_AUTH]
 /** Porps markets started on 5 Dec 2026; nothing earlier is ours. */
 const SINCE = Number(process.env.STATS_SINCE || 1796428800)
 /** Team test wallets, shown separately so the headline numbers are outside users only. */
@@ -22,7 +27,11 @@ export interface Trade { sig: string; ts: number; trader: string; market: string
 
 const trades = new Map<string, Trade>()
 const skipped = new Set<string>()
-let newest: string | undefined
+const newest = new Map<string, string>()
+/** Signatures that include the builder wallet (the keeper's own transactions), and the cursor to fetch only newer ones. */
+const keeperSet = new Set<string>()
+let newestKeeper: string | undefined
+let keeperHead: string | undefined
 let cached: { at: number; body: unknown } | null = null
 
 const yesMintCache = new Map<string, string>()
@@ -46,32 +55,54 @@ function parseTrade(sig: string, tx: ParsedTransactionWithMeta | null): Trade | 
     const b = (arr: typeof pre) => arr.filter((x) => x.owner === owner && x.mint === mint).reduce((s, x) => s + Number(x.uiTokenAmount.uiAmount || 0), 0)
     return b(post) - b(pre)
   }
-  const creatorFee = delta(BUILDER)
+  const creatorFee = Math.max(...CREATORS.map((c) => delta(c)))
   if (creatorFee <= 0) return null
   const fee = creatorFee + Math.max(delta(DAO), 0)
-  const vault = post.find((x) => x.mint === MUSDC && x.owner && ![trader, BUILDER, DAO].includes(x.owner))
+  const vault = post.find((x) => x.mint === MUSDC && x.owner && ![trader, DAO, ...CREATORS].includes(x.owner))
   if (!vault?.owner) return null
   const market = vault.owner
   const t = delta(trader)
-  const outcome = post.find((x) => x.owner === trader && x.mint !== MUSDC)
-  const side = outcome?.mint === yesMint(market) ? 'up' : 'down'
+  // the outcome token that moved (a trader may hold an empty account for the other side)
+  const moved = post.filter((x) => x.owner === trader && x.mint !== MUSDC).map((x) => {
+    const was = pre.find((y) => y.accountIndex === x.accountIndex)
+    return { mint: x.mint, d: Math.abs(Number(x.uiTokenAmount.uiAmount || 0) - Number(was?.uiTokenAmount.uiAmount || 0)) }
+  }).sort((a, b) => b.d - a.d)[0]
+  const side = moved?.mint === yesMint(market) ? 'up' : 'down'
   const kind = t < 0 ? 'buy' : 'sell'
   const usdc = kind === 'buy' ? -t : t + fee
   return { sig, ts: tx.blockTime || 0, trader, market, side, kind, usdc: Math.round(usdc * 1e6) / 1e6, fee: Math.round(fee * 1e6) / 1e6 }
 }
 
 async function sync(conn: Connection) {
-  const ata = getAssociatedTokenAddressSync(new PublicKey(MUSDC), new PublicKey(BUILDER))
   const sigs: { signature: string; blockTime?: number | null; err: unknown; memo?: string | null }[] = []
-  let before: string | undefined
-  for (let page = 0; page < 10; page++) {
-    const batch = await conn.getSignaturesForAddress(ata, { before, until: newest, limit: 1000 })
-    sigs.push(...batch)
-    if (batch.length < 1000 || (batch.at(-1)?.blockTime || 0) < SINCE) break
-    before = batch.at(-1)!.signature
+  const heads = new Map<string, string>()
+  for (const creator of CREATORS) {
+    const ata = getAssociatedTokenAddressSync(new PublicKey(MUSDC), new PublicKey(creator), true).toBase58()
+    let before: string | undefined
+    for (let page = 0; page < 10; page++) {
+      const batch = await conn.getSignaturesForAddress(new PublicKey(ata), { before, until: newest.get(ata), limit: 1000 })
+      if (page === 0 && batch[0]) heads.set(ata, batch[0].signature)
+      sigs.push(...batch)
+      if (batch.length < 1000 || (batch.at(-1)?.blockTime || 0) < SINCE) break
+      before = batch.at(-1)!.signature
+    }
+  }
+  // The keeper's own transactions (opens, deposits, withdrawals, resolves, claims) touch its mUSDC account too, but they all
+  // include the builder wallet, so its signature list tells us what to skip without parsing hundreds of transactions.
+  const keeperSigs = new Set<string>()
+  {
+    let before: string | undefined
+    for (let page = 0; page < 10; page++) {
+      const batch = await conn.getSignaturesForAddress(new PublicKey(BUILDER), { before, until: newestKeeper, limit: 1000 })
+      if (page === 0 && batch[0]) keeperHead = batch[0].signature
+      batch.forEach((b) => keeperSet.add(b.signature))
+      if (batch.length < 1000 || (batch.at(-1)?.blockTime || 0) < SINCE) break
+      before = batch.at(-1)!.signature
+    }
+    keeperSet.forEach((x) => keeperSigs.add(x))
   }
   // Keeper opens and resolves carry a Porps memo and are never trades.
-  const todo = sigs.filter((s) => !s.err && !(s.memo && s.memo.includes('"p":"porps"')) && (s.blockTime || 0) >= SINCE && !trades.has(s.signature) && !skipped.has(s.signature)).map((s) => s.signature)
+  const todo = sigs.filter((s) => !s.err && !keeperSigs.has(s.signature) && !(s.memo && s.memo.includes('"p":"porps"')) && (s.blockTime || 0) >= SINCE && !trades.has(s.signature) && !skipped.has(s.signature)).map((s) => s.signature)
   // The public devnet RPC rate-limits parsed-transaction batches, so go in small chunks with backoff
   // and keep whatever is parsed; the next call continues from there.
   let complete = true
@@ -90,20 +121,21 @@ async function sync(conn: Connection) {
     })
   }
   if (!complete) return false
-  if (sigs[0]) newest = sigs[0].signature
+  for (const [ata, sig] of heads) newest.set(ata, sig)
+  if (keeperHead) newestKeeper = keeperHead
   return true
 }
 
 /** Every Porps market and its asset and horizon, read from the market name the keeper wrote. */
 const NAME_RE = /([A-Z]{2,6}) ≥ \$[\d.]+ · [^\u0000]+? · (15m|1h)/
 async function marketInfo(conn: Connection) {
-  const accs = await conn.getProgramAccounts(PROGRAM_ID, { filters: [{ dataSize: 443 }, { memcmp: { offset: 8, bytes: BUILDER } }] })
+  const lists = await Promise.all(CREATORS.map((c) => conn.getProgramAccounts(PROGRAM_ID, { filters: [{ dataSize: 443 }, { memcmp: { offset: 8, bytes: c } }] })))
   const info = new Map<string, { asset: string; horizon: string }>()
-  for (const a of accs) {
+  for (const a of lists.flat()) {
     const r = NAME_RE.exec(new TextDecoder().decode(a.account.data))
     if (r) info.set(a.pubkey.toBase58(), { asset: r[1], horizon: r[2] })
   }
-  return { count: accs.length, info }
+  return { count: info.size, info }
 }
 
 export async function computeStats() {

@@ -1,6 +1,6 @@
-# SOLGO relayer + keeper
+# Porps relayer + keeper
 
-Gasless fee sponsorship (`POST /v1/sponsor`), automatic settlement (keeper), and bet history (`GET /v1/history`) for the SOLGO program.
+Gasless fee sponsorship (`POST /v1/sponsor`), automatic settlement (keeper), and bet history (`GET /v1/history`) for the Porps program.
 Full docs: [../../docs/relayer.md](../../docs/relayer.md).
 
 ```bash

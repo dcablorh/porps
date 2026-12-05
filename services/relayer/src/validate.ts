@@ -3,8 +3,8 @@
  *  - the relayer is the fee payer (account 0) and is referenced by NO instruction
  *    (so it can never be the bettor, a transfer source, or any writable account);
  *  - there are exactly two signers: relayer (fee payer) + the player;
- *  - every instruction targets the SOLGO program or ComputeBudget, with one
- *    SOLGO instruction from the allowlist (open_position / open_moonshot / open_lucky /
+ *  - every instruction targets the PORPS program or ComputeBudget, with one
+ *    PORPS instruction from the allowlist (open_position / open_moonshot / open_lucky /
  *    reveal_lucky / settle_position / refund_expired);
  *  - compute limit / price are within caps and there are no address lookup tables;
  *  - the player's signature is already present and valid (wallet signs first).
@@ -28,7 +28,7 @@ import {
   REFUND_EXPIRED_DISCRIMINATOR,
   REVEAL_LUCKY_DISCRIMINATOR,
   SETTLE_POSITION_DISCRIMINATOR,
-} from './solgo'
+} from './porps'
 
 export const COMPUTE_BUDGET_PROGRAM = 'ComputeBudget111111111111111111111111111111' as Address
 
@@ -40,7 +40,7 @@ export interface Policy {
   maxInstructions: number
 }
 
-export type SolgoIxKind =
+export type PorpsIxKind =
   | 'open_position'
   | 'open_moonshot'
   | 'open_lucky'
@@ -48,7 +48,7 @@ export type SolgoIxKind =
   | 'settle_position'
   | 'refund_expired'
 
-export const SPONSORED_KINDS: SolgoIxKind[] = [
+export const SPONSORED_KINDS: PorpsIxKind[] = [
   'open_position',
   'open_moonshot',
   'open_lucky',
@@ -59,7 +59,7 @@ export const SPONSORED_KINDS: SolgoIxKind[] = [
 
 export interface Validated {
   transaction: Transaction
-  kind: SolgoIxKind
+  kind: PorpsIxKind
   /** The non-relayer signer (the player). */
   player: Address
   /** For open_position: the position PDA and nonce (lets the keeper settle without a history lookup). */
@@ -104,7 +104,7 @@ export async function validateSponsoredTransaction(wire: Uint8Array, policy: Pol
   const ixs = message.instructions
   if (ixs.length === 0 || ixs.length > policy.maxInstructions) throw new PolicyError('bad instruction count')
 
-  let solgoIx: (typeof ixs)[number] | undefined
+  let porpsIx: (typeof ixs)[number] | undefined
   let computeUnitLimit: number | undefined
   let computeUnitPrice: bigint | undefined
   for (const ix of ixs) {
@@ -126,15 +126,15 @@ export async function validateSponsoredTransaction(wire: Uint8Array, policy: Pol
       continue
     }
     if (program !== policy.programId) throw new PolicyError(`instruction for program ${program} not allowed`)
-    if (solgoIx) throw new PolicyError('only one SOLGO instruction per sponsored transaction')
-    solgoIx = ix
+    if (porpsIx) throw new PolicyError('only one PORPS instruction per sponsored transaction')
+    porpsIx = ix
   }
-  if (!solgoIx) throw new PolicyError('no SOLGO instruction')
+  if (!porpsIx) throw new PolicyError('no PORPS instruction')
 
-  const data = solgoIx.data ?? new Uint8Array()
-  const accts = solgoIx.accountIndices ?? []
+  const data = porpsIx.data ?? new Uint8Array()
+  const accts = porpsIx.accountIndices ?? []
   // All open_* instructions share the account order: user, config, position, treasury, price_update, system_program.
-  const opener = (kind: SolgoIxKind, args: { nonce: bigint; stake: bigint }): Validated => {
+  const opener = (kind: PorpsIxKind, args: { nonce: bigint; stake: bigint }): Validated => {
     if (keys[accts[0]] !== player) throw new PolicyError(`${kind} user must be the signing player`)
     return { transaction, kind, player, position: keys[accts[2]], nonce: args.nonce, stake: args.stake }
   }
@@ -154,7 +154,7 @@ export async function validateSponsoredTransaction(wire: Uint8Array, policy: Pol
   } else if (eq(data, REFUND_EXPIRED_DISCRIMINATOR)) {
     result = { transaction, kind: 'refund_expired', player }
   } else {
-    throw new PolicyError('SOLGO instruction not in the sponsorship allowlist')
+    throw new PolicyError('PORPS instruction not in the sponsorship allowlist')
   }
 
   // Wallet signs first: the player's signature must be present and valid, the relayer slot empty.

@@ -3,18 +3,18 @@ import { router } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
-import { useLossLimit } from '../solgo/data-access/loss-limit'
-import { setLossLimit, updatePrefs, usePrefsState } from '../solgo/data-access/player-prefs'
-import { RELAYER_URL } from '../solgo/data-access/relayer'
-import { formatPlay } from '../solgo/data-access/play-units'
-import { F, L } from '../solgo/modes/tokens'
-import { Card, Pill, Segmented, Stage, Tag, TopBar } from '../solgo/modes/ui'
-import { SolgoPositions } from '../solgo/solgo-positions'
-import { PlaySettingsCard } from '../solgo/ui/solgo-ui-limit'
-import { reportWalletError } from '../solgo/data-access/wallet-errors'
+import { useLossLimit } from '../porps/data-access/loss-limit'
+import { setLossLimit, updatePrefs, usePrefsState } from '../porps/data-access/player-prefs'
+import { RELAYER_URL } from '../porps/data-access/relayer'
+import { formatPlay } from '../porps/data-access/play-units'
+import { F, L } from '../porps/modes/tokens'
+import { Card, Pill, Segmented, Stage, Tag, TopBar } from '../porps/modes/ui'
+import { PorpsPositions } from '../porps/porps-positions'
+import { PlaySettingsCard } from '../porps/ui/porps-ui-limit'
+import { reportWalletError } from '../porps/data-access/wallet-errors'
 import { SessionCard } from '../session/session-ui'
 import { UpdateSettingsRow } from '../update/update-ui'
-import { connectWithTimeout } from '../solgo/data-access/wallet-request'
+import { connectWithTimeout } from '../porps/data-access/wallet-request'
 
 const backToPlay = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
@@ -23,7 +23,7 @@ export function BetsScreen() {
     <Stage>
       <TopBar title="MY BETS" onBack={backToPlay} />
       <View style={{ alignItems: 'center' }}>
-        <SolgoPositions />
+        <PorpsPositions />
       </View>
     </Stage>
   )
