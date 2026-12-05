@@ -1,5 +1,5 @@
 /**
- * Small presentational primitives from the SOLGO design spec
+ * Small presentational primitives from the PORPS design spec
  * (/workspace/solgo-design/component-spec.md). Pure props in, no data access,
  * so the final designs can replace them file-by-file.
  */

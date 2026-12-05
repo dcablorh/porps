@@ -1,17 +1,17 @@
 # Mode screens (Lucky, Moonshot, Arcade, Ranks)
 
-New files only. Nothing here edits `solgo-feature.tsx`, the positions list or the relayer.
+New files only. Nothing here edits `porps-feature.tsx`, the positions list or the relayer.
 Display convention: **1 PLAY = 0.001 devnet SOL** (`modes/units.ts`). Display only; on-chain amounts stay in lamports.
 
 ## Wire it in (one import)
 
 ```tsx
-import { ModeRouter, MODE_LIST, isSolgoMode } from '@/features/solgo/modes'
+import { ModeRouter, MODE_LIST, isPorpsMode } from '@/features/porps/modes'
 
 // e.g. src/app/mode/[mode].tsx
 export default function ModeRoute() {
   const { mode } = useLocalSearchParams<{ mode: string }>()
-  return isSolgoMode(mode) ? <ModeRouter mode={mode} onBack={router.back} /> : null
+  return isPorpsMode(mode) ? <ModeRouter mode={mode} onBack={router.back} /> : null
 }
 // menu: MODE_LIST.map(m => <Link href={`/mode/${m.key}`}>{m.title}</Link>)  (m.staked = needs a wallet)
 ```
@@ -30,7 +30,7 @@ Staked screens call `useMobileWallet()` and show a connect prompt when no wallet
 | `leaderboard-screen.tsx` | Compact Ranks screen (mockup 14, wallets only, no usernames/cities on-chain). |
 | `../data-access/use-leaderboard.ts` | `useLeaderboard()` → `{ rows: [{rank, wallet, netLamports, netPlay, netGhs, wins, losses, rounds}], source: 'chain'\|'cache'\|'url'\|'empty', updatedAt, unmatched }`. |
 | `../data-access/leaderboard-math.ts` | Pure `aggregate()` and `scanProgram()` (no React) for scripts and tests. |
-| `../data-access/solgo-events.ts` | `parseSolgoEvents(logs)`, `eventsForSignature`, `findPositionEvents`: decodes Anchor `Program data:` log lines. |
+| `../data-access/porps-events.ts` | `parsePorpsEvents(logs)`, `eventsForSignature`, `findPositionEvents`: decodes Anchor `Program data:` log lines. |
 | `ui.tsx`, `tokens.ts`, `haptic.ts`, `units.ts`, `use-mode-chain.ts` | Shared primitives, colours, PLAY/GH₵ formatting, and chain hooks used by the screens. |
 
 ## Leaderboard

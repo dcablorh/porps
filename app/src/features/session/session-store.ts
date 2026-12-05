@@ -131,7 +131,7 @@ export const getSessionState = () => state
 
 // Preview builds only (EXPO_PUBLIC_CONSOLE_PREVIEW=1, web): lets the screenshot script fake a session state.
 if (Platform.OS === 'web' && process.env.EXPO_PUBLIC_CONSOLE_PREVIEW === '1') {
-  ;(globalThis as unknown as { __solgoSession?: (s: SessionStatus) => void }).__solgoSession = (status) =>
+  ;(globalThis as unknown as { __porpsSession?: (s: SessionStatus) => void }).__porpsSession = (status) =>
     set({
       loaded: true,
       status,

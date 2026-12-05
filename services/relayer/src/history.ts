@@ -24,7 +24,7 @@ import {
   POSITION_SETTLED_EVENT_DISCRIMINATOR,
   SOLGO_PROGRAM_ADDRESS,
   type Position,
-} from './solgo'
+} from './porps'
 
 export type HistoryStatus = 'OPEN' | 'WON' | 'LOST' | 'REFUNDED' | 'PENDING_REVEAL'
 const STATUS: HistoryStatus[] = ['OPEN', 'WON', 'LOST', 'REFUNDED', 'PENDING_REVEAL']
@@ -60,7 +60,7 @@ const startsWith = (a: Uint8Array, b: ArrayLike<number>) => {
 export class History {
   private entries = new Map<string, HistoryEntry>()
   private seenSigs = new Set<string>()
-  /** Signatures already fetched that carried no SOLGO events (avoids refetching on every refresh). */
+  /** Signatures already fetched that carried no PORPS events (avoids refetching on every refresh). */
   private checked = new Set<string>()
   private dirty = false
 

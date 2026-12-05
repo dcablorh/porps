@@ -1,5 +1,5 @@
 /**
- * Desktop-web landing for SOLGO in the neon handheld style: dark glass panels, glowing type, the real device (a render
+ * Desktop-web landing for PORPS in the neon handheld style: dark glass panels, glowing type, the real device (a render
  * of the app's own win screen, orange or smoked) floating beside the headline with a live-price card, a ticker, and the
  * mode and step cards rising in one by one.
  * All motion uses transforms and opacity (native driver) and is skipped when the player has reduce-motion on.
@@ -17,8 +17,8 @@ import { RELAYER_URL } from '../data-access/relayer'
 import { usePythPrice } from '../data-access/use-pyth-price'
 import { useWebLeaderboard } from '../data-access/use-web-leaderboard'
 import { formatPlay } from '../modes/units'
-import { DigitRoll } from '../ui/solgo-ui-motion'
-import { Skeleton } from '../ui/solgo-ui-states'
+import { DigitRoll } from '../ui/porps-ui-motion'
+import { Skeleton } from '../ui/porps-ui-states'
 import { glow, POP } from '../../theme/pop-theme'
 import { SynthGrid } from '../../console/console-screens'
 
@@ -160,7 +160,7 @@ function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
   )
 }
 
-export function SolgoWebHome() {
+export function PorpsWebHome() {
   const price = usePythPrice()
   const board = useWebLeaderboard()
   const relayer = useRelayerStatus()
@@ -191,7 +191,7 @@ export function SolgoWebHome() {
         <View className="flex-row items-center justify-between rounded-full border-2 border-lcd-line bg-lcd-panel px-3 py-2">
           <View className="flex-row items-center gap-2 pl-1">
             <Coin size={32} fill={POP.sunburst} label="S" />
-            <Text className="font-display text-[22px] text-lcd-text">SOLGO</Text>
+            <Text className="font-display text-[22px] text-lcd-text">PORPS</Text>
           </View>
           {wide ? (
             <View className="flex-row gap-1">
@@ -274,7 +274,7 @@ export function SolgoWebHome() {
             >
               <Image
                 source={DEVICES[prefs.shell === 'smoked' ? 'smoked' : 'orange']}
-                accessibilityLabel="The SOLGO handheld showing a won call"
+                accessibilityLabel="The PORPS handheld showing a won call"
                 resizeMode="contain"
                 style={{ width: deviceW, height: Math.round((deviceW * 1246) / 590), borderRadius: 28 }}
               />
@@ -415,7 +415,7 @@ export function SolgoWebHome() {
           className="mt-14 items-center overflow-hidden rounded-[32px] border border-lcd-yellow bg-lcd-panel p-10"
         >
           <Text className={`mt-1 text-center font-display uppercase text-lcd-yellow ${wide ? 'text-[60px] leading-[1]' : 'text-[38px] leading-[1.05]'}`} style={glow('rgba(255,210,58,0.55)', 18)}>
-            Get SOLGO on Android
+            Get PORPS on Android
           </Text>
           <Text className="mt-3 max-w-[560px] text-center font-ui text-[16px] leading-[24px] text-lcd-dim">
             Placing a call needs the app on a Seeker or any Android phone with a Solana wallet set to devnet. Desktop can watch the market and the ranks.
@@ -426,7 +426,7 @@ export function SolgoWebHome() {
           </View>
         </View>
 
-        <Text className="mt-10 text-center font-ui text-[14px] text-lcd-dim">SOLGO · play credits on Solana devnet · no cash value · 18+ · not financial advice</Text>
+        <Text className="mt-10 text-center font-ui text-[14px] text-lcd-dim">PORPS · play credits on Solana devnet · no cash value · 18+ · not financial advice</Text>
       </View>
     </ScrollView>
   )

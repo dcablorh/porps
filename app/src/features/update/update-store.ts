@@ -7,7 +7,7 @@
 import Constants from 'expo-constants'
 import { useEffect, useSyncExternalStore } from 'react'
 import { AppState, Linking, Platform, ToastAndroid } from 'react-native'
-import { getPrefsState, usePrefsState } from '../solgo/data-access/player-prefs'
+import { getPrefsState, usePrefsState } from '../porps/data-access/player-prefs'
 import { AUTO_CHECK_THROTTLE_MS, fetchRemoteVersion, isNewer, type RemoteVersion } from './update-core'
 
 export function installedVersionCode(): number {
@@ -86,7 +86,7 @@ export async function openUpdate(): Promise<void> {
   try {
     await Linking.openURL(url)
   } catch {
-    toast('Could not open the download. Try again, or visit solgo-web.vercel.app/solgo.apk')
+    toast('Could not open the download. Try again from Settings → APP VERSION.')
   }
 }
 
@@ -118,7 +118,7 @@ export function AppUpdateLayer() {
 
 // Preview builds only: the screenshot script fakes a newer version on web.
 if (Platform.OS === 'web' && PREVIEW) {
-  ;(globalThis as unknown as { __solgoUpdate?: (v: RemoteVersion | null) => void }).__solgoUpdate = (update) => {
+  ;(globalThis as unknown as { __porpsUpdate?: (v: RemoteVersion | null) => void }).__porpsUpdate = (update) => {
     state = { ...state, update, checking: false, lastError: null }
     emit()
   }

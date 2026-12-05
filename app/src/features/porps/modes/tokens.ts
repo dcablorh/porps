@@ -1,6 +1,6 @@
 import { POP, POP_FONT } from '../../theme/pop-theme'
 
-/** Flying Papers v2 tokens (from solgo-design/tokens.json). StyleSheet-based so this folder does not depend on global.css edits. */
+/** Flying Papers v2 tokens (from porps-design/tokens.json). StyleSheet-based so this folder does not depend on global.css edits. */
 export const C = {
   duskViolet: '#8584bd',
   hiVisYellow: '#f4ed36',

@@ -5,22 +5,22 @@ import { findPositionPda } from '@project/anchor'
 import { FEATURES } from '../../config/features'
 import { hMedium, hSelect } from './modes/haptic'
 import { errorReason } from './data-access/error-reason'
-import { SolgoCurrentRound, type RoundTicket } from './solgo-current-round'
-import { Banner, Skeleton, TxFailedSheet, WalletRejectedSheet } from './ui/solgo-ui-states'
-import { DigitRoll } from './ui/solgo-ui-motion'
-import { PlaySettingsCard } from './ui/solgo-ui-limit'
+import { PorpsCurrentRound, type RoundTicket } from './porps-current-round'
+import { Banner, Skeleton, TxFailedSheet, WalletRejectedSheet } from './ui/porps-ui-states'
+import { DigitRoll } from './ui/porps-ui-motion'
+import { PlaySettingsCard } from './ui/porps-ui-limit'
 import { useLossLimit } from './data-access/loss-limit'
 import { setLossLimit, updatePrefs, usePrefsState } from './data-access/player-prefs'
 import { usePlayerWallet as useMobileWallet } from '../session/use-player-wallet'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { usePythPrice } from './data-access/use-pyth-price'
-import { MODE_RANGE, MODE_UPDOWN, useSolgoProgram } from './data-access/use-solgo-program'
+import { MODE_RANGE, MODE_UPDOWN, usePorpsProgram } from './data-access/use-porps-program'
 import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from './data-access/pricing'
 import { formatPlay, playToLamports } from './data-access/play-units'
 import { RELAYER_URL } from './data-access/relayer'
-import { SolgoPositions } from './solgo-positions'
-import { ModeGrid } from './ui/solgo-ui-mode-grid'
-import { Tag } from './ui/solgo-ui-primitives'
+import { PorpsPositions } from './porps-positions'
+import { ModeGrid } from './ui/porps-ui-mode-grid'
+import { Tag } from './ui/porps-ui-primitives'
 import { reportWalletError } from './data-access/wallet-errors'
 import { connectWithTimeout } from './data-access/wallet-request'
 
@@ -33,11 +33,11 @@ const DURATIONS = [
 const STAKES_PLAY = [10, 25, 50, 100, 250]
 const BAND_PCTS = [0.05, 0.1, 0.25] // range half-width as % of price
 
-export function SolgoFeature() {
+export function PorpsFeature() {
   const { account, connect, disconnect } = useMobileWallet()
   const balanceQuery = useBalanceQuery()
   const priceQuery = usePythPrice()
-  const { openPositionMutation, settleMutation, configQuery, initializeMutation } = useSolgoProgram()
+  const { openPositionMutation, settleMutation, configQuery, initializeMutation } = usePorpsProgram()
 
   const [mode, setMode] = useState<number>(MODE_UPDOWN)
   const [direction, setDirection] = useState<0 | 1>(0)
@@ -135,7 +135,7 @@ export function SolgoFeature() {
       contentContainerStyle={{ paddingTop: Math.max(insets.top, 36) + 8, paddingBottom: insets.bottom + 24 }}
     >
       {/* Brand wordmark — the name IS the mark */}
-      <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">SOLGO</Text>
+      <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">PORPS</Text>
       <Tag dark>CALL THE NEXT TICK</Tag>
 
       {/* System banners (spec §25) */}
@@ -172,7 +172,7 @@ export function SolgoFeature() {
       {/* Current round: live projection → inking → result */}
       {ticket ? (
         <View className="mb-6 w-full max-w-sm">
-          <SolgoCurrentRound key={ticket.position} ticket={ticket} feeBps={feeBps} />
+          <PorpsCurrentRound key={ticket.position} ticket={ticket} feeBps={feeBps} />
         </View>
       ) : null}
 
@@ -374,7 +374,7 @@ export function SolgoFeature() {
       </View>
 
       {/* My Bets (mockup 13): live from chain, settled from the relayer's event index */}
-      <SolgoPositions />
+      <PorpsPositions />
 
       <PlaySettingsCard
         used={limit.usedPlay}

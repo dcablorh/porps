@@ -1,18 +1,18 @@
 /**
- * Up/Down + Range bet flow for the console screens. Same steps as SolgoFeature.placeBet
+ * Up/Down + Range bet flow for the console screens. Same steps as PorpsFeature.placeBet
  * (strike/bounds built from the on-chain Pyth price the program checks, sent through
  * useSendInstructions so the relayer sponsors fees), packaged as a hook.
  */
 import { useState } from 'react'
 import { findPositionPda } from '@project/anchor'
 import { usePlayerWallet as useMobileWallet } from '../../session/use-player-wallet'
-import type { RoundTicket } from '../solgo-current-round'
+import type { RoundTicket } from '../porps-current-round'
 import { errorReason } from './error-reason'
 import { useLossLimit } from './loss-limit'
 import { playToLamports } from './play-units'
 import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from './pricing'
 import { usePythPrice } from './use-pyth-price'
-import { MODE_UPDOWN, useSolgoProgram } from './use-solgo-program'
+import { MODE_UPDOWN, usePorpsProgram } from './use-porps-program'
 import { reportWalletError } from './wallet-errors'
 import { connectWithTimeout } from './wallet-request'
 
@@ -27,7 +27,7 @@ export interface ClassicBetInput {
 export function useClassicBet() {
   const { account, connect } = useMobileWallet()
   const priceQuery = usePythPrice()
-  const { openPositionMutation, configQuery } = useSolgoProgram()
+  const { openPositionMutation, configQuery } = usePorpsProgram()
   const limit = useLossLimit()
   const [ticket, setTicket] = useState<RoundTicket | null>(null)
   const [connectError, setConnectError] = useState<unknown>(null)

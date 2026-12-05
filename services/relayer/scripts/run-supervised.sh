@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Supervisor: runs the SOLGO relayer + keeper against devnet, restarts on crash.
+# Supervisor: runs the PORPS relayer + keeper against devnet, restarts on crash.
 # Logs: /home/box/solgo-run/logs/relayer.log. Stop: kill $(cat /home/box/solgo-run/relayer-supervisor.pid)
 set -u
 RUN=/home/box/solgo-run; mkdir -p "$RUN/logs"

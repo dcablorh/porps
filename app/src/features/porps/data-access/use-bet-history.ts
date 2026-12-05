@@ -13,7 +13,7 @@ export type { BetHistoryEntry } from './bet-history-types'
 export function useBetHistory() {
   const owners = usePlayerAddresses()
   return useQuery({
-    queryKey: ['solgo-history', owners.join(',')],
+    queryKey: ['porps-history', owners.join(',')],
     enabled: owners.length > 0 && !!RELAYER_URL,
     refetchInterval: 5_000,
     queryFn: async (): Promise<BetHistoryEntry[]> => {

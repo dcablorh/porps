@@ -15,7 +15,7 @@ import type { Keeper } from './keeper'
 import { rememberNonce } from './nonce'
 import { RateLimiter } from './rate-limit'
 import { rpc } from './rpc'
-import { SOLGO_PROGRAM_ADDRESS } from './solgo'
+import { SOLGO_PROGRAM_ADDRESS } from './porps'
 import { PolicyError, SPONSORED_KINDS, validateSponsoredTransaction, type Policy } from './validate'
 
 async function waitForConfirmation(sig: Signature, timeoutMs = 45_000) {

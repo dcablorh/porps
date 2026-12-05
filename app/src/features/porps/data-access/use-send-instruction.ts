@@ -57,7 +57,7 @@ function waitUntilAppActive() {
  *
  * Sponsored (EXPO_PUBLIC_RELAYER_URL set): the relayer is the fee payer. The
  * wallet signs FIRST over MWA (signTransactions, no broadcast), then the relayer
- * validates the tx (SOLGO-only instructions, compute caps, per-wallet rate limit),
+ * validates the tx (PORPS-only instructions, compute caps, per-wallet rate limit),
  * co-signs as fee payer, simulates and submits. The player still pays the stake
  * and position rent; only the network fee is sponsored. If the relayer is down or
  * rate-limits, we fall back to the direct path; if it rejects the tx itself
@@ -78,7 +78,7 @@ export function useSendInstructions(): SendInstructions {
         try {
           feePayer = (await fetchRelayerConfig()).feePayer
         } catch (e) {
-          console.warn('[solgo] relayer unavailable, sending directly', e)
+          console.warn('[porps] relayer unavailable, sending directly', e)
         }
         if (feePayer) {
           // 'finalized' so Solflare's simulation recognises the blockhash as devnet (wallet-request.ts).
@@ -102,7 +102,7 @@ export function useSendInstructions(): SendInstructions {
             return sig // the relayer only answers after the tx is confirmed
           } catch (e) {
             if (e instanceof RelayerRejected) throw e
-            console.warn('[solgo] relayer failed after signing, sending directly', e)
+            console.warn('[porps] relayer failed after signing, sending directly', e)
           }
         }
       }
@@ -158,7 +158,7 @@ async function sendWithSession(
       return sig
     } catch (e) {
       if (e instanceof RelayerRejected) throw e
-      console.warn('[solgo] relayer unavailable, session key pays its own fee', e)
+      console.warn('[porps] relayer unavailable, session key pays its own fee', e)
     }
   }
   const { wire } = await buildSigned(rpc as never, session.address, instructions, [session])

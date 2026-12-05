@@ -1,8 +1,8 @@
 /**
- * SOLGO x Byte: the game engine. Stateless by design (Vercel functions): everything is derived from devnet.
+ * PORPS x Byte: the game engine. Stateless by design (Vercel functions): everything is derived from devnet.
  *
  *  run wallet   = key derived from HMAC(BYTE_RUN_SECRET, runId); funded by the house at start with a memo.
- *  round n      = SOLGO position PDA [position, runWallet, n]. Exists -> call is live. Gone but has signatures
+ *  round n      = PORPS position PDA [position, runWallet, n]. Exists -> call is live. Gone but has signatures
  *                 -> settled (outcome read from the settle tx's PositionSettled event).
  *  settlement   = permissionless settle_position, sent by this API (house pays the fee) on any state read
  *                 once a Pyth price published at/after expiry is on-chain. The box keeper may also do it.
@@ -29,7 +29,7 @@ import {
   POSITION_SETTLED_EVENT_DISCRIMINATOR,
   SOLGO_PROGRAM_ADDRESS,
   type Position,
-} from '../solgo'
+} from '../porps'
 import { byteConfig as C, houseSigner, LAMPORTS_PER_PLAY } from './config'
 import { ChainError, explorerAddress, explorerTx, memoIx, runCreatedAt, runSigner, sendAndConfirm, transferIx } from './chain'
 import { oraclePrints, readOracle, readReference, SOL_USD_PUSH_FEED, type OracleRead } from './market'
@@ -95,7 +95,7 @@ async function readMeta(runId: string, wallet: Address): Promise<Meta | null> {
     .getTransaction(first.signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
     .send()
   const memoLine = tx?.meta?.logMessages?.find((l) => l.includes('Memo (len')) ?? ''
-  const m = memoLine.match(/"SOLGO Byte run \S+ · (.*)"$/)
+  const m = memoLine.match(/"PORPS Byte run \S+ · (.*)"$/)
   const meta = { callsign: m?.[1] ?? 'byte', fundSig: first.signature, startedAt: Number(first.blockTime ?? runCreatedAt(runId)) }
   metaCache.set(runId, meta)
   return meta
@@ -300,7 +300,7 @@ export async function startRun(runId: string, callsign: string, ip: string): Pro
   startHits.push(t)
   const run = await runSigner(runId)
   const name = callsign.replace(/[^\w .\-@#]/g, '').slice(0, 32) || 'byte'
-  const sig = await sendAndConfirm(house, [transferIx(house, run.address, fund), memoIx(`SOLGO Byte run ${runId} · ${name}`)])
+  const sig = await sendAndConfirm(house, [transferIx(house, run.address, fund), memoIx(`PORPS Byte run ${runId} · ${name}`)])
   metaCache.set(runId, { callsign: name, fundSig: sig, startedAt: now() })
   log('info', 'byte start', { runId, wallet: run.address, callsign: name, sig })
 }
@@ -442,7 +442,7 @@ export function render(s: Snapshot, opts: { lastAction?: string; error?: string 
   const outcome = !finished ? 'in_progress' : a.bankroll > a.start ? 'won' : a.bankroll < a.start ? 'lost' : 'even'
   const marketCtx = refSnapshot
   return {
-    game: 'SOLGO',
+    game: 'PORPS',
     runId: s.runId,
     callsign: s.meta.callsign,
     status: finished ? 'finished' : 'playing',

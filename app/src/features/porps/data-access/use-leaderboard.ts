@@ -46,7 +46,7 @@ async function readCache(): Promise<LeaderCache | null> {
 export function useLeaderboard() {
   const { client, chain } = useMobileWallet()
   return useQuery({
-    queryKey: ['solgo-leaderboard', chain],
+    queryKey: ['porps-leaderboard', chain],
     enabled: !!client,
     refetchInterval: 30_000,
     queryFn: async (): Promise<Leaderboard> => {

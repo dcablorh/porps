@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# LOCAL TESTING ONLY: fresh solana-test-validator with the SOLGO program and two
+# LOCAL TESTING ONLY: fresh solana-test-validator with the PORPS program and two
 # forged Pyth PriceUpdateV2 accounts:
 #   SOL/USD at the real devnet push-feed address, publish_time = now + 1h
 #     (always fresh and "after expiry" -> exercises keeper settle_position)

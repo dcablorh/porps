@@ -22,7 +22,7 @@ import { useEffect, useMemo } from 'react'
 import { LAMPORTS_PER_PLAY } from './play-units'
 import { effectiveLimitPlay, usePrefsState } from './player-prefs'
 import { useBetHistory } from './use-bet-history'
-import { useSolgoPositions } from './use-solgo-positions'
+import { usePorpsPositions } from './use-porps-positions'
 export { dayStartMs, LossLimitReached, realizedLossLamports } from './loss-limit-core'
 
 export const lamportsToPlay = (l: bigint) => Number(l) / Number(LAMPORTS_PER_PLAY)
@@ -43,7 +43,7 @@ export function useLossLimit(): LossLimitStatus {
   const { pendingLimit } = usePrefsState()
   const limitPlay = effectiveLimitPlay()
   const history = useBetHistory()
-  const positions = useSolgoPositions()
+  const positions = usePorpsPositions()
   const usedPlay = useMemo(() => {
     // eslint-disable-next-line react-hooks/purity -- the daily window is relative to now; recomputed when history/positions change
     const now = Date.now()

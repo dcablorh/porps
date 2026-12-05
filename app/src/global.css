@@ -2,7 +2,7 @@
 @import 'uniwind';
 
 /*
- * SOLGO — "Saturday morning cartoon confessional" riso system.
+ * PORPS — "Saturday morning cartoon confessional" riso system.
  * Flat paint, no shadows. Dusk Violet stage, Bone White cards,
  * Hi-Vis Yellow outlined actions. Cards 6px, buttons 100px pills.
  */
@@ -19,7 +19,7 @@
   --color-bone-white: #f9f5f2;
   --color-ink-black: #1a1a1a;
   --color-pure-black: #000000;
-  /* Added by the SOLGO design pass (solgo-design/tokens.json) */
+  /* Added by the PORPS design pass (porps-design/tokens.json) */
   --color-night-plate: #2a2950; /* chart panels / Arcade: yellow on it is 11:1 */
   --color-night-plate-2: #3a3970;
   --color-paper-shade: #ece6e0; /* track / off state on bone cards */
@@ -38,7 +38,7 @@
 }
 
 /*
- * SOLGO neon handheld: the lcd-* names are kept so existing classes work. One dark palette for every page and the
+ * PORPS neon handheld: the lcd-* names are kept so existing classes work. One dark palette for every page and the
  * screen (the shell finish only changes the device body), so both Uniwind themes carry the same values.
  */
 @layer theme {

@@ -3,4 +3,4 @@ import { serve } from '@hono/node-server'
 import { createByteRoutes } from '../src/byte/routes'
 const port = Number(process.env.BYTE_PORT ?? 8795)
 serve({ fetch: createByteRoutes().fetch, port, hostname: '0.0.0.0' })
-console.log(`SOLGO Byte API on http://localhost:${port}/byte/v1/health`)
+console.log(`PORPS Byte API on http://localhost:${port}/byte/v1/health`)

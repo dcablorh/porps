@@ -3,8 +3,8 @@
  * resolves; the haptics always fire, and the ConsoleHost (if mounted) animates the device:
  * win shake (420ms) or loss wobble (620ms) with RN Animated.
  */
-import { hHeavyAfter, hLossReject, hWinConfirm } from '../solgo/modes/haptic'
-import { sfx } from '../solgo/modes/sfx'
+import { hHeavyAfter, hLossReject, hWinConfirm } from '../porps/modes/haptic'
+import { sfx } from '../porps/modes/sfx'
 
 /** `net` is the signed result in plain words (e.g. "+45 PLAY"), shown on the win / loss screen. */
 type Listener = (won: boolean, net?: string) => void

@@ -1,20 +1,20 @@
-# SOLGO architecture
+# Porps architecture
 
-SOLGO is a phone-first price game on Solana. You call where SOL (or BTC) goes in the next
+Porps is a phone-first price game on Solana. You call where SOL (or BTC) goes in the next
 tick (seconds to minutes), stake PLAY credits, and the bet settles on-chain against a
 Pyth price. It runs on **Solana devnet with play money only**.
 
 ```
 ┌──────────────────────────┐   MWA (sign)    ┌──────────────────────┐
 │  Expo / React Native app │ ─────────────►  │  Wallet (Seed Vault, │
-│  app/src/features/solgo  │ ◄─────────────  │  Phantom, Solflare…) │
+│  app/src/features/porps  │ ◄─────────────  │  Phantom, Solflare…) │
 └──────┬─────────┬─────────┘                 └──────────────────────┘
        │ wallet- │ GET /v1/history
        │ signed  │ (settled bets)
        │ tx      ▼
 ┌──────▼──────────────────────────┐  co-sign as fee payer,   ┌──────────────────────┐
 │ services/relayer                │  simulate, submit        │ Solana devnet        │
-│  • /v1/sponsor  gasless relayer │ ───────────────────────► │  solgo program       │
+│  • /v1/sponsor  gasless relayer │ ───────────────────────► │  porps program       │
 │  • keeper       auto-settlement │  settle_position /       │  FuFawPY31gito…YuB9E │
 │  • history      event indexer   │  refund_expired          │  Pyth PriceUpdateV2  │
 └─────────────────────────────────┘ ◄─────────────────────── │  push feeds          │
@@ -27,7 +27,7 @@ Pyth price. It runs on **Solana devnet with play money only**.
 |---|---|---|
 | Program | `app/anchor/programs/solgo` | Anchor program: config, assets (Pyth feeds), positions, treasury PDA, permissionless settlement. See [program.md](program.md). |
 | Client | `app/anchor/src/client/js` | Codama-generated TypeScript client, shared by the app, the relayer and scripts. |
-| App | `app/src/features/solgo` | Expo app. `data-access/` holds hooks and pure logic; `ui/` holds presentational components that follow `solgo-design/component-spec.md`. |
+| App | `app/src/features/porps` | Expo app. `data-access/` holds hooks and pure logic; `ui/` holds presentational components that follow `porps-design/component-spec.md`. |
 | Relayer + keeper | `services/relayer` | Node/TypeScript (Hono). Sponsors network fees, settles expired bets, and indexes history. See [relayer.md](relayer.md). |
 
 ## Bet lifecycle
@@ -64,4 +64,4 @@ Pyth price. It runs on **Solana devnet with play money only**.
 ## Responsible play
 
 The 18+ gate, play-money notice, loss limit and cool-off are part of the design
-(`solgo-design/`). Every screen footer says **PLAY credits · no cash value · 18+**.
+(`porps-design/`). Every screen footer says **PLAY credits · no cash value · 18+**.

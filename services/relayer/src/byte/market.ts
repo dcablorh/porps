@@ -55,7 +55,7 @@ async function getJson(url: string, ms = 2500): Promise<unknown> {
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), ms)
   try {
-    const r = await fetch(url, { signal: ctl.signal, headers: { 'user-agent': 'solgo-byte/1.0' } })
+    const r = await fetch(url, { signal: ctl.signal, headers: { 'user-agent': 'porps-byte/1.0' } })
     if (!r.ok) throw new Error(`HTTP ${r.status}`)
     return await r.json()
   } finally {

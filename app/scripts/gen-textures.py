@@ -1,4 +1,4 @@
-"""Synthesise the SOLGO control textures from scratch: filtered noise and periodic patterns only,
+"""Synthesise the PORPS control textures from scratch: filtered noise and periodic patterns only,
 nothing downloaded, no licences. Every map is seamlessly tileable (FFT noise is periodic by
 construction) and deterministic (fixed RNG seed).
 

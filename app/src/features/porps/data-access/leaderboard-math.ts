@@ -7,7 +7,7 @@
  */
 import type { Address, Signature } from '@solana/kit'
 import { SOLGO_PROGRAM_ADDRESS } from '@project/anchor'
-import { eventsForSignature, parseSolgoEvents } from './solgo-events'
+import { eventsForSignature, parsePorpsEvents } from './porps-events'
 
 /** Season window start (unix secs). Override with EXPO_PUBLIC_SEASON_START (ISO date). */
 export const GHANA_SEASON_START: number = (() => {
@@ -86,7 +86,7 @@ export async function scanProgram(rpc: Rpc, prev: LeaderCache, opts: { maxTx?: n
       const tx = await rpc.getTransaction(s.signature, { maxSupportedTransactionVersion: 0, encoding: 'json', commitment: 'confirmed' }).send()
       if (!tx) continue
       const time = Number(tx.blockTime ?? BigInt(s.blockTime))
-      for (const e of parseSolgoEvents(tx.meta?.logMessages)) {
+      for (const e of parsePorpsEvents(tx.meta?.logMessages)) {
         if (e.kind === 'opened') cache.opened[e.data.position] = { user: e.data.user, stake: e.data.stake.toString() }
         if (e.kind === 'settled') cache.settled[e.data.position] = { payout: e.data.payout.toString(), won: e.data.won, time }
       }

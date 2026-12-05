@@ -134,7 +134,7 @@ export const ConsoleShell = React.memo(function ConsoleShell({ g, lowData }: { g
 
         {/* engraved wordmark between the top screws */}
         <SvgText x={fx + fw / 2} y={bt + 18} textAnchor="middle" fontFamily={POP_FONT.display} fontSize={12} letterSpacing={4} fill={SHELL.caption} fillOpacity={0.85}>
-          SOLGO
+          PORPS
         </SvgText>
 
         {/* screen glass with its dark gasket */}

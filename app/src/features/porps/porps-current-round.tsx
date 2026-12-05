@@ -11,8 +11,8 @@ import { formatPlay } from './data-access/play-units'
 import { RELAYER_URL } from './data-access/relayer'
 import { useBetHistory } from './data-access/use-bet-history'
 import { usePythPrice } from './data-access/use-pyth-price'
-import { useSolgoPositions } from './data-access/use-solgo-positions'
-import { InkingBeat, LiveProjection } from './ui/solgo-ui-motion'
+import { usePorpsPositions } from './data-access/use-porps-positions'
+import { InkingBeat, LiveProjection } from './ui/porps-ui-motion'
 
 export interface RoundTicket {
   position: string
@@ -29,14 +29,14 @@ export interface RoundTicket {
 
 const EXPO = 1e-8
 
-export function SolgoCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; feeBps: number }) {
+export function PorpsCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; feeBps: number }) {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
   useEffect(() => {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 250)
     return () => clearInterval(t)
   }, [])
   const price = usePythPrice({ refetchIntervalMs: 1000 })
-  const positions = useSolgoPositions()
+  const positions = usePorpsPositions()
   const history = useBetHistory()
   const live = price.data?.price
   const secondsLeft = Math.max(0, ticket.expiry - now)

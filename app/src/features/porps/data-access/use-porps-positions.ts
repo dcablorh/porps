@@ -15,12 +15,12 @@ export interface PositionWithAddress extends Position {
  * on-chain, so history must come from PositionSettled events (indexer/keeper).
  * Without `user`: every address that is "mine" (session key, main wallet, past session keys).
  */
-export function useSolgoPositions(user?: Address) {
+export function usePorpsPositions(user?: Address) {
   const { chain, client } = useMobileWallet()
   const mine = usePlayerAddresses()
   const owners = user ? [user] : mine
   return useQuery({
-    queryKey: ['solgo-positions', chain, owners.join(',')],
+    queryKey: ['porps-positions', chain, owners.join(',')],
     enabled: owners.length > 0,
     refetchInterval: 5_000,
     queryFn: async (): Promise<PositionWithAddress[]> => {

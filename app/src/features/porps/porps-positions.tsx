@@ -7,9 +7,9 @@ import { formatPlay } from './data-access/play-units'
 import { RELAYER_URL } from './data-access/relayer'
 import { useBetHistory } from './data-access/use-bet-history'
 import { usePythPrice } from './data-access/use-pyth-price'
-import { useSolgoPositions } from './data-access/use-solgo-positions'
-import { useSolgoProgram } from './data-access/use-solgo-program'
-import { PositionsView, type BetsTab } from './ui/solgo-ui-positions'
+import { usePorpsPositions } from './data-access/use-porps-positions'
+import { usePorpsProgram } from './data-access/use-porps-program'
+import { PositionsView, type BetsTab } from './ui/porps-ui-positions'
 
 function useNowSecs() {
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
@@ -21,15 +21,15 @@ function useNowSecs() {
 }
 
 /** Container for My Bets: wires chain + relayer data into the presentational view. */
-export function SolgoPositions() {
+export function PorpsPositions() {
   const { chain } = useMobileWallet()
   const now = useNowSecs()
   const [tab, setTab] = useState<BetsTab>('live')
-  const positions = useSolgoPositions()
+  const positions = usePorpsPositions()
   const history = useBetHistory()
   const price = usePythPrice()
   const balance = useBalanceQuery()
-  const { settleMutation } = useSolgoProgram()
+  const { settleMutation } = usePorpsProgram()
   const hasKeeper = !!RELAYER_URL
 
   const live = useMemo(
@@ -56,7 +56,7 @@ export function SolgoPositions() {
       live={live}
       settled={settled}
       settledNote={
-        hasKeeper ? undefined : 'Settled history comes from the SOLGO relayer (set EXPO_PUBLIC_RELAYER_URL).'
+        hasKeeper ? undefined : 'Settled history comes from the PORPS relayer (set EXPO_PUBLIC_RELAYER_URL).'
       }
       autoSettleCopy={hasKeeper ? 'KEEPER SETTLES AT EXPIRY' : 'TAP SETTLE AFTER EXPIRY'}
       onSettle={onSettle}

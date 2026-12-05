@@ -48,13 +48,13 @@ export function useDeviceTilt(enabled: boolean) {
   // Preview builds only (EXPO_PUBLIC_CONSOLE_PREVIEW=1): lets the screenshot script poke the tilt on web, where there is no sensor.
   useEffect(() => {
     if (Platform.OS !== 'web' || process.env.EXPO_PUBLIC_CONSOLE_PREVIEW !== '1') return
-    const w = globalThis as unknown as { __solgoTilt?: (roll: number, pitch: number) => void }
-    w.__solgoTilt = (roll, pitch) => {
+    const w = globalThis as unknown as { __porpsTilt?: (roll: number, pitch: number) => void }
+    w.__porpsTilt = (roll, pitch) => {
       tilt.roll.setValue(clamp(roll))
       tilt.pitch.setValue(clamp(pitch))
     }
     return () => {
-      delete w.__solgoTilt
+      delete w.__porpsTilt
     }
   }, [tilt])
 

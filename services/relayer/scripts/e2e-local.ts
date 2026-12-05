@@ -53,12 +53,12 @@ import {
   getInitializeInstructionAsync,
   getOpenPositionInstructionAsync,
   getUpsertAssetInstruction,
-} from '../src/solgo'
+} from '../src/porps'
 import { readPriceUpdate } from '../src/pyth'
 import { sendIxs } from '../src/send'
-import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from '../../../app/src/features/solgo/data-access/pricing'
+import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from '../../../app/src/features/porps/data-access/pricing'
 import { getTransferSolInstruction } from '../../../app/anchor/scripts/system-transfer'
-import { createLuckySecret, luckyCommitment } from '../../../app/src/features/solgo/data-access/modes'
+import { createLuckySecret, luckyCommitment } from '../../../app/src/features/porps/data-access/modes'
 
 // src/rpc.ts reads RPC_URL at import time, so it must come from the environment (see the e2e:local script).
 if (!process.env.RPC_URL) throw new Error('set RPC_URL (pnpm e2e:local sets http://127.0.0.1:8999)')
@@ -166,7 +166,7 @@ async function main() {
   // --- Abuse checks (each must be rejected before signing) ---
   const solPrice = (await readPriceUpdate(rpc, SOL_FEED))!.price
   const evil1 = await buildWalletFirst(relayer.address, [getTransferSolInstruction(player, admin.address, 1n)])
-  check((await sponsor(evil1)).status === 400, 'rejects a non-SOLGO instruction (system transfer)')
+  check((await sponsor(evil1)).status === 400, 'rejects a non-PORPS instruction (system transfer)')
   const badFeePayer = await buildWalletFirst(admin.address, [
     await getOpenPositionInstructionAsync({
       user: player, priceUpdate: SOL_FEED, assetIndex: 0, mode: 0, direction: 0, strike: upDownStrike(solPrice, 0),

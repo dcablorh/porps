@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { PlayerPrefs } from '../data-access/use-onboarding'
-import { Plate } from './solgo-ui-primitives'
+import { Plate } from './porps-ui-primitives'
 import { describeWalletError } from '../data-access/wallet-errors'
 
 export function Toggle({
@@ -103,7 +103,7 @@ export function OnboardingView({
   const [step, setStep] = useState(0)
   const [connecting, setConnecting] = useState(false)
   const [connectError, setConnectError] = useState<string | null>(null)
-  // Success path: as soon as the wallet authorizes (we are back in SOLGO with an account), move on
+  // Success path: as soon as the wallet authorizes (we are back in PORPS with an account), move on
   // to step 2 by itself, whichever path delivered the account.
   const wasConnected = useRef(connected)
   useEffect(() => {
@@ -167,7 +167,7 @@ export function OnboardingView({
           />
           {connecting ? (
             <Text className="mt-3 text-center font-mono text-[12px] text-ink-black">
-              Approve SOLGO in your wallet. You come back here automatically. No request after 30s? We will let you retry.
+              Approve PORPS in your wallet. You come back here automatically. No request after 30s? We will let you retry.
             </Text>
           ) : null}
           {connectError && !connected ? (

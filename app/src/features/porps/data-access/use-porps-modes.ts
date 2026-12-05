@@ -43,15 +43,15 @@ export interface RevealLuckyParams {
   secret: Uint8Array
 }
 
-/** Mutations for the Moonshot and Lucky position kinds (settle/refund live in useSolgoProgram). */
-export function useSolgoModes() {
+/** Mutations for the Moonshot and Lucky position kinds (settle/refund live in usePorpsProgram). */
+export function usePorpsModes() {
   const { account, chain } = useMobileWallet()
   const send = useSendInstructions()
   const queryClient = useQueryClient()
-  const onSettled = () => queryClient.invalidateQueries({ queryKey: ['solgo-positions', chain] })
+  const onSettled = () => queryClient.invalidateQueries({ queryKey: ['porps-positions', chain] })
 
   const openMoonshotMutation = useMutation({
-    mutationKey: ['solgo-open-moonshot', chain],
+    mutationKey: ['porps-open-moonshot', chain],
     mutationFn: async (p: OpenMoonshotParams): Promise<{ signature: Signature; nonce: bigint; position: Address }> => {
       if (!account) throw new Error('Wallet not connected')
       const nonce = p.nonce ?? BigInt(Date.now())
@@ -75,7 +75,7 @@ export function useSolgoModes() {
   })
 
   const openLuckyMutation = useMutation({
-    mutationKey: ['solgo-open-lucky', chain],
+    mutationKey: ['porps-open-lucky', chain],
     mutationFn: async (p: OpenLuckyParams): Promise<LuckyTicket> => {
       if (!account) throw new Error('Wallet not connected')
       const nonce = p.nonce ?? BigInt(Date.now())
@@ -102,7 +102,7 @@ export function useSolgoModes() {
 
   /** Reveal must land >= 1 slot after open and within 30s; any signer may reveal (e.g. a relayer). */
   const revealLuckyMutation = useMutation({
-    mutationKey: ['solgo-reveal-lucky', chain],
+    mutationKey: ['porps-reveal-lucky', chain],
     mutationFn: async (p: RevealLuckyParams): Promise<Signature> => {
       const [position] = await findPositionPda({ user: p.user, nonce: p.nonce })
       return send((revealer) => [getRevealLuckyInstruction({ revealer, position, nonce: p.nonce, secret: p.secret })])

@@ -10,14 +10,14 @@ import {
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 
 import { fetchPushFeedPrice, SOL_USD_PUSH_FEED } from '../data-access/pyth-push-feed'
-import { findPositionEvents } from '../data-access/solgo-events'
+import { findPositionEvents } from '../data-access/porps-events'
 import { useSendInstructions } from '../data-access/use-send-instruction'
 
 /** The price the program settles against: the on-chain Pyth push feed (not Hermes). */
 export function useOnChainPrice(intervalMs = 2_000) {
   const { client, chain } = useMobileWallet()
   return useQuery({
-    queryKey: ['solgo-onchain-price', chain],
+    queryKey: ['porps-onchain-price', chain],
     enabled: !!client,
     refetchInterval: intervalMs,
     queryFn: () => fetchPushFeedPrice(client.rpc),
@@ -27,7 +27,7 @@ export function useOnChainPrice(intervalMs = 2_000) {
 export function useFeeBps() {
   const { client, chain } = useMobileWallet()
   const q = useQuery({
-    queryKey: ['solgo-config-fee', chain],
+    queryKey: ['porps-config-fee', chain],
     enabled: !!client,
     staleTime: 60_000,
     queryFn: async () => {
@@ -43,7 +43,7 @@ export function useFeeBps() {
 export function useWatchPosition(user?: Address, nonce?: bigint, intervalMs = 1_500) {
   const { client, chain } = useMobileWallet()
   return useQuery({
-    queryKey: ['solgo-watch-position', chain, user, nonce?.toString()],
+    queryKey: ['porps-watch-position', chain, user, nonce?.toString()],
     enabled: !!client && !!user && nonce !== undefined,
     refetchInterval: intervalMs,
     queryFn: async () => {
@@ -58,7 +58,7 @@ export function useWatchPosition(user?: Address, nonce?: bigint, intervalMs = 1_
 export function usePositionOutcome(position?: Address, enabled = true) {
   const { client, chain } = useMobileWallet()
   return useQuery({
-    queryKey: ['solgo-outcome', chain, position],
+    queryKey: ['porps-outcome', chain, position],
     enabled: !!client && !!position && enabled,
     refetchInterval: (q) => (q.state.data?.settled || q.state.data?.refunded ? false : 2_500),
     queryFn: () => findPositionEvents(client.rpc as never, position!),
@@ -74,7 +74,7 @@ export function useSettleNow() {
       const [position] = await findPositionPda({ user, nonce })
       return send(async () => [await getSettlePositionInstructionAsync({ user, position, priceUpdate: SOL_USD_PUSH_FEED, nonce })])
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['solgo-watch-position'] }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['porps-watch-position'] }),
   })
 }
 

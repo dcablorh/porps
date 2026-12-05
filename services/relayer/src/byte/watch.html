@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SOLGO × Byte · live run</title>
+<title>PORPS × Byte · live run</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
 <style>
@@ -57,7 +57,7 @@ canvas{flex:1;width:100%;min-height:0;display:block}
 <body>
 <div class="wrap">
   <div class="top">
-    <div class="logo">SOLGO</div><div class="x">× BYTE</div>
+    <div class="logo">PORPS</div><div class="x">× BYTE</div>
     <span class="chip k live" id="livechip"><span class="dot"></span>LIVE ON DEVNET</span>
     <span class="chip y" id="who">agent</span>
     <div class="sp"></div>
@@ -119,7 +119,7 @@ function draw(){
     cb.className='';cb.innerHTML='<div class="row"><div><div class="dir">'+(up?'▲ UP':'▼ DOWN')+'</div><div style="margin-top:.8vh;font-weight:800">'+oc.stakePlay+' PLAY from $'+fmt(oc.strikePrice,3)+'</div><div style="font-weight:800;opacity:.85">wins '+fmt(oc.payoutIfWinPlay,1)+' PLAY</div></div><div class="cd" id="cd">'+oc.secondsLeft+'s</div></div><span class="badge '+cls+'">'+txt+'</span>';
   } else {cb.className='idle';cb.innerHTML=s.status==='finished'?'Run complete.':(s.results.length?'Agent is reading the tape…':'Agent is sizing up the first call…')}
   var rows='';s.results.slice().reverse().slice(0,8).forEach(function(x){rows+='<tr><td>R'+x.round+'</td><td>'+(x.direction==='up'?'▲ UP':'▼ DN')+'</td><td>'+x.stakePlay+'</td><td>$'+fmt(x.strikePrice,3)+'</td><td style="font-weight:800;color:'+(x.result==='won'?'#3f5a1e':'#9e2a2e')+'">'+(x.profitPlay>=0?'+':'')+fmt(x.profitPlay,1)+'</td><td><a target="_blank" rel="noopener" href="'+x.openTx+'">open '+short(x.openTx)+'</a> · <a target="_blank" rel="noopener" href="'+x.settleTx+'">settle '+short(x.settleTx)+'</a></td></tr>'});
-  $('log').innerHTML=rows||'<tr><td>No settled calls yet. Every call is a real SOLGO position on Solana devnet.</td></tr>';
+  $('log').innerHTML=rows||'<tr><td>No settled calls yet. Every call is a real PORPS position on Solana devnet.</td></tr>';
   $('ev').textContent=s.lastEvent; $('meta').textContent='program FuFaw…7YuB9E · run '+s.runId;
   if(s.status==='finished'){$('livechip').innerHTML='RUN OVER · DEVNET';$('over').style.display='grid';$('overh').textContent=s.outcome==='won'?'BYTE WINS!':s.outcome==='lost'?'GAME OVER':'BROKE EVEN';$('overp').textContent='Final bankroll '+fmt(s.bankroll.currentPlay,1)+' PLAY ('+(p>=0?'+':'')+fmt(p,1)+') · '+s.record.wins+'W-'+s.record.losses+'L'}
   chart();

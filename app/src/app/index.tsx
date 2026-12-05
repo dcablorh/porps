@@ -6,15 +6,15 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { consoleOnThisPlatform } from '../features/console/console-gate'
 import { loadConsoleStore } from '../features/console/console-context'
 import type { ConsoleModeKey } from '../features/console/console-modes'
-import { useOnboarding } from '../features/solgo/data-access/use-onboarding'
-import { SolgoWebHome } from '../features/solgo/web/solgo-web-home'
-import { OnboardingView } from '../features/solgo/ui/solgo-ui-onboarding'
-import { reportWalletError } from '../features/solgo/data-access/wallet-errors'
-import { connectWithTimeout } from '../features/solgo/data-access/wallet-request'
+import { useOnboarding } from '../features/porps/data-access/use-onboarding'
+import { PorpsWebHome } from '../features/porps/web/porps-web-home'
+import { OnboardingView } from '../features/porps/ui/porps-ui-onboarding'
+import { reportWalletError } from '../features/porps/data-access/wallet-errors'
+import { connectWithTimeout } from '../features/porps/data-access/wallet-request'
 
 /** Boot: onboarding (outside the shell), then the console in the last-used mode (spec §6: Home is now the ModeDial). */
 export default function App() {
-  if (!consoleOnThisPlatform) return <SolgoWebHome />
+  if (!consoleOnThisPlatform) return <PorpsWebHome />
   return <NativeBoot />
 }
 

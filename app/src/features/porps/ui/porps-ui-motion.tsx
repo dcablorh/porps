@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, Text, View, type TextStyle } from 'react-native'
-import { tabular } from './solgo-ui-primitives'
+import { tabular } from './porps-ui-primitives'
 
 const ROLL_EASE = Easing.bezier(0.2, 0.8, 0.2, 1)
 

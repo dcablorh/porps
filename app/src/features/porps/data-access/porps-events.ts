@@ -1,5 +1,5 @@
 /**
- * Decode SOLGO program events (Anchor `emit!`, logged as "Program data: <base64>")
+ * Decode PORPS program events (Anchor `emit!`, logged as "Program data: <base64>")
  * from transaction logs, and look events up by position address.
  */
 import type { Address, Signature } from '@solana/kit'
@@ -18,7 +18,7 @@ import {
   type PositionSettledEvent,
 } from '@project/anchor'
 
-export type SolgoEvent =
+export type PorpsEvent =
   | { kind: 'opened'; data: PositionOpenedEvent }
   | { kind: 'settled'; data: PositionSettledEvent }
   | { kind: 'refunded'; data: PositionRefundedEvent }
@@ -39,8 +39,8 @@ const startsWith = (d: Uint8Array, disc: ArrayLike<number>) => {
   return true
 }
 
-export function parseSolgoEvents(logs: readonly string[] | null | undefined): SolgoEvent[] {
-  const out: SolgoEvent[] = []
+export function parsePorpsEvents(logs: readonly string[] | null | undefined): PorpsEvent[] {
+  const out: PorpsEvent[] = []
   for (const line of logs ?? []) {
     if (!line.startsWith(PREFIX)) continue
     let d: Uint8Array
@@ -67,10 +67,10 @@ type TxFetcher = {
 }
 
 /** Events emitted by a transaction, or [] if it can't be fetched. */
-export async function eventsForSignature(rpc: TxFetcher, signature: Signature): Promise<SolgoEvent[]> {
+export async function eventsForSignature(rpc: TxFetcher, signature: Signature): Promise<PorpsEvent[]> {
   for (let i = 0; i < 6; i++) {
     const tx = await rpc.getTransaction(signature, { maxSupportedTransactionVersion: 0, encoding: 'json', commitment: 'confirmed' }).send()
-    if (tx) return parseSolgoEvents(tx.meta?.logMessages)
+    if (tx) return parsePorpsEvents(tx.meta?.logMessages)
     await new Promise((r) => setTimeout(r, 500))
   }
   return []
@@ -87,7 +87,7 @@ export async function findPositionEvents(rpc: TxFetcher, position: Address, limi
   for (const s of sigs) {
     if (s.err) continue
     const tx = await rpc.getTransaction(s.signature, { maxSupportedTransactionVersion: 0, encoding: 'json', commitment: 'confirmed' }).send()
-    for (const e of parseSolgoEvents(tx?.meta?.logMessages)) {
+    for (const e of parsePorpsEvents(tx?.meta?.logMessages)) {
       if (e.data.position !== position) continue
       if (e.kind === 'opened') found.opened = e.data
       if (e.kind === 'revealed') found.revealed = e.data

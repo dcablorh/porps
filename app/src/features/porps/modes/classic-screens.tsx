@@ -1,7 +1,7 @@
 /**
  * Up/Down and Range as console screens (console-spec §2, frames 04–06). Direction comes
  * from the latched lever, Range width from momentary nudges, stake from the StakeDial,
- * and the CALL key is the deck PressBar. Bet logic: use-classic-bet (same as SolgoFeature).
+ * and the CALL key is the deck PressBar. Bet logic: use-classic-bet (same as PorpsFeature).
  */
 import { useEffect, useState } from 'react'
 import { Linking, Text, View } from 'react-native'
@@ -10,8 +10,8 @@ import { formatPlay, playToLamports } from '../data-access/play-units'
 import { rangeMultiplier, UPDOWN_MULTIPLIER } from '../data-access/pricing'
 import { RELAYER_URL } from '../data-access/relayer'
 import { useClassicBet } from '../data-access/use-classic-bet'
-import { MODE_RANGE, MODE_UPDOWN } from '../data-access/use-solgo-program'
-import { SolgoCurrentRound } from '../solgo-current-round'
+import { MODE_RANGE, MODE_UPDOWN } from '../data-access/use-porps-program'
+import { PorpsCurrentRound } from '../porps-current-round'
 import { hSelect, hWarn } from './haptic'
 import { PayoutStrip, PricePanel, Ribbon, usePriceRing } from './price-panel'
 import { F, L, R } from './tokens'
@@ -151,7 +151,7 @@ function ClassicScreen({ kind }: { kind: 'updown' | 'range' }) {
       />
       {t ? (
         <View style={{ marginTop: 10 }}>
-          <SolgoCurrentRound key={t.position} ticket={t} feeBps={bet.feeBps} />
+          <PorpsCurrentRound key={t.position} ticket={t} feeBps={bet.feeBps} />
         </View>
       ) : (
         <>

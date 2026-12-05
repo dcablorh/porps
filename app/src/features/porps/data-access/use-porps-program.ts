@@ -39,13 +39,13 @@ export interface SettleParams {
 
 // UpDown / Range plus manual settle & refund. Transactions go through
 // useSendInstructions, so they are fee-sponsored when the relayer is configured.
-export function useSolgoProgram() {
+export function usePorpsProgram() {
   const { account, chain, client } = useMobileWallet()
   const send = useSendInstructions()
   const queryClient = useQueryClient()
 
   const configQuery = useQuery({
-    queryKey: ['solgo-config', chain],
+    queryKey: ['porps-config', chain],
     queryFn: async () => {
       const [configPda] = await findConfigPda()
       return fetchMaybeConfig(client.rpc, configPda)
@@ -61,20 +61,20 @@ export function useSolgoProgram() {
 
   const invalidate = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['solgo-config', chain] }),
-      queryClient.invalidateQueries({ queryKey: ['solgo-positions', chain] }),
-      queryClient.invalidateQueries({ queryKey: ['solgo-history'] }),
+      queryClient.invalidateQueries({ queryKey: ['porps-config', chain] }),
+      queryClient.invalidateQueries({ queryKey: ['porps-positions', chain] }),
+      queryClient.invalidateQueries({ queryKey: ['porps-history'] }),
       queryClient.invalidateQueries({ queryKey: ['balance', chain] }),
     ])
 
   const initializeMutation = useMutation({
-    mutationKey: ['solgo-initialize', chain],
+    mutationKey: ['porps-initialize', chain],
     mutationFn: () => send(async (admin) => [await getInitializeInstructionAsync({ admin, feeBps: 200 })]),
     onSettled: invalidate,
   })
 
   const openPositionMutation = useMutation({
-    mutationKey: ['solgo-open', chain],
+    mutationKey: ['porps-open', chain],
     mutationFn: async (p: OpenParams) => {
       if (!account) throw new Error('Wallet not connected')
       const priceUpdate = priceAccountFor(0)
@@ -104,7 +104,7 @@ export function useSolgoProgram() {
   })
 
   const settleMutation = useMutation({
-    mutationKey: ['solgo-settle', chain],
+    mutationKey: ['porps-settle', chain],
     mutationFn: async (p: SettleParams) => {
       const nonce = await resolvePositionNonce(client.rpc, p.position, p.user)
       const priceUpdate = priceAccountFor(p.assetIndex)
@@ -116,7 +116,7 @@ export function useSolgoProgram() {
   })
 
   const refundMutation = useMutation({
-    mutationKey: ['solgo-refund', chain],
+    mutationKey: ['porps-refund', chain],
     mutationFn: async (p: SettleParams) => {
       const nonce = await resolvePositionNonce(client.rpc, p.position, p.user)
       const priceUpdate = priceAccountFor(p.assetIndex)

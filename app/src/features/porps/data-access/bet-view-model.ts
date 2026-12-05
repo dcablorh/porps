@@ -2,7 +2,7 @@
  * Pure mapping from on-chain positions / indexed history to row view models.
  * Keeps the UI dumb so the final designs can be dropped in without touching data code.
  */
-import type { PositionWithAddress } from './use-solgo-positions'
+import type { PositionWithAddress } from './use-porps-positions'
 import type { BetHistoryEntry } from './use-bet-history'
 import { formatPlay } from './play-units'
 

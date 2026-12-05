@@ -20,7 +20,7 @@ import {
   luckyCommitment,
 } from '../data-access/modes'
 import { SOL_USD_PUSH_FEED } from '../data-access/pyth-push-feed'
-import { eventsForSignature } from '../data-access/solgo-events'
+import { eventsForSignature } from '../data-access/porps-events'
 import { useSendInstructions } from '../data-access/use-send-instruction'
 import { playResultFx } from '../../console/console-fx'
 import { hSuccess, hWarn } from './haptic'

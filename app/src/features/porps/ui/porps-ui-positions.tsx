@@ -5,7 +5,7 @@
  */
 import { Linking, Pressable, Text, View } from 'react-native'
 import type { LiveBetRow, SettledBetRow } from '../data-access/bet-view-model'
-import { EmptyBets } from './solgo-ui-states'
+import { EmptyBets } from './porps-ui-states'
 import {
   BalanceChip,
   CountdownBadge,
@@ -15,7 +15,7 @@ import {
   StatCard,
   StatusPill,
   tabular,
-} from './solgo-ui-primitives'
+} from './porps-ui-primitives'
 
 export type BetsTab = 'live' | 'settled'
 

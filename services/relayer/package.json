@@ -1,8 +1,8 @@
 {
-  "name": "@solgo/relayer",
+  "name": "@porps/relayer",
   "version": "0.1.0",
   "private": true,
-  "description": "SOLGO gasless relayer (fee sponsorship) and settlement keeper",
+  "description": "PORPS gasless relayer (fee sponsorship) and settlement keeper",
   "scripts": {
     "start": "tsx src/index.ts",
     "dev": "tsx watch src/index.ts",

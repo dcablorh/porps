@@ -104,7 +104,7 @@ export function WalletRejectedSheet({
         NOTHING WAS SIGNED
       </Text>
       <Text className="mt-4 font-ui text-[15px] text-lcd-text">
-        1. Approve SOLGO in your wallet (Seed Vault on Seeker).
+        1. Approve PORPS in your wallet (Seed Vault on Seeker).
       </Text>
       <Text className="mt-1 font-ui text-[15px] text-lcd-text">2. Set the wallet network to Devnet.</Text>
       <SheetButton label="Try again" primary onPress={onRetry} />

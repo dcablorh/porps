@@ -1,6 +1,6 @@
 /** Responsible-play UI (spec §19): LimitMeter, locked state, limit picker and feel toggles. Presentational. */
 import { Pressable, Text, View } from 'react-native'
-import { Toggle } from './solgo-ui-onboarding'
+import { Toggle } from './porps-ui-onboarding'
 
 const LIMITS = [500, 1000, 2500]
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US')

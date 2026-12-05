@@ -1,4 +1,4 @@
-/* Trade sheet (Sheet in solgo-ui-states: bottom sheet on mobile, docked panel on desktop) */
+/* Trade sheet (Sheet in porps-ui-states: bottom sheet on mobile, docked panel on desktop) */
 .ticket { display: flex; flex-direction: column; gap: 18px; }
 .xbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--color-lcd-panel2); border: 2px solid var(--color-lcd-line); color: var(--color-lcd-text); flex: none; }
 .sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }

@@ -20,7 +20,7 @@ const rpc = createSolanaRpc(devnet(process.env.EXPO_PUBLIC_DEVNET_RPC ?? 'https:
  */
 export function useWebLeaderboard() {
   return useQuery({
-    queryKey: ['solgo-web-leaderboard'],
+    queryKey: ['porps-web-leaderboard'],
     refetchInterval: 60_000,
     retry: 1,
     queryFn: async (): Promise<{ rows: WebLeaderRow[]; live: boolean }> => {

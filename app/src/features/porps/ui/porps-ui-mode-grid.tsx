@@ -3,7 +3,7 @@ import { Link } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 import { isEnabled } from '../../../config/features'
 import { MODE_LIST } from '../modes'
-import { ComingSoonCard } from './solgo-ui-coming-soon'
+import { ComingSoonCard } from './porps-ui-coming-soon'
 
 /** paused = config.paused on-chain: staked modes are hatched, Arcade/Ranks stay open. */
 export function ModeGrid({ paused = false }: { paused?: boolean }) {
