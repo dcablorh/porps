@@ -62,7 +62,7 @@ function parseTrade(sig: string, tx: ParsedTransactionWithMeta | null): Trade | 
 
 async function sync(conn: Connection) {
   const ata = getAssociatedTokenAddressSync(new PublicKey(MUSDC), new PublicKey(BUILDER))
-  const sigs: { signature: string; blockTime?: number | null; err: unknown }[] = []
+  const sigs: { signature: string; blockTime?: number | null; err: unknown; memo?: string | null }[] = []
   let before: string | undefined
   for (let page = 0; page < 10; page++) {
     const batch = await conn.getSignaturesForAddress(ata, { before, until: newest, limit: 1000 })
@@ -70,17 +70,28 @@ async function sync(conn: Connection) {
     if (batch.length < 1000 || (batch.at(-1)?.blockTime || 0) < SINCE) break
     before = batch.at(-1)!.signature
   }
-  const todo = sigs.filter((s) => !s.err && (s.blockTime || 0) >= SINCE && !trades.has(s.signature) && !skipped.has(s.signature)).map((s) => s.signature)
-  for (let i = 0; i < todo.length; i += 25) {
-    const chunk = todo.slice(i, i + 25)
-    const txs = await conn.getParsedTransactions(chunk, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
+  // Keeper opens and resolves carry a Porps memo and are never trades.
+  const todo = sigs.filter((s) => !s.err && !(s.memo && s.memo.includes('"p":"porps"')) && (s.blockTime || 0) >= SINCE && !trades.has(s.signature) && !skipped.has(s.signature)).map((s) => s.signature)
+  // The public devnet RPC rate-limits parsed-transaction batches, so go in small chunks with backoff
+  // and keep whatever is parsed; the next call continues from there.
+  let complete = true
+  for (let i = 0; i < todo.length; i += 10) {
+    const chunk = todo.slice(i, i + 10)
+    let txs: (ParsedTransactionWithMeta | null)[] | null = null
+    for (let attempt = 0; attempt < 4 && !txs; attempt++) {
+      try { txs = await conn.getParsedTransactions(chunk, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' }) }
+      catch { await new Promise((r) => setTimeout(r, 800 * (attempt + 1))) }
+    }
+    if (!txs) { complete = false; break }
     txs.forEach((tx, j) => {
       const t = parseTrade(chunk[j], tx)
       if (t) trades.set(t.sig, t)
-      else skipped.add(chunk[j])
+      else if (tx) skipped.add(chunk[j])
     })
   }
+  if (!complete) return false
   if (sigs[0]) newest = sigs[0].signature
+  return true
 }
 
 /** Every Porps market and its asset and horizon, read from the market name the keeper wrote. */
@@ -97,7 +108,7 @@ async function marketInfo(conn: Connection) {
 
 export async function computeStats() {
   const conn = new Connection(RPC, 'confirmed')
-  const [, { count: markets, info }] = await Promise.all([sync(conn), marketInfo(conn)])
+  const [synced, { count: markets, info }] = await Promise.all([sync(conn), marketInfo(conn)])
   const everything = [...trades.values()].sort((a, b) => b.ts - a.ts)
   const all = everything.filter((t) => !INTERNAL.has(t.trader))
   const internal = everything.length - all.length
@@ -125,6 +136,7 @@ export async function computeStats() {
   for (const v of info.values()) marketsByAsset[v.asset] = (marketsByAsset[v.asset] || 0) + 1
   return {
     updatedAt: Math.floor(Date.now() / 1000),
+    partial: !synced,
     builder: BUILDER,
     markets,
     users: users.size,
@@ -146,7 +158,7 @@ export async function computeStats() {
 
 export default async function handler(_req: unknown, res: { setHeader(k: string, v: string): void; status(n: number): { json(b: unknown): void } }) {
   try {
-    if (!cached || Date.now() - cached.at > 30_000) cached = { at: Date.now(), body: await computeStats() }
+    if (!cached || Date.now() - cached.at > 30_000 || (cached.body as { partial?: boolean }).partial) cached = { at: Date.now(), body: await computeStats() }
     res.setHeader('cache-control', 's-maxage=60, stale-while-revalidate=300')
     res.status(200).json(cached.body)
   } catch (e) {
