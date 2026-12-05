@@ -9,9 +9,37 @@ export const ATA_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efT
 export const METADATA_PROGRAM_ID = new PublicKey('metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s')
 /** Devnet mock USDC (6 dp). */
 export const MUSDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
-/** Pyth SOL/USD sponsored push feed (PriceUpdateV2, shard 0) and feed id. */
-export const PYTH_SOL_USD_ACCOUNT = new PublicKey('7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE')
-export const SOL_USD_FEED_ID = 'ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d'
+export const PYTH_PUSH_ORACLE_ID = new PublicKey('pythWSnswVUd12oZpeFP8e9CVaEqJg25g1Vtc2biRsT')
+
+/** Sponsored push-feed PriceUpdateV2 account for a feed id (shard 0 by default). */
+export function pushFeedAccount(feedIdHex: string, shard = 0) {
+  const sh = Buffer.alloc(2); sh.writeUInt16LE(shard)
+  return PublicKey.findProgramAddressSync([sh, Buffer.from(feedIdHex, 'hex')], PYTH_PUSH_ORACLE_ID)[0]
+}
+
+export type Asset = 'SOL' | 'BTC' | 'ETH' | 'BNB' | 'XRP'
+export interface FeedInfo { asset: Asset; symbol: string; feedId: string; maxConfBps: number; priceAccount: PublicKey }
+/**
+ * Pyth feed ids verified against hermes.pyth.network/v2/price_feeds (symbol Crypto.X/USD) on 2026-12-05.
+ * Devnet push accounts all exist (owner = Pyth receiver, Full verification), but on 2026-12-05 only SOL/BTC/ETH
+ * were being updated; BNB/XRP were ~53 days stale, so those need a Hermes post (PYTH_HERMES_URL) to open or settle.
+ */
+export const FEEDS: Record<Asset, FeedInfo> = Object.fromEntries(
+  ([
+    ['SOL', 'ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d'],
+    ['BTC', 'e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43'],
+    ['ETH', 'ff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace'],
+    ['BNB', '2f95862b045670cd22bee3114c39763a4a08beeb663b145d283c31d7d1101c4f'],
+    ['XRP', 'ec5d399846a9209f3fe5881d70aae9268c94339ff9817e8d18ff19fa05eea1c8'],
+  ] as [Asset, string][]).map(([asset, feedId]) => [asset, { asset, symbol: `${asset}/USD`, feedId, maxConfBps: 50, priceAccount: pushFeedAccount(feedId) }]),
+) as Record<Asset, FeedInfo>
+export const SOL_USD_FEED_ID = FEEDS.SOL.feedId
+export const PYTH_SOL_USD_ACCOUNT = FEEDS.SOL.priceAccount
+export const feedByIdOrAsset = (x: string): FeedInfo => {
+  const f = (FEEDS as Record<string, FeedInfo>)[x.toUpperCase()] ?? Object.values(FEEDS).find((v) => v.feedId === x.replace(/^0x/, '').toLowerCase())
+  if (!f) throw new Error(`unknown feed ${x}`)
+  return f
+}
 
 export const OUTCOME_UP = 0 // pm-AMM YES
 export const OUTCOME_DOWN = 1 // pm-AMM NO
@@ -32,6 +60,7 @@ export const configPda = () => pda([Buffer.from('config')])
 export const authorityPda = () => pda([Buffer.from('authority')])
 export const porpsMarketPda = (pmMarket: PublicKey) => pda([Buffer.from('pmkt'), pmMarket.toBuffer()])
 export const auditPda = (pmMarket: PublicKey) => pda([Buffer.from('audit'), pmMarket.toBuffer()])
+export const feedPda = (feedIdHex: string) => pda([Buffer.from('feed'), Buffer.from(feedIdHex.replace(/^0x/, ''), 'hex')])
 export const pmMarketPda = (marketId: bigint | number) => pda([Buffer.from('market'), u64(marketId)], PM_AMM_PROGRAM_ID)
 export const pmYesMint = (m: PublicKey) => pda([Buffer.from('yes_mint'), m.toBuffer()], PM_AMM_PROGRAM_ID)
 export const pmNoMint = (m: PublicKey) => pda([Buffer.from('no_mint'), m.toBuffer()], PM_AMM_PROGRAM_ID)
@@ -42,21 +71,12 @@ export const ata = (owner: PublicKey, mint: PublicKey) => pda([owner.toBuffer(),
 
 // ---------- config ----------
 export interface ConfigParams {
-  feedId: string // hex
   maxOpenAgeSecs: number
   maxSettleDelaySecs: number
-  maxConfBps: number
   minDurationSecs: number
 }
-export const DEFAULT_PARAMS: ConfigParams = {
-  feedId: SOL_USD_FEED_ID,
-  maxOpenAgeSecs: 120,
-  maxSettleDelaySecs: 120,
-  maxConfBps: 50,
-  minDurationSecs: 300,
-}
-const encParams = (p: ConfigParams) =>
-  Buffer.concat([Buffer.from(p.feedId, 'hex'), u32(p.maxOpenAgeSecs), u32(p.maxSettleDelaySecs), u16(p.maxConfBps), u32(p.minDurationSecs)])
+export const DEFAULT_PARAMS: ConfigParams = { maxOpenAgeSecs: 120, maxSettleDelaySecs: 120, minDurationSecs: 300 }
+const encParams = (p: ConfigParams) => Buffer.concat([u32(p.maxOpenAgeSecs), u32(p.maxSettleDelaySecs), u32(p.minDurationSecs)])
 
 // ---------- instructions ----------
 export function initializeIx(admin: PublicKey, params: ConfigParams = DEFAULT_PARAMS, collateralMint = MUSDC_MINT) {
@@ -84,15 +104,43 @@ export function updateConfigIx(admin: PublicKey, params: ConfigParams, newAdmin?
   })
 }
 
+export function addFeedIx(admin: PublicKey, f: { feedId: string; symbol: string; maxConfBps: number; priceAccount: PublicKey }) {
+  return new TransactionInstruction({
+    programId: RESOLVER_PROGRAM_ID,
+    keys: [
+      { pubkey: admin, isSigner: true, isWritable: true },
+      { pubkey: configPda(), isSigner: false, isWritable: false },
+      { pubkey: feedPda(f.feedId), isSigner: false, isWritable: true },
+      { pubkey: SystemProgram.programId, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.concat([ixDisc('add_feed'), Buffer.from(f.feedId, 'hex'), str(f.symbol), u16(f.maxConfBps), f.priceAccount.toBuffer()]),
+  })
+}
+
+export function removeFeedIx(admin: PublicKey, feedIdHex: string) {
+  return new TransactionInstruction({
+    programId: RESOLVER_PROGRAM_ID,
+    keys: [
+      { pubkey: admin, isSigner: true, isWritable: true },
+      { pubkey: configPda(), isSigner: false, isWritable: false },
+      { pubkey: feedPda(feedIdHex), isSigner: false, isWritable: true },
+    ],
+    data: ixDisc('remove_feed'),
+  })
+}
+
 export interface CreateMarketArgs {
   admin: PublicKey
   marketId: bigint | number
   endTs: number
   horizonSecs: number
   name: string
+  /** Allowlisted Pyth feed id (hex). */
+  feedId: string
   initialPriceBps?: number
   /** Top the authority PDA up to this many lamports before pm-AMM charges it rent. */
   authorityTopupTo?: bigint | number
+  /** PriceUpdateV2 for feedId; defaults to its sponsored push account. */
   priceUpdate?: PublicKey
   collateralMint?: PublicKey
 }
@@ -112,7 +160,8 @@ export function createMarketIx(a: CreateMarketArgs) {
       k(configPda(), true),
       k(auth, true),
       k(porpsMarketPda(m), true),
-      k(a.priceUpdate ?? PYTH_SOL_USD_ACCOUNT),
+      k(feedPda(a.feedId)),
+      k(a.priceUpdate ?? pushFeedAccount(a.feedId)),
       k(m, true),
       k(mint),
       k(yes, true),
@@ -140,7 +189,8 @@ export function createMarketIx(a: CreateMarketArgs) {
   })
 }
 
-export function resolveIx(resolver: PublicKey, pmMarket: PublicKey, priceUpdate: PublicKey = PYTH_SOL_USD_ACCOUNT) {
+/** priceUpdate must be a PriceUpdateV2 of the market's feed (see PorpsMarketAccount.feedId / pushFeedAccount). */
+export function resolveIx(resolver: PublicKey, pmMarket: PublicKey, priceUpdate: PublicKey) {
   const k = (pubkey: PublicKey, isWritable = false, isSigner = false) => ({ pubkey, isSigner, isWritable })
   return new TransactionInstruction({
     programId: RESOLVER_PROGRAM_ID,
@@ -215,19 +265,18 @@ export function decodeConfig(d: Buffer): ConfigAccount {
   let o = 8
   const admin = new PublicKey(d.subarray(o, (o += 32)))
   const collateralMint = new PublicKey(d.subarray(o, (o += 32)))
-  const feedId = d.subarray(o, (o += 32)).toString('hex')
   const maxOpenAgeSecs = d.readUInt32LE(o); o += 4
   const maxSettleDelaySecs = d.readUInt32LE(o); o += 4
-  const maxConfBps = d.readUInt16LE(o); o += 2
   const minDurationSecs = d.readUInt32LE(o); o += 4
   const marketsCreated = d.readBigUInt64LE(o); o += 8
   const marketsResolved = d.readBigUInt64LE(o); o += 8
-  return { admin, collateralMint, feedId, maxOpenAgeSecs, maxSettleDelaySecs, maxConfBps, minDurationSecs, marketsCreated, marketsResolved, authorityBump: d[o], bump: d[o + 1] }
+  return { admin, collateralMint, maxOpenAgeSecs, maxSettleDelaySecs, minDurationSecs, marketsCreated, marketsResolved, authorityBump: d[o], bump: d[o + 1] }
 }
 
 export interface PorpsMarketAccount {
   pmMarket: PublicKey; marketId: bigint; horizonSecs: number; startTs: number; endTs: number
   strikePrice: bigint; strikeConf: bigint; strikeExpo: number; strikePublishTime: number; resolved: boolean
+  feedId: string; maxConfBps: number
 }
 export function decodePorpsMarket(d: Buffer): PorpsMarketAccount {
   if (!d.subarray(0, 8).equals(accDisc('PorpsMarket'))) throw new Error('not a PorpsMarket')
@@ -241,7 +290,18 @@ export function decodePorpsMarket(d: Buffer): PorpsMarketAccount {
   const strikeConf = d.readBigUInt64LE(o); o += 8
   const strikeExpo = d.readInt32LE(o); o += 4
   const strikePublishTime = Number(d.readBigInt64LE(o)); o += 8
-  return { pmMarket, marketId, horizonSecs, startTs, endTs, strikePrice, strikeConf, strikeExpo, strikePublishTime, resolved: d[o] === 1 }
+  const resolved = d[o] === 1; o += 2 // resolved, bump
+  const feedId = d.subarray(o, (o += 32)).toString('hex')
+  const maxConfBps = d.readUInt16LE(o)
+  return { pmMarket, marketId, horizonSecs, startTs, endTs, strikePrice, strikeConf, strikeExpo, strikePublishTime, resolved, feedId, maxConfBps }
+}
+
+export interface FeedConfigAccount { feedId: string; symbol: string; maxConfBps: number; priceAccount: PublicKey }
+export function decodeFeedConfig(d: Buffer): FeedConfigAccount {
+  if (!d.subarray(0, 8).equals(accDisc('FeedConfig'))) throw new Error('not a FeedConfig')
+  const feedId = d.subarray(8, 40).toString('hex')
+  const symbol = d.subarray(40, 56).toString('utf8').replace(/\0+$/, '')
+  return { feedId, symbol, maxConfBps: d.readUInt16LE(56), priceAccount: new PublicKey(d.subarray(58, 90)) }
 }
 
 export interface AuditAccount {
@@ -291,12 +351,12 @@ export function encodePriceUpdateV2(p: { feedId: string; price: bigint; conf: bi
 }
 
 /** Off-chain mirror of the program's resolve checks. Returns null if OK, else the reason. */
-export function checkSettlePrint(print: PythPrint, cfg: ConfigParams, m: { endTs: number }, owner?: PublicKey): string | null {
+export function checkSettlePrint(print: PythPrint, cfg: ConfigParams, m: { endTs: number; feedId: string; maxConfBps: number }, owner?: PublicKey): string | null {
   if (owner && !owner.equals(PYTH_RECEIVER_ID)) return 'BadPriceOwner'
   if (!print.fullyVerified) return 'PriceNotFullyVerified'
-  if (print.feedId !== cfg.feedId) return 'WrongFeed'
+  if (print.feedId !== m.feedId) return 'WrongFeed'
   if (print.price <= 0n) return 'NonPositivePrice'
-  if (print.conf * 10_000n > print.price * BigInt(cfg.maxConfBps)) return 'ConfidenceTooWide'
+  if (print.conf * 10_000n > print.price * BigInt(m.maxConfBps)) return 'ConfidenceTooWide'
   if (print.publishTime < m.endTs) return 'PriceBeforeExpiry'
   if (print.publishTime > m.endTs + cfg.maxSettleDelaySecs) return 'PriceOutsideSettleWindow'
   return null

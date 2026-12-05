@@ -1,12 +1,14 @@
 //! Porps resolver: owns pm-AMM "SOL above strike" markets through a PDA authority and
-//! settles them permissionlessly from a Pyth SOL/USD PriceUpdateV2 account.
+//! settles them permissionlessly from a Pyth PriceUpdateV2 account. Multi-asset: the admin keeps
+//! an allowlist of Pyth feeds (`FeedConfig` PDA per feed id); each market is pinned to one feed.
 //!
-//! - `create_market` (admin): reads a fresh Pyth print for the strike, then CPIs pm-AMM
+//! - `add_feed` / `remove_feed` (admin): manage the feed allowlist.
+//! - `create_market` (admin): requires an allowlisted feed, reads a fresh print of that feed for the strike, then CPIs pm-AMM
 //!   `initialize_market` with the `authority` PDA as the market authority (signed via
 //!   invoke_signed). pm-AMM stores that authority and has no instruction to change it.
 //! - `resolve` (anyone): at/after `end_ts`, takes a Pyth PriceUpdateV2 whose publish_time is
-//!   in [end_ts, end_ts + max_settle_delay], checks owner, full Wormhole verification, feed id
-//!   and a confidence cap, then CPIs pm-AMM `resolve_market` and writes an audit PDA.
+//!   in [end_ts, end_ts + max_settle_delay], checks owner, full Wormhole verification, the
+//!   market's stored feed id and its confidence cap, then CPIs pm-AMM `resolve_market` and writes an audit PDA.
 //!   UP/YES wins when settle price >= strike.
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::{
@@ -28,6 +30,7 @@ pub const CONFIG_SEED: &[u8] = b"config";
 pub const AUTHORITY_SEED: &[u8] = b"authority";
 pub const MARKET_SEED: &[u8] = b"pmkt";
 pub const AUDIT_SEED: &[u8] = b"audit";
+pub const FEED_SEED: &[u8] = b"feed";
 
 /// pm-AMM instruction discriminators (from @pm-amm/sdk 0.2.0 IDL).
 const IX_INITIALIZE_MARKET: [u8; 8] = [35, 35, 189, 193, 155, 48, 170, 203];
@@ -63,7 +66,29 @@ pub mod porps_resolver {
         Ok(())
     }
 
-    /// Create a pm-AMM market owned by the authority PDA. Strike = current Pyth price.
+    /// Allowlist a Pyth feed (or update its symbol / confidence cap / price account).
+    pub fn add_feed(ctx: Context<AddFeed>, feed_id: [u8; 32], symbol: String, max_conf_bps: u16, price_account: Pubkey) -> Result<()> {
+        require!(max_conf_bps > 0 && max_conf_bps <= 1_000, PorpsError::BadConfig);
+        require!(!symbol.is_empty() && symbol.len() <= 16, PorpsError::BadConfig);
+        let f = &mut ctx.accounts.feed;
+        f.feed_id = feed_id;
+        let mut sym = [0u8; 16];
+        sym[..symbol.len()].copy_from_slice(symbol.as_bytes());
+        f.symbol = sym;
+        f.max_conf_bps = max_conf_bps;
+        f.price_account = price_account;
+        f.bump = ctx.bumps.feed;
+        emit!(FeedAdded { feed_id, max_conf_bps });
+        Ok(())
+    }
+
+    /// Remove a feed from the allowlist (closes the PDA). Existing markets on it still resolve.
+    pub fn remove_feed(ctx: Context<RemoveFeed>) -> Result<()> {
+        emit!(FeedRemoved { feed_id: ctx.accounts.feed.feed_id });
+        Ok(())
+    }
+
+    /// Create a pm-AMM market owned by the authority PDA. Strike = current price of an allowlisted feed.
     #[allow(clippy::too_many_arguments)]
     pub fn create_market(
         ctx: Context<CreateMarket>,
@@ -79,7 +104,8 @@ pub mod porps_resolver {
         // pm-AMM rejects end_ts - now == 300 (InvalidDuration), so require strictly greater.
         require!(end_ts - now > cfg.min_duration_secs as i64, PorpsError::DurationTooShort);
 
-        let p = load_price(&ctx.accounts.price_update, cfg)?;
+        let feed = &ctx.accounts.feed;
+        let p = load_price(&ctx.accounts.price_update, &feed.feed_id, feed.max_conf_bps)?;
         require!(p.publish_time <= now + 5, PorpsError::PriceFromFuture);
         require!(now - p.publish_time <= cfg.max_open_age_secs as i64, PorpsError::PriceStale);
 
@@ -183,6 +209,8 @@ pub mod porps_resolver {
         m.strike_conf = p.conf;
         m.strike_expo = p.exponent;
         m.strike_publish_time = p.publish_time;
+        m.feed_id = feed.feed_id;
+        m.max_conf_bps = feed.max_conf_bps;
         m.resolved = false;
         m.bump = ctx.bumps.porps_market;
         ctx.accounts.config.markets_created += 1;
@@ -190,6 +218,7 @@ pub mod porps_resolver {
         emit!(MarketOpened {
             pm_market: m.pm_market,
             market_id,
+            feed_id: m.feed_id,
             end_ts,
             strike_price: p.price,
             strike_expo: p.exponent,
@@ -206,7 +235,8 @@ pub mod porps_resolver {
         require!(!m.resolved, PorpsError::AlreadyResolved);
         require!(now >= m.end_ts, PorpsError::NotExpired);
 
-        let p = load_price(&ctx.accounts.price_update, cfg)?;
+        // Checked against the feed pinned on the market at creation, not the allowlist.
+        let p = load_price(&ctx.accounts.price_update, &m.feed_id, m.max_conf_bps)?;
         require!(p.publish_time >= m.end_ts, PorpsError::PriceBeforeExpiry);
         require!(
             p.publish_time <= m.end_ts + cfg.max_settle_delay_secs as i64,
@@ -260,6 +290,7 @@ pub mod porps_resolver {
 
         emit!(MarketResolved {
             pm_market: audit.pm_market,
+            feed_id: p.feed_id,
             outcome,
             strike_price: audit.strike_price,
             price: p.price,
@@ -324,8 +355,8 @@ pub struct Print {
     pub publish_time: i64,
 }
 
-/// Owner = Pyth receiver, discriminator, Full verification, feed id, positive price, conf cap.
-pub fn load_price(acc: &UncheckedAccount, cfg: &Config) -> Result<Print> {
+/// Owner = Pyth receiver, discriminator, Full verification, expected feed id, positive price, conf cap.
+pub fn load_price(acc: &UncheckedAccount, feed_id: &[u8; 32], max_conf_bps: u16) -> Result<Print> {
     require_keys_eq!(*acc.owner, PYTH_RECEIVER_ID, PorpsError::BadPriceOwner);
     let data = acc.try_borrow_data()?;
     let pu = PriceUpdateV2::try_deserialize(&mut &data[..]).map_err(|_| error!(PorpsError::BadPriceAccount))?;
@@ -334,11 +365,11 @@ pub fn load_price(acc: &UncheckedAccount, cfg: &Config) -> Result<Print> {
         PorpsError::PriceNotFullyVerified
     );
     let msg = pu.price_message;
-    require!(msg.feed_id == cfg.feed_id, PorpsError::WrongFeed);
+    require!(msg.feed_id == *feed_id, PorpsError::WrongFeed);
     require!(msg.price > 0, PorpsError::NonPositivePrice);
     // conf / price <= max_conf_bps / 10_000
     require!(
-        (msg.conf as u128) * 10_000 <= (msg.price as u128) * (cfg.max_conf_bps as u128),
+        (msg.conf as u128) * 10_000 <= (msg.price as u128) * (max_conf_bps as u128),
         PorpsError::ConfidenceTooWide
     );
     Ok(Print {
@@ -364,16 +395,13 @@ pub fn rescale(price: i64, from: i32, to: i32) -> Result<i64> {
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct ConfigParams {
-    pub feed_id: [u8; 32],
     pub max_open_age_secs: u32,
     pub max_settle_delay_secs: u32,
-    pub max_conf_bps: u16,
     pub min_duration_secs: u32,
 }
 
 impl ConfigParams {
     fn validate(&self) -> Result<()> {
-        require!(self.max_conf_bps > 0 && self.max_conf_bps <= 1_000, PorpsError::BadConfig);
         require!(self.max_settle_delay_secs >= 1 && self.max_settle_delay_secs <= 3_600, PorpsError::BadConfig);
         require!(self.max_open_age_secs >= 1 && self.max_open_age_secs <= 3_600, PorpsError::BadConfig);
         require!(self.min_duration_secs >= 300, PorpsError::BadConfig);
@@ -386,10 +414,8 @@ impl ConfigParams {
 pub struct Config {
     pub admin: Pubkey,
     pub collateral_mint: Pubkey,
-    pub feed_id: [u8; 32],
     pub max_open_age_secs: u32,
     pub max_settle_delay_secs: u32,
-    pub max_conf_bps: u16,
     pub min_duration_secs: u32,
     pub markets_created: u64,
     pub markets_resolved: u64,
@@ -399,10 +425,8 @@ pub struct Config {
 
 impl Config {
     fn apply(&mut self, p: &ConfigParams) {
-        self.feed_id = p.feed_id;
         self.max_open_age_secs = p.max_open_age_secs;
         self.max_settle_delay_secs = p.max_settle_delay_secs;
-        self.max_conf_bps = p.max_conf_bps;
         self.min_duration_secs = p.min_duration_secs;
     }
 }
@@ -420,6 +444,21 @@ pub struct PorpsMarket {
     pub strike_expo: i32,
     pub strike_publish_time: i64,
     pub resolved: bool,
+    pub bump: u8,
+    /// Pyth feed this market settles on (copied from the allowlist at creation).
+    pub feed_id: [u8; 32],
+    pub max_conf_bps: u16,
+}
+
+#[account]
+#[derive(InitSpace)]
+pub struct FeedConfig {
+    pub feed_id: [u8; 32],
+    /// ASCII, zero-padded, e.g. "SOL/USD".
+    pub symbol: [u8; 16],
+    pub max_conf_bps: u16,
+    /// Suggested PriceUpdateV2 account (sponsored push feed); informational, not enforced.
+    pub price_account: Pubkey,
     pub bump: u8,
 }
 
@@ -466,6 +505,28 @@ pub struct AdminOnly<'info> {
 }
 
 #[derive(Accounts)]
+#[instruction(feed_id: [u8; 32])]
+pub struct AddFeed<'info> {
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = admin)]
+    pub config: Account<'info, Config>,
+    #[account(init_if_needed, payer = admin, space = 8 + FeedConfig::INIT_SPACE, seeds = [FEED_SEED, feed_id.as_ref()], bump)]
+    pub feed: Account<'info, FeedConfig>,
+    pub system_program: Program<'info, System>,
+}
+
+#[derive(Accounts)]
+pub struct RemoveFeed<'info> {
+    #[account(mut)]
+    pub admin: Signer<'info>,
+    #[account(seeds = [CONFIG_SEED], bump = config.bump, has_one = admin)]
+    pub config: Account<'info, Config>,
+    #[account(mut, close = admin, seeds = [FEED_SEED, feed.feed_id.as_ref()], bump = feed.bump)]
+    pub feed: Account<'info, FeedConfig>,
+}
+
+#[derive(Accounts)]
 pub struct CreateMarket<'info> {
     #[account(mut)]
     pub admin: Signer<'info>,
@@ -475,6 +536,9 @@ pub struct CreateMarket<'info> {
     pub authority: SystemAccount<'info>,
     #[account(init, payer = admin, space = 8 + PorpsMarket::INIT_SPACE, seeds = [MARKET_SEED, pm_market.key().as_ref()], bump)]
     pub porps_market: Box<Account<'info, PorpsMarket>>,
+    /// Allowlisted feed; a missing/closed PDA fails deserialisation (AccountNotInitialized).
+    #[account(seeds = [FEED_SEED, feed.feed_id.as_ref()], bump = feed.bump)]
+    pub feed: Box<Account<'info, FeedConfig>>,
     /// CHECK: validated in load_price (owner, discriminator, verification, feed id).
     pub price_update: UncheckedAccount<'info>,
     /// CHECK: pm-AMM market PDA; pm-AMM checks its seeds.
@@ -576,6 +640,7 @@ pub struct WithdrawSol<'info> {
 pub struct MarketOpened {
     pub pm_market: Pubkey,
     pub market_id: u64,
+    pub feed_id: [u8; 32],
     pub end_ts: i64,
     pub strike_price: i64,
     pub strike_expo: i32,
@@ -585,6 +650,7 @@ pub struct MarketOpened {
 #[event]
 pub struct MarketResolved {
     pub pm_market: Pubkey,
+    pub feed_id: [u8; 32],
     pub outcome: u8,
     pub strike_price: i64,
     pub price: i64,
@@ -593,6 +659,17 @@ pub struct MarketResolved {
     pub publish_time: i64,
     pub resolver: Pubkey,
     pub slot: u64,
+}
+
+#[event]
+pub struct FeedAdded {
+    pub feed_id: [u8; 32],
+    pub max_conf_bps: u16,
+}
+
+#[event]
+pub struct FeedRemoved {
+    pub feed_id: [u8; 32],
 }
 
 #[error_code]

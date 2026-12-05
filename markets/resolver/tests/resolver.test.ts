@@ -61,11 +61,12 @@ function pythAccount(p: { price?: bigint; conf?: bigint; publishTime: bigint; fe
 }
 
 let nextId = 1000n
-function createMarket(durationSecs = 900n, strike = STRIKE) {
+function createMarket(durationSecs = 900n, strike = STRIKE, asset: L.Asset = 'SOL') {
   const marketId = nextId++
   const now = svm.getClock().unixTimestamp
-  const priceUpdate = pythAccount({ price: strike, publishTime: now - 10n })
-  const ix = L.createMarketIx({ admin: admin.publicKey, marketId, endTs: Number(now + durationSecs), horizonSecs: Number(durationSecs), name: `SOL>57.44 ${marketId}`, priceUpdate })
+  const feedId = L.FEEDS[asset].feedId
+  const priceUpdate = pythAccount({ price: strike, publishTime: now - 10n, feedId })
+  const ix = L.createMarketIx({ admin: admin.publicKey, marketId, endTs: Number(now + durationSecs), horizonSecs: Number(durationSecs), name: `${asset} ${marketId}`, feedId, priceUpdate })
   const r = send([ix], [admin])
   return { r, pm: L.pmMarketPda(marketId), endTs: now + durationSecs }
 }
@@ -88,14 +89,19 @@ before(() => {
   svm.airdrop(stranger.publicKey, BigInt(10 * LAMPORTS_PER_SOL))
   setNow(T0)
   ok(send([L.initializeIx(admin.publicKey)], [admin]))
+  // allowlist SOL, BTC, ETH (BNB/XRP are added in the add/remove test)
+  ok(send((['SOL', 'BTC', 'ETH'] as L.Asset[]).map((a) => L.addFeedIx(admin.publicKey, L.FEEDS[a])), [admin]))
 })
 
 test('initialize stores config', () => {
   const c = L.decodeConfig(Buffer.from(svm.getAccount(L.configPda())!.data))
   assert.ok(c.admin.equals(admin.publicKey))
-  assert.equal(c.feedId, L.SOL_USD_FEED_ID)
-  assert.equal(c.maxConfBps, 50)
   assert.equal(c.minDurationSecs, 300)
+  assert.equal(c.maxSettleDelaySecs, 120)
+  const f = L.decodeFeedConfig(Buffer.from(svm.getAccount(L.feedPda(L.FEEDS.BTC.feedId))!.data))
+  assert.equal(f.symbol, 'BTC/USD')
+  assert.equal(f.maxConfBps, 50)
+  assert.ok(f.priceAccount.equals(L.pushFeedAccount(L.FEEDS.BTC.feedId)))
 })
 
 test('create_market makes the PDA the pm-AMM authority and takes the strike from Pyth', () => {
@@ -106,6 +112,8 @@ test('create_market makes the PDA the pm-AMM authority and takes the strike from
   const m = L.decodePorpsMarket(Buffer.from(svm.getAccount(L.porpsMarketPda(pm))!.data))
   assert.equal(m.strikePrice, STRIKE)
   assert.equal(m.strikeExpo, EXPO)
+  assert.equal(m.feedId, L.SOL_USD_FEED_ID)
+  assert.equal(m.maxConfBps, 50)
   assert.equal(BigInt(m.endTs), endTs)
   assert.ok(svm.getAccount(L.ata(L.authorityPda(), L.MUSDC_MINT)), 'creator-fee ATA created')
 })
@@ -113,15 +121,15 @@ test('create_market makes the PDA the pm-AMM authority and takes the strike from
 test('create_market rejects a stale strike print and too-short duration', () => {
   const now = svm.getClock().unixTimestamp
   const stale = pythAccount({ publishTime: now - 500n })
-  fails(send([L.createMarketIx({ admin: admin.publicKey, marketId: nextId++, endTs: Number(now + 900n), horizonSecs: 900, name: 'x', priceUpdate: stale })], [admin]), 'PriceStale')
+  fails(send([L.createMarketIx({ admin: admin.publicKey, marketId: nextId++, endTs: Number(now + 900n), horizonSecs: 900, name: 'x', feedId: L.SOL_USD_FEED_ID, priceUpdate: stale })], [admin]), 'PriceStale')
   const fresh = pythAccount({ publishTime: now })
-  fails(send([L.createMarketIx({ admin: admin.publicKey, marketId: nextId++, endTs: Number(now + 200n), horizonSecs: 200, name: 'x', priceUpdate: fresh })], [admin]), 'DurationTooShort')
+  fails(send([L.createMarketIx({ admin: admin.publicKey, marketId: nextId++, endTs: Number(now + 200n), horizonSecs: 200, name: 'x', feedId: L.SOL_USD_FEED_ID, priceUpdate: fresh })], [admin]), 'DurationTooShort')
 })
 
 test('create_market is admin-only', () => {
   const now = svm.getClock().unixTimestamp
   const fresh = pythAccount({ publishTime: now })
-  fails(send([L.createMarketIx({ admin: stranger.publicKey, marketId: nextId++, endTs: Number(now + 900n), horizonSecs: 900, name: 'x', priceUpdate: fresh })], [stranger]), 'ConstraintHasOne|has one|2001')
+  fails(send([L.createMarketIx({ admin: stranger.publicKey, marketId: nextId++, endTs: Number(now + 900n), horizonSecs: 900, name: 'x', feedId: L.SOL_USD_FEED_ID, priceUpdate: fresh })], [stranger]), 'ConstraintHasOne|has one|2001')
 })
 
 test('resolve rejections: early, before-expiry print, stale print, wide confidence, wrong feed, wrong owner, partial verification', () => {
@@ -192,9 +200,74 @@ test('DOWN outcome: settle < strike resolves NO', () => {
 test('off-chain checkSettlePrint mirrors the program', () => {
   const cfg = L.DEFAULT_PARAMS
   const base = { feedId: L.SOL_USD_FEED_ID, price: STRIKE, conf: 1000n, exponent: EXPO, publishTime: 1000, fullyVerified: true }
-  assert.equal(L.checkSettlePrint(base, cfg, { endTs: 1000 }), null)
-  assert.equal(L.checkSettlePrint({ ...base, publishTime: 999 }, cfg, { endTs: 1000 }), 'PriceBeforeExpiry')
-  assert.equal(L.checkSettlePrint({ ...base, publishTime: 1121 }, cfg, { endTs: 1000 }), 'PriceOutsideSettleWindow')
-  assert.equal(L.checkSettlePrint({ ...base, conf: STRIKE }, cfg, { endTs: 1000 }), 'ConfidenceTooWide')
-  assert.equal(L.checkSettlePrint({ ...base, feedId: '00'.repeat(32) }, cfg, { endTs: 1000 }), 'WrongFeed')
+  const mk = { endTs: 1000, feedId: L.SOL_USD_FEED_ID, maxConfBps: 50 }
+  assert.equal(L.checkSettlePrint(base, cfg, mk), null)
+  assert.equal(L.checkSettlePrint({ ...base, publishTime: 999 }, cfg, mk), 'PriceBeforeExpiry')
+  assert.equal(L.checkSettlePrint({ ...base, publishTime: 1121 }, cfg, mk), 'PriceOutsideSettleWindow')
+  assert.equal(L.checkSettlePrint({ ...base, conf: STRIKE }, cfg, mk), 'ConfidenceTooWide')
+  assert.equal(L.checkSettlePrint({ ...base, feedId: '00'.repeat(32) }, cfg, mk), 'WrongFeed')
+})
+
+// ---------------- multi-asset ----------------
+
+const BTC_STRIKE = 4_497_581_705_367n // $44,975.82 @ -8
+const ETH_STRIKE = 140_710_931_450n // $1,407.11 @ -8
+
+test('cross-feed: a BTC market rejects ETH and SOL price updates at resolve', () => {
+  const { r, pm, endTs } = createMarket(600n, BTC_STRIKE, 'BTC')
+  ok(r)
+  assert.equal(L.decodePorpsMarket(Buffer.from(svm.getAccount(L.porpsMarketPda(pm))!.data)).feedId, L.FEEDS.BTC.feedId)
+  setNow(endTs + 20n)
+  const res = (feedId: string, price: bigint) => send([L.resolveIx(stranger.publicKey, pm, pythAccount({ publishTime: endTs + 5n, feedId, price }))], [stranger])
+  fails(res(L.FEEDS.ETH.feedId, BTC_STRIKE), 'WrongFeed')
+  fails(res(L.FEEDS.SOL.feedId, BTC_STRIKE), 'WrongFeed')
+  assert.equal(pmAccount(pm)[PM_RESOLVED], 0)
+  ok(res(L.FEEDS.BTC.feedId, BTC_STRIKE + 1n))
+  assert.equal(pmAccount(pm)[PM_WINNING], 1)
+})
+
+test('create rejects a non-allowlisted feed, and a price update from a different feed than requested', () => {
+  const now = svm.getClock().unixTimestamp
+  const xrp = L.FEEDS.XRP.feedId // not allowlisted in before()
+  const pu = pythAccount({ publishTime: now - 5n, feedId: xrp, price: 136_042_702n })
+  fails(send([L.createMarketIx({ admin: admin.publicKey, marketId: nextId++, endTs: Number(now + 900n), horizonSecs: 900, name: 'xrp', feedId: xrp, priceUpdate: pu })], [admin]), 'AccountNotInitialized|3012')
+  // allowlisted BTC feed but an ETH price account
+  const eth = pythAccount({ publishTime: now - 5n, feedId: L.FEEDS.ETH.feedId, price: ETH_STRIKE })
+  fails(send([L.createMarketIx({ admin: admin.publicKey, marketId: nextId++, endTs: Number(now + 900n), horizonSecs: 900, name: 'btc', feedId: L.FEEDS.BTC.feedId, priceUpdate: eth })], [admin]), 'WrongFeed')
+})
+
+test('add_feed and remove_feed are admin-only; removed feeds cannot open markets but existing markets still resolve', () => {
+  const bnb = L.FEEDS.BNB
+  fails(send([L.addFeedIx(stranger.publicKey, bnb)], [stranger]), 'ConstraintHasOne|2001')
+  ok(send([L.addFeedIx(admin.publicKey, bnb)], [admin]))
+  assert.equal(L.decodeFeedConfig(Buffer.from(svm.getAccount(L.feedPda(bnb.feedId))!.data)).symbol, 'BNB/USD')
+  // open a BNB market, then remove the feed
+  const { r, pm, endTs } = createMarket(400n, 73_929_267_744n, 'BNB')
+  ok(r)
+  fails(send([L.removeFeedIx(stranger.publicKey, bnb.feedId)], [stranger]), 'ConstraintHasOne|2001')
+  ok(send([L.removeFeedIx(admin.publicKey, bnb.feedId)], [admin]))
+  assert.equal(svm.getAccount(L.feedPda(bnb.feedId))?.lamports ?? 0, 0)
+  const now = svm.getClock().unixTimestamp
+  const pu = pythAccount({ publishTime: now - 5n, feedId: bnb.feedId })
+  fails(send([L.createMarketIx({ admin: admin.publicKey, marketId: nextId++, endTs: Number(now + 900n), horizonSecs: 900, name: 'bnb', feedId: bnb.feedId, priceUpdate: pu })], [admin]), 'AccountNotInitialized|3012')
+  setNow(endTs + 10n)
+  ok(send([L.resolveIx(stranger.publicKey, pm, pythAccount({ publishTime: endTs + 2n, feedId: bnb.feedId, price: 73_929_267_744n - 1n }))], [stranger]))
+  assert.equal(pmAccount(pm)[PM_WINNING], 2)
+})
+
+test('multi-asset happy path: SOL, BTC and ETH markets open and settle on their own feeds', () => {
+  const sol = createMarket(500n, STRIKE, 'SOL')
+  const btc = createMarket(500n, BTC_STRIKE, 'BTC')
+  const eth = createMarket(500n, ETH_STRIKE, 'ETH')
+  for (const x of [sol, btc, eth]) ok(x.r)
+  setNow(sol.endTs + 15n)
+  const settle = (m: typeof sol, feedId: string, price: bigint) =>
+    ok(send([L.resolveIx(stranger.publicKey, m.pm, pythAccount({ publishTime: m.endTs + 3n, feedId, price }))], [stranger]))
+  settle(sol, L.FEEDS.SOL.feedId, STRIKE + 100n) // UP
+  settle(btc, L.FEEDS.BTC.feedId, BTC_STRIKE - 100n) // DOWN
+  settle(eth, L.FEEDS.ETH.feedId, ETH_STRIKE) // tie -> UP
+  const out = [sol, btc, eth].map((m) => L.decodeAudit(Buffer.from(svm.getAccount(L.auditPda(m.pm))!.data)))
+  assert.deepEqual(out.map((a) => a.outcome), ['up', 'down', 'up'])
+  assert.deepEqual(out.map((a) => a.feedId), [L.FEEDS.SOL.feedId, L.FEEDS.BTC.feedId, L.FEEDS.ETH.feedId])
+  assert.deepEqual([sol, btc, eth].map((m) => pmAccount(m.pm)[PM_WINNING]), [1, 2, 1])
 })
