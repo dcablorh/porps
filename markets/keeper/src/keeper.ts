@@ -126,9 +126,22 @@ export class Keeper {
     return { market, sig }
   }
 
+  /** Pull the seeded liquidity out once trading has ended; pm-AMM refuses withdrawals after resolution. */
+  async withdrawBeforeResolve(pda: PublicKey) {
+    const lp = await this.client.fetchLpPosition(pda, this.me)
+    if (!lp || lp.shares.isZero()) return
+    try {
+      const sig = await this.client.send.withdrawLiquidity(pda, lp.shares)
+      const e = this.ledger.markets[pda.toBase58()]
+      if (e) { e.recovered = [sig]; this.save() }
+      log(`withdrew liquidity from ${pda.toBase58()} sig=${sig}`)
+    } catch (err) { log('withdraw before resolve skipped', short(err)) }
+  }
+
   async resolve(pda: PublicKey, m: MarketAccount, print: PythPrint, stale: boolean) {
     const parsed = parseName(nameOf(m))
     if (!parsed) return
+    await this.withdrawBeforeResolve(pda)
     const settleE4 = toE4(print.price, print.exponent)
     const w = winner(settleE4, parsed.strike)
     const record: ResolveRecord = {
@@ -153,15 +166,13 @@ export class Keeper {
   /** After resolution, pull the seeded liquidity back out and redeem what it turned into. */
   async recover(pda: PublicKey, m: MarketAccount) {
     const e = this.ledger.markets[pda.toBase58()]
-    if (e?.recovered) return
-    const sigs: string[] = []
-    const lp = await this.client.fetchLpPosition(pda, this.me)
-    if (lp && !lp.shares.isZero()) sigs.push(await this.client.send.withdrawLiquidity(pda, lp.shares))
+    if (e?.recovered && e.recovered.length > 1) return
+    const sigs: string[] = [...(e?.recovered || [])]
     try { sigs.push(await this.client.send.claimLpResiduals(pda)) } catch (err) { log('claimLpResiduals skipped', short(err)) }
     const side = m.winningSide === 1 ? this.client.yesMint(pda) : this.client.noMint(pda)
     const bal = await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(side, this.me)).catch(() => null)
     if (bal && Number(bal.value.amount) > 0) sigs.push(await this.client.send.claimWinnings(pda))
-    if (e) { e.recovered = sigs; this.save() }
+    if (e) { e.recovered = sigs.length > 1 ? sigs : [...sigs, 'done']; this.save() }
     log(`recovered liquidity from ${pda.toBase58()} sigs=${sigs.join(',')}`)
   }
 
@@ -179,7 +190,7 @@ export class Keeper {
     }
     // 2. recover liquidity from resolved markets
     for (const { pda, m } of porps) {
-      if (!m.resolved || this.ledger.markets[pda.toBase58()]?.recovered) continue
+      if (!m.resolved || (this.ledger.markets[pda.toBase58()]?.recovered?.length || 0) > 1) continue
       await this.recover(pda, m).catch((err) => log('recover failed', pda.toBase58(), short(err)))
     }
     // 3. open the current window for each horizon if it is missing
