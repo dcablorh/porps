@@ -15,3 +15,6 @@ export const txUrl = (sig: string) => `https://explorer.solana.com/tx/${sig}?clu
 export const addrUrl = (a: string) => `https://explorer.solana.com/address/${a}?cluster=devnet`
 /** Trading halts this long before each window closes, so nobody trades on a print they already see. */
 export const HALT_SECS = 60
+/** porps_resolver (markets/resolver): markets opened through it have its authority PDA as pm-AMM authority. */
+export const RESOLVER_ID = new PublicKey((import.meta.env.VITE_RESOLVER_ID as string | undefined) || '7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s')
+export const RESOLVER_AUTHORITY = PublicKey.findProgramAddressSync([new TextEncoder().encode('authority')], RESOLVER_ID)[0]
