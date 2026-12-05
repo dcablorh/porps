@@ -77,12 +77,13 @@ function useApp() {
     return () => { clearInterval(a); clearInterval(b) }
   }, [])
 
-  // Fund the burner once on first load: 1,000 mUSDC from the pm-AMM faucet and a little SOL for fees.
+  // Fund the burner once on first load with 1,000 mUSDC from the pm-AMM faucet. Fee SOL is requested
+  // only when the wallet first trades (see needGas), so page views never spend sponsor SOL.
   const funded = useRef(false)
   useEffect(() => {
     if (!kp || !balances || funded.current) return
     funded.current = true
-    if (balances.usdc >= 5 && balances.sol >= 0.004) return
+    if (balances.usdc >= 5) return
     setStatus('Setting up your devnet play wallet…')
     ensureFunded(conn, kp, balances).then((n) => { setStatus(n); refresh() }).catch((e) => setStatus(errText(e)))
   }, [kp, balances, refresh])
@@ -90,15 +91,26 @@ function useApp() {
   const fund = useCallback(async () => {
     if (!kp || !balances) return
     setStatus('Requesting devnet funds…')
-    setStatus((await ensureFunded(conn, kp, { usdc: 0, sol: balances.sol }).catch(errText)) || 'Your wallet is already funded.')
+    setStatus((await ensureFunded(conn, kp, { usdc: 0, sol: balances.sol }, true).catch(errText)) || 'Your wallet is already funded.')
     refresh()
   }, [kp, balances, refresh])
+
+  /** Top up fee SOL once, right before the wallet's first transaction. */
+  const needGas = useCallback(async () => {
+    if (!kp) return
+    const lamports = await conn.getBalance(kp.publicKey).catch(() => 0)
+    if (lamports >= 0.004 * 1e9) return
+    setToast({ text: 'Getting a little devnet SOL for network fees…' })
+    const note = await ensureFunded(conn, kp, { usdc: 1e9, sol: lamports / 1e9 }, true).catch(errText)
+    if ((await conn.getBalance(kp.publicKey).catch(() => 0)) < 0.002 * 1e9) throw new Error(note || 'Fee top-up unavailable right now')
+  }, [kp])
 
   const trade = useCallback(async (m: PorpsMarket, side: 'up' | 'down', stake: number) => {
     if (!client) return false
     if (m.endTs - Math.floor(Date.now() / 1000) <= HALT_SECS) { setToast({ text: 'Trading is closed for this round.', bad: true }); return false }
     const dir: SwapDirection = side === 'up' ? 'usdcToYes' : 'usdcToNo'
     try {
+      await needGas()
       setToast({ text: `Calling ${side === 'up' ? 'Up' : 'Down'}…` })
       const fresh = await client.fetchMarket(m.pda)
       if (!fresh) throw new Error('market not found')
@@ -109,11 +121,12 @@ function useApp() {
       refresh()
       return true
     } catch (e) { setToast({ text: errText(e), bad: true }); return false }
-  }, [client, refresh])
+  }, [client, refresh, needGas])
 
   const sell = useCallback(async (h: Holding) => {
     if (!client) return
     try {
+      await needGas()
       setToast({ text: 'Selling…' })
       const fresh = await client.fetchMarket(h.market.pda)
       if (!fresh) throw new Error('market not found')
@@ -124,19 +137,20 @@ function useApp() {
       setToast({ text: `Sold for ${(q.out / 1e6).toFixed(2)} mUSDC`, sig })
       refresh()
     } catch (e) { setToast({ text: errText(e), bad: true }) }
-  }, [client, refresh])
+  }, [client, refresh, needGas])
 
   const claim = useCallback(async (hs: Holding[]) => {
     if (!client) return
     for (const h of hs) {
       try {
+        await needGas()
         setToast({ text: 'Claiming…' })
         const sig = await client.send.claimWinnings(h.market.pda)
         setToast({ text: 'Claimed to your wallet.', sig })
       } catch (e) { setToast({ text: errText(e), bad: true }) }
     }
     refresh()
-  }, [client, refresh])
+  }, [client, refresh, needGas])
 
   return { kp, client, ro, balances, markets, holdings, history, prints, stats, status, setStatus, toast, setToast, now, refresh, fund, trade, sell, claim }
 }

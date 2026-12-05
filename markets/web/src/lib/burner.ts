@@ -31,8 +31,10 @@ export async function getBalances(conn: Connection, kp: Keypair): Promise<Balanc
   return { sol: lamports / LAMPORTS_PER_SOL, usdc }
 }
 
-/** Ask the faucets for whatever is low. Returns a short status line for the UI. */
-export async function ensureFunded(conn: Connection, kp: Keypair, b: Balances): Promise<string | null> {
+/** Ask the faucets for whatever is low. Returns a short status line for the UI.
+ *  SOL comes from the Porps gas drip only when `gas` is set (right before a trade), so visits that never
+ *  trade never spend sponsor SOL. */
+export async function ensureFunded(conn: Connection, kp: Keypair, b: Balances, gas = false): Promise<string | null> {
   const wallet = kp.publicKey.toBase58()
   const notes: string[] = []
   if (b.usdc < 5) {
@@ -41,7 +43,7 @@ export async function ensureFunded(conn: Connection, kp: Keypair, b: Balances): 
     if (r.ok && j.signature) { await conn.confirmTransaction(j.signature, 'confirmed').catch(() => {}); notes.push('+1,000 mUSDC') }
     else if (r.status === 429) notes.push('mUSDC faucet: next claim in under an hour')
   }
-  if (b.sol < 0.004) {
+  if (gas && b.sol < 0.004) {
     const r = await fetch('/api/gas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet }) })
     const j = await r.json().catch(() => ({}))
     if (r.ok && j.signature) { await conn.confirmTransaction(j.signature, 'confirmed').catch(() => {}); notes.push(`+${j.sol} SOL for fees`) }
