@@ -14,8 +14,8 @@ export interface PendingLucky {
   savedAt: number // ms
 }
 
-const INDEX_KEY = 'porps.lucky.index.v1'
-const keyFor = (position: string) => `porps.lucky.${position.slice(0, 24)}`
+const INDEX_KEY = 'solgo.lucky.index.v1' // storage key kept so saved reveal secrets survive the rename
+const keyFor = (position: string) => `solgo.lucky.${position.slice(0, 24)}`
 const memory = new Map<string, PendingLucky>()
 
 export const toHex = (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')

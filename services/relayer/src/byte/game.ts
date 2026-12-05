@@ -95,7 +95,7 @@ async function readMeta(runId: string, wallet: Address): Promise<Meta | null> {
     .getTransaction(first.signature, { encoding: 'json', maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
     .send()
   const memoLine = tx?.meta?.logMessages?.find((l) => l.includes('Memo (len')) ?? ''
-  const m = memoLine.match(/"PORPS Byte run \S+ · (.*)"$/)
+  const m = memoLine.match(/"(?:SOLGO|PORPS) Byte run \S+ · (.*)"$/)
   const meta = { callsign: m?.[1] ?? 'byte', fundSig: first.signature, startedAt: Number(first.blockTime ?? runCreatedAt(runId)) }
   metaCache.set(runId, meta)
   return meta
