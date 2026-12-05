@@ -1,8 +1,9 @@
 import { Keeper, log, short } from './keeper'
+import { fileStore, loadKeypair } from './node'
 import { HORIZONS, RPC_URL, TICK_MS } from './config'
 
 async function main() {
-  const k = new Keeper()
+  const k = new Keeper(loadKeypair(), fileStore())
   const b = await k.balances()
   log(`porps keeper builder=${k.me.toBase58()} rpc=${RPC_URL} horizons=${HORIZONS.map((h) => h.label).join(',')} sol=${b.sol} musdc=${b.usdc}`)
   let busy = false

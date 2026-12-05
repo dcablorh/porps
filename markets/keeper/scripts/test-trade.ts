@@ -9,6 +9,7 @@ import { AnchorProvider, Wallet } from '@anchor-lang/core'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import { FAUCET_URL, MUSDC_MINT, PM_AMM_PROGRAM_ID, RPC_URL } from '../src/config'
 import { Keeper, nameOf, parseName } from '../src/keeper'
+import { loadKeypair } from '../src/node'
 import { minOutput, quoteSwap } from '../src/pm-amm-helpers'
 
 const TESTER = process.env.TESTER_KEYPAIR || '/home/box/porps-keys/tester.json'
@@ -25,7 +26,7 @@ async function main() {
   console.log('faucet', f.status, JSON.stringify(fb))
   if (fb?.signature) await conn.confirmTransaction(fb.signature, 'confirmed')
 
-  const keeper = new Keeper()
+  const keeper = new Keeper(loadKeypair())
   const t = Math.floor(Date.now() / 1000)
   const open = (await keeper.ownMarkets()).filter(({ m }) => parseName(nameOf(m)) && !m.resolved && m.endTs.toNumber() > t + 30)
   open.sort((a, b) => a.m.endTs.toNumber() - b.m.endTs.toNumber())

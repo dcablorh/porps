@@ -6,12 +6,13 @@ import { getAssociatedTokenAddressSync } from '@solana/spl-token'
 import { PmAmmClient } from '@pm-amm/sdk'
 import { MUSDC_MINT, PM_AMM_PROGRAM_ID, RPC_URL } from '../src/config'
 import { Keeper, nameOf, parseName } from '../src/keeper'
+import { loadKeypair } from '../src/node'
 
 async function main() {
   const kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(process.env.TESTER_KEYPAIR || '/home/box/porps-keys/tester.json', 'utf8'))))
   const conn = new Connection(RPC_URL, 'confirmed')
   const client = PmAmmClient.fromProvider(new AnchorProvider(conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, MUSDC_MINT)
-  for (const { pda, m } of await new Keeper().ownMarkets()) {
+  for (const { pda, m } of await new Keeper(loadKeypair()).ownMarkets()) {
     if (!parseName(nameOf(m)) || !m.resolved) continue
     const mint = m.winningSide === 1 ? client.yesMint(pda) : client.noMint(pda)
     const bal = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, kp.publicKey)).catch(() => null)

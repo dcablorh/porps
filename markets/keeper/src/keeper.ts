@@ -1,11 +1,10 @@
-import fs from 'fs'
 import { ComputeBudgetProgram, Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, TransactionInstruction } from '@solana/web3.js'
 import { AnchorProvider, BN, Wallet } from '@anchor-lang/core'
 import { getAssociatedTokenAddressSync } from '@solana/spl-token'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
-  BUILDER_KEYPAIR, FAUCET_URL, HORIZONS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS, MIN_SOL_TO_CREATE,
-  MUSDC_MINT, PM_AMM_PROGRAM_ID, PYTH_SOL_USD_ACCOUNT, PYTH_SOL_USD_FEED_ID, RESOLVE_GRACE_SECS, RPC_URL, STATE_DIR,
+  ENABLE_15M_MIN_SOL, FAUCET_URL, HORIZONS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS, MIN_SOL_TO_CREATE,
+  MUSDC_MINT, PM_AMM_PROGRAM_ID, PYTH_SOL_USD_ACCOUNT, PYTH_SOL_USD_FEED_ID, RESOLVE_GRACE_SECS, RPC_URL,
   type Horizon,
 } from './config'
 import { formatE4, readSolUsd, toE4, type PythPrint } from './pyth'
@@ -17,8 +16,12 @@ const now = () => Math.floor(Date.now() / 1000)
 const pad = (n: number) => String(n).padStart(2, '0')
 export const log = (...a: unknown[]) => console.log(new Date().toISOString(), ...a)
 
-export function loadKeypair(path = BUILDER_KEYPAIR): Keypair {
-  return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(path, 'utf8'))))
+/**
+ * Deterministic market id per (horizon, window end): the box keeper and the serverless keeper can
+ * both try to open a window, and only the first create lands (the PDA already exists for the second).
+ */
+export function marketIdFor(h: Horizon, endTs: number) {
+  return 1_000_000_000_000 + Math.floor(endTs / 60) * 10 + (h.label === '1h' ? 2 : 1)
 }
 
 /** Market name, at most 64 bytes: "SOL ≥ $142.3150 · Dec 05 09:15 UTC · 15m". */
@@ -30,7 +33,7 @@ export function marketName(strikeE4: bigint, endTs: number, h: Horizon) {
   return name
 }
 
-export const nameOf = (m: MarketAccount) => Buffer.from(m.name as number[]).toString('utf8').replace(/\0+$/, '')
+export const nameOf = (m: MarketAccount) => new TextDecoder().decode(Uint8Array.from(m.name as number[])).replace(/\0+$/, '')
 
 /** Parse a Porps market name back into strike and horizon. Returns null for other markets. */
 export function parseName(name: string): { strike: string; horizon: string } | null {
@@ -44,29 +47,27 @@ export function winner(settleE4: bigint, strike: string): 'yes' | 'no' {
   return settleE4 >= strikeE4 ? 'yes' : 'no'
 }
 
-interface Ledger {
+export interface Ledger {
   /** market PDA -> tx signatures and facts, kept for reporting (the chain is the source of truth). */
   markets: Record<string, { horizon: string; end: number; strike: string; open?: string; resolve?: string; winner?: string; recovered?: string[] }>
 }
 
+export interface LedgerStore { load(): Ledger | null; save(l: Ledger): void }
+
 export class Keeper {
   conn = new Connection(RPC_URL, 'confirmed')
-  kp = loadKeypair()
-  client = PmAmmClient.fromProvider(
-    new AnchorProvider(this.conn, new Wallet(this.kp), { commitment: 'confirmed' }),
-    PM_AMM_PROGRAM_ID,
-    MUSDC_MINT,
-  )
-  ledgerPath = `${STATE_DIR}/ledger.json`
+  client: PmAmmClient
   ledger: Ledger = { markets: {} }
   lastFaucet = 0
+  /** Markets whose liquidity is already back (or that had nothing to claim), per process. */
+  done = new Set<string>()
 
-  constructor() {
-    fs.mkdirSync(STATE_DIR, { recursive: true })
-    if (fs.existsSync(this.ledgerPath)) this.ledger = JSON.parse(fs.readFileSync(this.ledgerPath, 'utf8'))
+  constructor(public kp: Keypair, private store?: LedgerStore) {
+    this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, MUSDC_MINT)
+    this.ledger = store?.load() || { markets: {} }
   }
   save() {
-    fs.writeFileSync(this.ledgerPath, JSON.stringify(this.ledger, null, 2))
+    this.store?.save(this.ledger)
   }
   get me() {
     return this.kp.publicKey
@@ -106,7 +107,7 @@ export class Keeper {
   async createMarket(h: Horizon, endTs: number, print: PythPrint) {
     const strikeE4 = toE4(print.price, print.exponent)
     const name = marketName(strikeE4, endTs, h)
-    const marketId = Math.floor(Math.random() * 2 ** 48)
+    const marketId = marketIdFor(h, endTs)
     const market = this.client.marketPda(marketId)
     const record: OpenRecord = {
       p: 'porps', v: 1, t: 'open', m: market.toBase58(), h: h.label,
@@ -163,17 +164,21 @@ export class Keeper {
     log(`resolved ${nameOf(m)} settle=${record.s} -> ${w.toUpperCase()}${stale ? ' (stale)' : ''} sig=${sig}`)
   }
 
-  /** After resolution, pull the seeded liquidity back out and redeem what it turned into. */
+  /** After resolution: claim LP residuals if we still hold LP shares, then redeem any winning tokens. */
   async recover(pda: PublicKey, m: MarketAccount) {
-    const e = this.ledger.markets[pda.toBase58()]
-    if (e?.recovered && e.recovered.length > 1) return
-    const sigs: string[] = [...(e?.recovered || [])]
-    try { sigs.push(await this.client.send.claimLpResiduals(pda)) } catch (err) { log('claimLpResiduals skipped', short(err)) }
+    const key = pda.toBase58()
+    const sigs: string[] = []
+    const lp = await this.client.fetchLpPosition(pda, this.me).catch(() => null)
+    if (lp && !lp.shares.isZero()) {
+      try { sigs.push(await this.client.send.claimLpResiduals(pda)) } catch (err) { log('claimLpResiduals skipped', short(err)) }
+    }
     const side = m.winningSide === 1 ? this.client.yesMint(pda) : this.client.noMint(pda)
     const bal = await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(side, this.me)).catch(() => null)
     if (bal && Number(bal.value.amount) > 0) sigs.push(await this.client.send.claimWinnings(pda))
-    if (e) { e.recovered = sigs.length > 1 ? sigs : [...sigs, 'done']; this.save() }
-    log(`recovered liquidity from ${pda.toBase58()} sigs=${sigs.join(',')}`)
+    this.done.add(key)
+    const e = this.ledger.markets[key]
+    if (e) { e.recovered = [...(e.recovered || []), ...sigs]; this.save() }
+    if (sigs.length) log(`recovered liquidity from ${key} sigs=${sigs.join(',')}`)
   }
 
   async tick() {
@@ -188,15 +193,16 @@ export class Keeper {
       if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
       else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
     }
-    // 2. recover liquidity from resolved markets
+    // 2. recover liquidity from markets resolved in the last 3 hours
     for (const { pda, m } of porps) {
-      if (!m.resolved || (this.ledger.markets[pda.toBase58()]?.recovered?.length || 0) > 1) continue
+      if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
       await this.recover(pda, m).catch((err) => log('recover failed', pda.toBase58(), short(err)))
     }
     // 3. open the current window for each horizon if it is missing
     if (t - print.publishTime > 120) { log(`pyth print is ${t - print.publishTime}s old, not opening markets`); return }
     const { sol } = await this.balances()
     for (const h of HORIZONS) {
+      if (h.secs < 3600 && sol < ENABLE_15M_MIN_SOL) continue
       const end = Math.floor(t / h.secs) * h.secs + h.secs
       const remaining = end - t
       if (remaining < Math.max(MIN_DURATION_SECS, Math.min(MIN_CREATE_REMAINING_SECS, h.secs - 60))) continue
