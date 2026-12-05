@@ -1,0 +1,87 @@
+/*
+ * Porps design tokens.
+ * Values are copied 1:1 from dcablorh's redesign (branch ui/redesign @ 6d64ef9):
+ *   app/src/features/theme/pop-theme.ts (NEON, RADIUS, OUTLINE_W, PRESS_EDGE, POP_FONT)
+ *   app/src/global.css (--color-lcd-* Uniwind tokens)
+ *   app/src/features/solgo/web/solgo-web-home.tsx (CTA red, press edge)
+ * The --color-lcd-* names match the repo's Tailwind/Uniwind classes (bg-lcd-panel, text-lcd-dim, ...).
+ * Anything marked NEW is added by this design pass for the market screens.
+ */
+@font-face { font-family: 'Chakra Petch'; font-weight: 500; src: url('/fonts/ChakraPetch-Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Chakra Petch'; font-weight: 600; src: url('/fonts/ChakraPetch-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Chakra Petch'; font-weight: 700; src: url('/fonts/ChakraPetch-Bold.ttf') format('truetype'); }
+
+:root {
+  /* screen + page palette (pop-theme NEON == global.css lcd-*) */
+  --color-lcd: #080b0a;          /* POP.ground  : page background */
+  --color-lcd-panel: #101614;    /* POP.surface : cards, sheets, inputs */
+  --color-lcd-panel2: #17201d;   /* POP.surfaceTint : secondary cards, tracks, tags */
+  --color-lcd-line: rgba(233, 255, 243, 0.16); /* POP.outline : hairline glass edge */
+  --color-lcd-text: #e9fff3;     /* POP.ink */
+  --color-lcd-dim: #8aa398;      /* POP.inkMuted */
+  --color-lcd-blue: #3dff9a;     /* POP.brand (named blue for legacy classes) */
+  --color-on-brand: #04130b;     /* POP.onBrand */
+  --color-lcd-ink: #06110b;      /* POP.onBright : text on any neon fill */
+  --color-lcd-green: #3dff9a;    /* POP.lime : gains, buy, UP */
+  --color-lcd-red: #ff4d4d;      /* POP.ember : losses, sell, DOWN, errors */
+  --color-lcd-yellow: #ffd23a;   /* POP.sunburst : coins, highlights */
+  --color-lcd-orange: #ff8a3d;   /* POP.tangerine */
+  --color-lcd-pink: #ff4fd8;     /* POP.pink */
+  --color-lcd-sky: #3dd8ff;      /* POP.sky */
+  --color-lcd-mint: #2ee6c8;     /* POP.mint */
+  --color-press: #000000;        /* POP.press : hard bottom edge under keys */
+
+  /* web CTA (solgo-web-home Button) */
+  --color-cta: #ff3b41;
+  --color-cta-edge: #b3151c;
+
+  /* NEW: side tints + edges for the Up / Down call keys and odds bar */
+  --color-up: var(--color-lcd-green);
+  --color-up-edge: #1a9e5c;
+  --color-up-tint: rgba(61, 255, 154, 0.10);
+  --color-up-line: rgba(61, 255, 154, 0.45);   /* same as PayoutStrip border */
+  --color-down: var(--color-lcd-red);
+  --color-down-edge: #a3262a;
+  --color-down-tint: rgba(255, 77, 77, 0.10);
+  --color-down-line: rgba(255, 77, 77, 0.45);
+  --color-scrim: rgba(4, 7, 6, 0.72);          /* NEW: behind sheets */
+  /* NEW (screens 1, 4, 5, 6) */
+  --color-sample-bg: rgba(255, 210, 58, 0.08);   /* 'sample data' banner (stats) */
+  --color-sample-line: rgba(255, 210, 58, 0.55);
+  --color-claim-glow: rgba(61, 255, 154, 0.12);  /* claim bar halo */
+  --color-lost-line: rgba(255, 77, 77, 0.28);    /* resolved-lost row border */
+  --color-verified: var(--color-lcd-green);      /* receipt checks + Verified pill */
+  --radius-receipt: var(--radius-plate);
+
+  /* glows (pop-theme glow()) */
+  --glow-green: 0 0 24px rgba(61, 255, 154, 0.7);
+  --glow-green-soft: 0 0 12px rgba(61, 255, 154, 0.55);
+  --glow-yellow: 0 0 18px rgba(255, 210, 58, 0.55);
+  --glow-red: 0 0 14px rgba(255, 77, 77, 0.6);
+
+  /* type (POP_FONT: Chakra Petch for everything) */
+  --font-display: 'Chakra Petch', system-ui, sans-serif; /* 700, uppercase headlines + big numbers */
+  --font-ui: 'Chakra Petch', system-ui, sans-serif;      /* 500, body */
+  --font-mono: 'Chakra Petch', system-ui, sans-serif;    /* 600, labels, numbers, tabular */
+  --w-display: 700; --w-ui: 500; --w-mono: 600;
+  --track-label: 0.06em;   /* mono micro labels, uppercase */
+  --track-kicker: 0.08em;
+
+  /* radii (pop-theme RADIUS + Plate 28 + Chip/sticker 6) */
+  --radius-chip: 6px;
+  --radius-sm: 14px;
+  --radius-stat: 20px;
+  --radius-md: 22px;
+  --radius-plate: 28px;
+  --radius-lg: 32px;
+  --radius-pill: 1600px;
+
+  /* lines + press */
+  --outline-w: 1.5px;  /* OUTLINE_W */
+  --outline-w-2: 2px;  /* chips, pills, segmented */
+  --press-edge: 5px;   /* web buttons: border-b-[5px] */
+  --press-edge-key: 4px; /* PRESS_EDGE */
+
+  /* layout */
+  --page-max: 1180px;  /* solgo-web-home max-w-[1180px] */
+}

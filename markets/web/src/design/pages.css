@@ -1,0 +1,52 @@
+/* Page layouts from the Porps design renders (02 markets, 03 trade), made responsive. */
+body.d { max-width: 1440px; margin: 0 auto; }
+.hero { position: relative; overflow: hidden; border-radius: var(--radius-lg); }
+.hero > .floor, .hero svg.floor { position: absolute; left: 0; bottom: 0; }
+.d .hero { margin-top: 24px; padding: 34px 44px; }
+.live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.lcard { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.sec { margin-top: 40px; }
+.sec-h { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 16px; gap: 12px; }
+.sec-h h2 { font-size: 30px; line-height: 1; margin-top: 4px; }
+.tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.ncard { padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.rrow { display: flex; align-items: center; gap: 14px; padding: 14px 0; }
+.rrow + .rrow { border-top: 1px dashed var(--color-lcd-line); }
+.toolbar { margin-top: 28px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pricecard { width: 330px; padding: 18px 20px; border-radius: 18px; background: var(--color-lcd); border: var(--outline-w) solid var(--color-lcd-line); position: relative; z-index: 1; flex: none; }
+.crumb { margin: 22px 0 16px; display: flex; align-items: center; gap: 12px; }
+.grid { display: grid; grid-template-columns: 1fr 452px; gap: 24px; align-items: start; }
+.detail { padding: 26px; display: flex; flex-direction: column; gap: 20px; }
+.dock { padding: 24px; position: sticky; top: 20px; border-color: rgba(61,255,154,.35); box-shadow: 0 0 0 1px rgba(61,255,154,.08), 0 24px 60px rgba(0,0,0,.5); }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.fact { padding: 14px 16px; border-radius: 18px; }
+.rules { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.rule { padding: 16px; border-radius: 18px; display: flex; flex-direction: column; gap: 8px; }
+.mrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.mrow + .mrow { border-top: 1px dashed var(--color-lcd-line); }
+a { color: inherit; text-decoration: none; }
+.key, .seg span, .asw span, .presets span, .navlinks a, .mtabs div { cursor: pointer; user-select: none; }
+.key.off { cursor: default; }
+.walletmenu { position: absolute; right: 0; top: 48px; z-index: 30; width: 280px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.toasts { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 50; display: flex; flex-direction: column; gap: 8px; width: min(560px, calc(100vw - 32px)); }
+.m .toasts { bottom: 96px; }
+.toastx { padding: 12px 16px; border-radius: 14px; font-size: 14px; line-height: 20px; cursor: pointer; display: flex; gap: 10px; align-items: center; justify-content: space-between; border-color: var(--color-up-line); box-shadow: 0 12px 40px rgba(0,0,0,.6); }
+.toastx.bad { border-color: var(--color-down-line); color: #ffc9c9; }
+.stickykeys { position: sticky; bottom: 84px; z-index: 5; }
+.scrim2 { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 40; display: flex; align-items: flex-end; }
+.sheet2 { width: 100%; max-height: 92vh; overflow: auto; padding: 18px 16px 28px; border-radius: 24px 24px 0 0; }
+.amount input::-webkit-outer-spin-button, .amount input::-webkit-inner-spin-button { -webkit-appearance: none; }
+@media (max-width: 1200px) { .grid { grid-template-columns: 1fr 400px; } .rgrid { grid-template-columns: 1fr 420px; } }
+.m .live-grid, .m .tri, .m .grid, .m .rgrid, .m .sgrid2, .m .rules { grid-template-columns: 1fr; }
+.m .facts { grid-template-columns: 1fr 1fr; }
+.m .hero { padding: 24px 20px 28px; }
+.m .lcard { padding: 16px; gap: 14px; border-radius: 24px; }
+.m .detail { padding: 18px; }
+.m .toolbar { margin-top: 0; }
+.m .sec { margin-top: 8px; }
+.m h2.disp, .m .sec-h h2 { font-size: 24px; }
+.m .nav { display: none; }
+.m .trow { grid-template-columns: 36px 1fr auto; }
+.m .trow > :nth-child(4) { display: none; }
+.m .trow > :nth-child(3) { display: none; }
+.d .hero.mhero { display: block; padding: 34px 44px; }

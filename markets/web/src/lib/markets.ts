@@ -2,10 +2,12 @@ import { PublicKey, type Connection } from '@solana/web3.js'
 import { getAssociatedTokenAddressSync } from '@solana/spl-token'
 import type { MarketAccount, PmAmmClient } from '@pm-amm/sdk'
 import { BUILDER } from './config'
+import { assetOf, type AssetInfo } from './assets'
 import { marketState, type MarketState } from './pm-amm-helpers'
 
 export interface PorpsMarket {
   pda: PublicKey
+  asset: AssetInfo
   account: MarketAccount
   name: string
   strike: number
@@ -19,8 +21,10 @@ export interface PorpsMarket {
 export const nameOf = (m: MarketAccount) => new TextDecoder().decode(Uint8Array.from(m.name as number[])).replace(/\0+$/, '')
 
 export function parseName(name: string) {
-  const r = /^SOL ≥ \$(\d+\.\d{4}) · .+ · (\w+)$/.exec(name)
-  return r ? { strikeText: r[1], strike: Number(r[1]), horizon: r[2] } : null
+  const r = /^([A-Z]+) ≥ \$(\d+\.\d+) · .+ · (\w+)$/.exec(name)
+  const asset = r && assetOf(r[1])
+  if (!r || !asset || r[2].split('.')[1].length !== asset.dp) return null
+  return { asset, strikeText: r[2], strike: Number(r[2]), horizon: r[3] }
 }
 
 /** Every Porps market (created by the keeper wallet), in one RPC call. */
@@ -60,6 +64,7 @@ export async function fetchHoldings(conn: Connection, client: PmAmmClient, owner
 export interface AuditRecord {
   sig: string
   t: 'open' | 'resolve'
+  a?: string; c?: string; slot?: number; blockTime?: number | null; m: string
   px: string; ex: number; pt: number; k: string; s?: string; w?: 'yes' | 'no'; stale?: boolean; feed: string; fid: string; end: number
 }
 
@@ -72,7 +77,7 @@ export async function fetchAudit(conn: Connection, market: PublicKey): Promise<A
     const i = s.memo.indexOf('{')
     try {
       const j = JSON.parse(s.memo.slice(i))
-      if (j.p === 'porps') out.push({ ...j, sig: s.signature })
+      if (j.p === 'porps') out.push({ ...j, sig: s.signature, slot: s.slot, blockTime: s.blockTime })
     } catch { /* not ours */ }
   }
   return out

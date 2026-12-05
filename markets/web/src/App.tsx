@@ -1,299 +1,92 @@
-import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { StrictMode, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Connection, type Keypair } from '@solana/web3.js'
-import type { PmAmmClient, SwapDirection } from '@pm-amm/sdk'
-import { addrUrl, HALT_SECS, POLL_MS, RPC_URL, txUrl } from './lib/config'
-import { burnerClient, ensureFunded, exportBurner, getBalances, loadOrCreateBurner, readOnlyClient, type Balances } from './lib/burner'
-import { fetchAudit, fetchHoldings, fetchPorpsMarkets, type AuditRecord, type Holding, type PorpsMarket } from './lib/markets'
-import { readSolUsd, type PythPrint } from './lib/pyth'
-import { marketState, minOutput, quoteSwap } from './lib/pm-amm-helpers'
-import { Stats } from './Stats'
+import { AppProvider, useAppState } from './state'
+import { exportBurner } from './lib/burner'
+import { addrUrl, txUrl } from './lib/config'
+import { Coin, Ico, num, short, useMedia } from './ui'
+import { go, useRoute } from './router'
+import { Landing } from './screens/Landing'
+import { Markets } from './screens/Markets'
+import { Trade } from './screens/Trade'
+import { Positions } from './screens/Positions'
+import { Receipt, ResolvedList } from './screens/Resolved'
+import { StatsScreen } from './screens/Stats'
 
-const conn = new Connection(RPC_URL, 'confirmed')
-const STAKES = [5, 10, 25, 50]
-const usd = (n: number, d = 2) => `$${n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })}`
-const pct = (p: number) => `${Math.round(p * 100)}%`
-const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`
-const clock = (secs: number) => {
-  if (secs <= 0) return '0:00'
-  const h = Math.floor(secs / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60
-  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
-}
-const utc = (ts: number) => new Date(ts * 1000).toISOString().slice(11, 16) + ' UTC'
-function errText(e: unknown) {
-  const m = (e as { message?: string })?.message || String(e)
-  if (/6007|SlippageExceeded/.test(m)) return 'Price moved, try again.'
-  if (/insufficient|0x1\b/.test(m)) return 'Not enough balance for that trade.'
-  return m.split('\n')[0].slice(0, 160)
-}
+const TABS: [string, string, string][] = [['/markets', 'Markets', 'grid'], ['/positions', 'My positions', 'ticket'], ['/resolved', 'Resolved', 'check'], ['/stats', 'Stats', 'stats']]
 
-function useNow() {
-  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000))
-  useEffect(() => { const i = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000); return () => clearInterval(i) }, [])
-  return now
-}
-
-function App() {
-  const [tab, setTab] = useState<'trade' | 'stats'>(() => (location.hash === '#stats' ? 'stats' : 'trade'))
-  const [kp, setKp] = useState<Keypair | null>(null)
-  const [balances, setBalances] = useState<Balances | null>(null)
-  const [markets, setMarkets] = useState<PorpsMarket[]>([])
-  const [holdings, setHoldings] = useState<Holding[]>([])
-  const [print, setPrint] = useState<PythPrint | null>(null)
-  const [status, setStatus] = useState<string | null>(null)
-  const [toast, setToast] = useState<{ text: string; sig?: string; bad?: boolean } | null>(null)
-  const now = useNow()
-  const ro = useMemo(() => readOnlyClient(conn), [])
-  const client: PmAmmClient | null = useMemo(() => (kp ? burnerClient(conn, kp) : null), [kp])
-
-  useEffect(() => { setKp(loadOrCreateBurner()) }, [])
-  useEffect(() => { const f = () => setTab(location.hash === '#stats' ? 'stats' : 'trade'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])
-
-  const refresh = useCallback(async () => {
-    if (document.visibilityState === 'hidden') return
-    try {
-      const [ms, p] = await Promise.all([fetchPorpsMarkets(ro), readSolUsd(conn)])
-      setMarkets(ms)
-      setPrint(p)
-      if (kp) {
-        const [b, h] = await Promise.all([getBalances(conn, kp), fetchHoldings(conn, ro, kp.publicKey, ms.slice(0, 60))])
-        setBalances(b)
-        setHoldings(h)
-      }
-    } catch (e) { console.warn('refresh', e) }
-  }, [kp, ro])
-
-  useEffect(() => { refresh(); const i = setInterval(refresh, POLL_MS); return () => clearInterval(i) }, [refresh])
-
-  // Fund the burner once on first load.
-  const funded = useRef(false)
-  useEffect(() => {
-    if (!kp || !balances || funded.current) return
-    funded.current = true
-    if (balances.usdc >= 5 && balances.sol >= 0.004) return
-    setStatus('Setting up your devnet play wallet…')
-    ensureFunded(conn, kp, balances).then((n) => { setStatus(n); refresh() }).catch((e) => setStatus(errText(e)))
-  }, [kp, balances, refresh])
-
-  const live = useMemo(() => {
-    const byH = new Map<string, PorpsMarket>()
-    for (const m of [...markets].sort((a, b) => a.endTs - b.endTs)) {
-      if (m.account.resolved || m.endTs <= now) continue
-      if (!byH.has(m.horizon)) byH.set(m.horizon, m)
-    }
-    return ['15m', '1h'].map((h) => byH.get(h)).filter(Boolean) as PorpsMarket[]
-  }, [markets, now])
-  const settled = useMemo(() => markets.filter((m) => m.account.resolved).slice(0, 12), [markets])
-  const awaiting = useMemo(() => markets.filter((m) => !m.account.resolved && m.endTs <= now), [markets, now])
-
-  async function trade(m: PorpsMarket, side: 'up' | 'down', stake: number) {
-    if (!client) return
-    if (m.endTs - Math.floor(Date.now() / 1000) <= HALT_SECS) { setToast({ text: 'Trading is closed for this window.', bad: true }); return }
-    const dir: SwapDirection = side === 'up' ? 'usdcToYes' : 'usdcToNo'
-    try {
-      setToast({ text: `Calling ${side.toUpperCase()}…` })
-      const fresh = await client.fetchMarket(m.pda)
-      if (!fresh) throw new Error('market not found')
-      const q = quoteSwap(fresh, dir, stake * 1_000_000)
-      const sig = await client.send.swap(m.pda, dir, stake * 1_000_000, minOutput(q))
-      setToast({ text: `${side.toUpperCase()} for ${stake} mUSDC: ${(q.out / 1e6).toFixed(2)} shares, pays ${usd(q.out / 1e6)} if right`, sig })
-      refresh()
-    } catch (e) { setToast({ text: errText(e), bad: true }) }
-  }
-
-  async function claim(h: Holding) {
-    if (!client) return
-    try {
-      setToast({ text: 'Claiming…' })
-      const sig = await client.send.claimWinnings(h.market.pda)
-      setToast({ text: 'Claimed to your wallet.', sig })
-      refresh()
-    } catch (e) { setToast({ text: errText(e), bad: true }) }
-  }
-
-  async function sell(h: Holding) {
-    if (!client) return
-    try {
-      setToast({ text: 'Selling…' })
-      const fresh = await client.fetchMarket(h.market.pda)
-      if (!fresh) throw new Error('market not found')
-      const dir: SwapDirection = h.yes > 0 ? 'yesToUsdc' : 'noToUsdc'
-      const raw = Math.floor((h.yes > 0 ? h.yes : h.no) * 1e6)
-      const q = quoteSwap(fresh, dir, raw)
-      const sig = await client.send.swap(h.market.pda, dir, raw, minOutput(q))
-      setToast({ text: `Sold for ${usd(q.out / 1e6)}`, sig })
-      refresh()
-    } catch (e) { setToast({ text: errText(e), bad: true }) }
-  }
-
-  return (
-    <div className="page">
-      <header className="top">
-        <a className="logo" href="#">PORPS<span className="dot">●</span></a>
-        <nav>
-          <a className={tab === 'trade' ? 'on' : ''} href="#">Trade</a>
-          <a className={tab === 'stats' ? 'on' : ''} href="#stats">Traction</a>
-        </nav>
-        <div className="ticker">
-          <span className="muted">SOL/USD · Pyth</span>
-          <b>{print ? usd(print.usd, 3) : '…'}</b>
-        </div>
-        <WalletChip kp={kp} balances={balances} onFund={async () => {
-          if (!kp || !balances) return
-          setStatus('Requesting devnet funds…')
-          setStatus((await ensureFunded(conn, kp, balances).catch(errText)) || 'Your wallet is already funded.')
-          refresh()
-        }} />
-      </header>
-      {status && <div className="status">{status}</div>}
-
-      {tab === 'stats' ? <Stats conn={conn} markets={markets} /> : (
-        <main>
-          <section className="hero">
-            <h1>Call SOL up or down.</h1>
-            <p>Every 15 minutes and every hour a new market opens at the live Pyth price. Buy UP or DOWN shares on a pm-AMM pool; each winning share pays 1 mUSDC when the window closes. Devnet play money, no wallet needed.</p>
-          </section>
-
-          <section className="cards">
-            {live.length === 0 && <div className="card empty">The next window is opening. Markets appear here within a minute.</div>}
-            {live.map((m) => <MarketCard key={m.pda.toBase58()} m={m} now={now} print={print} canTrade={!!client && (balances?.usdc ?? 0) > 0} onTrade={trade} />)}
-          </section>
-
-          <section>
-            <h2>My positions</h2>
-            {holdings.length === 0 ? <p className="muted">No positions yet. Pick a side above.</p> : (
-              <div className="table">
-                {holdings.map((h) => <PositionRow key={h.market.pda.toBase58()} h={h} now={now} onClaim={claim} onSell={sell} />)}
-              </div>
-            )}
-          </section>
-
-          <section>
-            <h2>Recent results</h2>
-            {awaiting.length > 0 && <p className="muted">{awaiting.length} window{awaiting.length > 1 ? 's' : ''} closed, waiting for the first Pyth print at or after close.</p>}
-            <div className="table">
-              {settled.map((m) => <ResultRow key={m.pda.toBase58()} m={m} />)}
-            </div>
-          </section>
-        </main>
-      )}
-
-      {toast && (
-        <div className={`toast ${toast.bad ? 'bad' : ''}`} onClick={() => setToast(null)}>
-          {toast.text} {toast.sig && <a href={txUrl(toast.sig)} target="_blank" rel="noreferrer">View tx ↗</a>}
-        </div>
-      )}
-      <footer>
-        Solana devnet · mock USDC with no cash value · not financial advice. Markets run on the open <a href="https://predict-pm-amm.dev" target="_blank" rel="noreferrer">pm-AMM</a>; prices from <a href={addrUrl('7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE')} target="_blank" rel="noreferrer">Pyth SOL/USD</a>.
-      </footer>
-    </div>
-  )
-}
-
-function WalletChip({ kp, balances, onFund }: { kp: Keypair | null; balances: Balances | null; onFund: () => void }) {
+function Wallet() {
+  const { kp, balances, fund } = useAppState()
   const [open, setOpen] = useState(false)
   if (!kp) return null
-  const addr = kp.publicKey.toBase58()
+  const a = kp.publicKey.toBase58()
   return (
-    <div className="wallet">
-      <button className="chip" onClick={() => setOpen(!open)}>
-        <b>{balances ? balances.usdc.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '…'}</b> mUSDC
-      </button>
+    <span style={{ position: 'relative' }}>
+      <span className="chip panel2" style={{ padding: '6px 12px', cursor: 'pointer' }} onClick={() => setOpen(!open)}><Ico n="wallet" s={14} /> Burner <span className="num dim">{short(a, 4)}</span></span>
       {open && (
-        <div className="menu">
-          <div className="muted">Play wallet (devnet, stored in this browser)</div>
-          <a href={addrUrl(addr)} target="_blank" rel="noreferrer">{short(addr)} ↗</a>
-          <div>{balances?.sol.toFixed(4)} SOL for fees</div>
-          <button onClick={onFund}>Top up from faucet</button>
-          <button className="ghost" onClick={() => { navigator.clipboard.writeText(exportBurner() || ''); alert('Secret key copied. Devnet only.') }}>Copy secret key</button>
+        <div className="panel walletmenu">
+          <div className="label">Burner wallet · this browser · devnet</div>
+          <a className="plink nu" href={addrUrl(a)} target="_blank" rel="noreferrer">{short(a, 8)} <Ico n="ext" s={10} /></a>
+          <div className="kv"><span className="dim">mUSDC</span><span className="mono num">{balances ? num(balances.usdc, 2) : '…'}</span></div>
+          <div className="kv"><span className="dim">SOL for fees</span><span className="mono num">{balances ? balances.sol.toFixed(4) : '…'}</span></div>
+          <span className="btn" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { fund(); setOpen(false) }}>Get 1,000 mUSDC</span>
+          <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { navigator.clipboard.writeText(exportBurner() || ''); alert('Secret key copied. Devnet only, never send real funds.') }}>Copy secret key</span>
         </div>
       )}
-    </div>
+    </span>
   )
 }
 
-function MarketCard({ m, now, print, canTrade, onTrade }: { m: PorpsMarket; now: number; print: PythPrint | null; canTrade: boolean; onTrade: (m: PorpsMarket, s: 'up' | 'down', stake: number) => Promise<void> }) {
-  const [stake, setStake] = useState(10)
-  const [busy, setBusy] = useState(false)
-  const st = marketState(m.account, now)
-  const up = st.price
-  const left = m.endTs - now
-  const total = m.endTs - m.startTs
-  const diff = print ? print.usd - m.strike : 0
-  const quote = (dir: SwapDirection) => { try { return quoteSwap(m.account, dir, stake * 1e6, now).out / 1e6 } catch { return 0 } }
-  const qUp = quote('usdcToYes'), qDown = quote('usdcToNo')
-  const halted = left <= HALT_SECS
-  const go = async (s: 'up' | 'down') => { setBusy(true); await onTrade(m, s, stake); setBusy(false) }
-  return (
-    <div className="card">
-      <div className="row between">
-        <span className="tag">{m.horizon === '1h' ? '1 HOUR' : '15 MIN'}</span>
-        <span className="clock">{halted ? <span className="muted small">TRADING CLOSED · </span> : null}{clock(left)}</span>
-      </div>
-      <div className="bar"><div style={{ width: `${Math.min(100, ((total - left) / total) * 100)}%` }} /></div>
-      <div className="q">Will SOL be at or above <b>{usd(m.strike, 4)}</b> at {utc(m.endTs)}?</div>
-      <div className={`delta ${diff >= 0 ? 'pos' : 'neg'}`}>{print ? `${diff >= 0 ? '▲' : '▼'} ${usd(Math.abs(diff), 4)} vs strike` : ''}</div>
-      <div className="odds">
-        <div className="up" style={{ flexGrow: Math.max(up, 0.05) }}>UP {pct(up)}</div>
-        <div className="down" style={{ flexGrow: Math.max(1 - up, 0.05) }}>DOWN {pct(1 - up)}</div>
-      </div>
-      <div className="stakes">
-        {STAKES.map((s) => <button key={s} className={s === stake ? 'on' : ''} onClick={() => setStake(s)}>{s}</button>)}
-        <span className="muted">mUSDC</span>
-      </div>
-      <div className="row gap">
-        <button className="big up" disabled={!canTrade || busy || halted} onClick={() => go('up')}>UP<small>pays {usd(qUp)}</small></button>
-        <button className="big down" disabled={!canTrade || busy || halted} onClick={() => go('down')}>DOWN<small>pays {usd(qDown)}</small></button>
-      </div>
-      <a className="muted small" href={addrUrl(m.pda.toBase58())} target="_blank" rel="noreferrer">market {short(m.pda.toBase58())} ↗</a>
-    </div>
-  )
+const Bal = ({ small }: { small?: boolean }) => {
+  const { balances } = useAppState()
+  return <span className="bal"><Coin size={small ? 24 : 26} label="$" cls="sky" /><span className="num">{balances ? num(balances.usdc, 2) : '…'}</span><small>mUSDC</small></span>
 }
 
-function PositionRow({ h, now, onClaim, onSell }: { h: Holding; now: number; onClaim: (h: Holding) => void; onSell: (h: Holding) => void }) {
-  const m = h.market
-  const side = h.yes > 0 ? 'UP' : 'DOWN'
-  const shares = h.yes > 0 ? h.yes : h.no
-  const res = m.account.resolved
-  const won = res && ((m.account.winningSide === 1 && h.yes > 0) || (m.account.winningSide === 2 && h.no > 0))
-  const st = marketState(m.account, now)
-  const mark = side === 'UP' ? st.price : 1 - st.price
-  return (
-    <div className="tr">
-      <span className="tag">{m.horizon}</span>
-      <span>{side} · {shares.toFixed(2)} sh</span>
-      <span className="muted">≥ {usd(m.strike, 4)} at {utc(m.endTs)}</span>
-      {res ? (won ? <button onClick={() => onClaim(h)}>Claim {usd(shares)}</button> : <span className="neg">Lost</span>)
-        : m.endTs <= now ? <span className="muted">Settling…</span>
-        : <><span>worth ~{usd(shares * mark)}</span><button className="ghost" onClick={() => onSell(h)}>Sell</button></>}
+function Shell() {
+  const m = useMedia()
+  const { path, query } = useRoute()
+  const { status, setStatus, toast, setToast } = useAppState()
+  const seg = path.split('/').filter(Boolean)
+  const active = seg[0] === 'trade' ? '/markets' : seg[0] === 'r' ? '/resolved' : `/${seg[0] || ''}`
+  let screen
+  if (!seg.length) screen = <Landing m={m} />
+  else if (seg[0] === 'markets') screen = <Markets m={m} />
+  else if (seg[0] === 'trade' && seg[1]) screen = <Trade pda={seg[1]} side={(query.get('side') as 'up' | 'down') || null} m={m} />
+  else if (seg[0] === 'positions') screen = <Positions m={m} />
+  else if (seg[0] === 'resolved') screen = <ResolvedList m={m} />
+  else if (seg[0] === 'r' && seg[1]) screen = <Receipt pda={seg[1]} m={m} />
+  else if (seg[0] === 'stats') screen = <StatsScreen m={m} />
+  else screen = <Markets m={m} />
+  const brand = <div className="brand" style={{ cursor: 'pointer', ...(m ? { padding: 0 } : {}) }} onClick={() => go('/')}><Coin size={m ? 30 : 32} /><b style={m ? { fontSize: 21 } : undefined}>PORPS</b></div>
+  const banner = (status || toast) && (
+    <div className="toasts">
+      {status && <div className="panel2 toastx" onClick={() => setStatus(null)}>{status}</div>}
+      {toast && <div className={`panel2 toastx ${toast.bad ? 'bad' : ''}`} onClick={() => setToast(null)}>{toast.text} {toast.sig && <a className="plink nu" href={txUrl(toast.sig)} target="_blank" rel="noreferrer">View tx <Ico n="ext" s={10} /></a>}</div>}
     </div>
   )
-}
-
-function ResultRow({ m }: { m: PorpsMarket }) {
-  const [audit, setAudit] = useState<AuditRecord[] | null>(null)
-  const r = audit?.find((a) => a.t === 'resolve')
-  const o = audit?.find((a) => a.t === 'open')
-  const up = m.account.winningSide === 1
-  return (
-    <div className="tr col">
-      <div className="row between">
-        <span><span className="tag">{m.horizon}</span> {utc(m.endTs)} · strike {usd(m.strike, 4)}</span>
-        <span className={up ? 'pos' : 'neg'}>{up ? '▲ UP won' : '▼ DOWN won'}</span>
-        <button className="ghost small" onClick={() => fetchAudit(conn, m.pda).then(setAudit)}>{audit ? 'Audit' : 'Show audit'}</button>
+  if (m) return (
+    <>
+      <div className="wrap">
+        <div className="row between">{brand}<Bal small /></div>
+        <div className="row between"><span className="chip panel2"><span className="dot" />Devnet</span><Wallet /></div>
+        {screen}
       </div>
-      {audit && (
-        <div className="audit">
-          {o && <div>Open: Pyth print {usd(Number(o.px) * 10 ** o.ex, 4)} published {utc(o.pt)} → strike {o.k} · <a href={txUrl(o.sig)} target="_blank" rel="noreferrer">tx ↗</a></div>}
-          {r && <div>Settle: Pyth print {r.s} published {new Date(r.pt * 1000).toISOString().slice(11, 19)} UTC (close {new Date(r.end * 1000).toISOString().slice(11, 19)}){r.stale ? ' · late print' : ''} → {r.w?.toUpperCase()} · <a href={txUrl(r.sig)} target="_blank" rel="noreferrer">tx ↗</a></div>}
-          {!o && !r && <div className="muted">No audit memo found.</div>}
-          <div className="muted">Feed {short(r?.feed || o?.feed || '')} · id {short(r?.fid || o?.fid || '')}</div>
-        </div>
-      )}
+      {seg.length > 0 && <div className="mtabs">{TABS.map(([p, l, ic]) => <div key={p} className={active === p ? 'on' : ''} onClick={() => go(p)}><Ico n={ic} s={18} />{l.replace('My ', '')}</div>)}</div>}
+      {banner}
+    </>
+  )
+  return (
+    <div className="page">
+      <div className="nav">
+        {brand}
+        <div className="navlinks">{TABS.map(([p, l]) => <a key={p} className={active === p ? 'on' : ''} style={{ cursor: 'pointer' }} onClick={() => go(p)}>{l}</a>)}</div>
+        <div className="row gap8"><span className="chip panel2"><span className="dot" />Devnet</span><Bal /><Wallet /></div>
+      </div>
+      {screen}
+      {banner}
     </div>
   )
 }
 
 export function mount(el: HTMLElement) {
-  createRoot(el).render(<StrictMode><App /></StrictMode>)
+  createRoot(el).render(<StrictMode><AppProvider><Shell /></AppProvider></StrictMode>)
 }
