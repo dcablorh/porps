@@ -122,22 +122,25 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
 
   // Discoverability: long-press tooltips, the first-run tour and the per-mode help sheet.
   const [tip, setTip] = useState<TipState | null>(null)
-  const tipTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Each new tip is a new object, so the effect restarts the 3.6s hide timer on every show.
+  useEffect(() => {
+    if (!tip) return
+    const t = setTimeout(() => setTip(null), 3600)
+    return () => clearTimeout(t)
+  }, [tip])
   const showTip = (id: ControlId, x: number, y: number) => {
     hDetent()
     setTip({ text: CONTROL_TIPS[id], x, y })
-    if (tipTimer.current) clearTimeout(tipTimer.current)
-    tipTimer.current = setTimeout(() => setTip(null), 3600)
   }
   const [help, setHelp] = useState(false)
   const [tourSeen, setTourSeen] = useTourSeen()
+  // The first-run tour starts on its own until it is finished or skipped; no effect needed to start it.
   const [tourStep, setTourStep] = useState<number | null>(null)
-  useEffect(() => {
-    if (tourSeen === false && tourStep === null) setTourStep(0)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tourSeen])
+  const [tourClosed, setTourClosed] = useState(false)
+  const activeTourStep = tourStep ?? (tourSeen === false && !tourClosed ? 0 : null)
   const endTour = () => {
     setTourStep(null)
+    setTourClosed(true)
     setTourSeen(true)
   }
 
@@ -340,7 +343,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
         </Animated.View>
       </TiltProvider>
       <ControlTip tip={tip} W={g.W} H={g.H} />
-      {tourStep !== null ? <CoachTour g={g} step={tourStep} onSkip={endTour} onNext={() => (tourStep + 1 >= TOUR_STEPS.length ? endTour() : setTourStep(tourStep + 1))} /> : null}
+      {activeTourStep !== null ? <CoachTour g={g} step={activeTourStep} onSkip={endTour} onNext={() => (activeTourStep + 1 >= TOUR_STEPS.length ? endTour() : setTourStep(activeTourStep + 1))} /> : null}
 
       <ConsoleMenu visible={menu} onClose={() => setMenu(false)} />
       <HelpSheet

@@ -16,17 +16,18 @@ function toBase64(bytes: Uint8Array) {
 
 export function usePlayerWallet() {
   const mw = useMobileWallet()
+  const mwAccount = mw.account
   const session = useSession()
   const active = session.status === 'active' ? session.record : null
   const account = useMemo(() => {
-    if (!active) return mw.account
+    if (!active) return mwAccount
     return {
-      ...(mw.account ?? {}),
+      ...(mwAccount ?? {}),
       address: active.address,
       addressBase64: toBase64(new Uint8Array(getAddressEncoder().encode(active.address))),
       label: 'SESSION',
-    } as NonNullable<typeof mw.account>
-  }, [active, mw.account])
+    } as NonNullable<typeof mwAccount>
+  }, [active, mwAccount])
   return { ...mw, account, mainAccount: mw.account, session: active }
 }
 

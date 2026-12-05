@@ -213,9 +213,9 @@ export function SessionLayer() {
       offered.current = key
       setOpen(true)
     }
-    if (s.status === 'active' || s.status === 'ending') setOpen(false)
   }, [s.loaded, s.status, account])
-  if (!open) return null
+  // Hidden while a session is live, without an effect; reopening later sets `open` again.
+  if (!open || s.status === 'active' || s.status === 'ending') return null
   return (
     <Modal transparent animationType="slide" visible onRequestClose={() => setOpen(false)}>
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,28,28,0.55)' }}>
