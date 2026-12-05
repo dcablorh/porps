@@ -27,6 +27,8 @@ export const clock = (secs: number) => {
 }
 export const short = (s: string, n = 6) => `${s.slice(0, n)}…${s.slice(-4)}`
 export const tf = (h: string) => (h === '1h' ? '1H' : '15M')
+/** Human round id, e.g. BTC-15M-1430 (asset, horizon, open time UTC). */
+export const roundId = (x: { asset: { symbol: string }; horizon: string; startTs: number }) => `${x.asset.symbol}-${tf(x.horizon)}-${hm(x.startTs).replace(':', '')}`
 export const horizonSecs = (h: string) => (h === '1h' ? 3600 : 900)
 
 /* ---------- shared parts (from the design's parts.js) ---------- */

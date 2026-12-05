@@ -83,5 +83,10 @@
   --press-edge-key: 4px; /* PRESS_EDGE */
 
   /* layout */
+  /* NEW (multi-asset): original house tints for coin glyphs, not official brand colours */
+  --asset-sol: #c084fc;
+  --asset-btc: #ffd23a;
+  --asset-eth: #8ea0ff;
+
   --page-max: 1180px;  /* porps-web-home max-w-[1180px] */
 }

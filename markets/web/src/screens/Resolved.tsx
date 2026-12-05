@@ -4,7 +4,7 @@ import { fetchAudit, type AuditRecord, type PorpsMarket } from '../lib/markets'
 import { BUILDER, PM_AMM_PROGRAM_ID, RESOLVER_AUTHORITY, RESOLVER_ID, addrUrl, txUrl } from '../lib/config'
 import { fetchResolverAudit, type ResolverAudit } from '../lib/resolver'
 import { resolvedRounds, awaitingRounds } from '../lib/derive'
-import { AddrLink, AssetIcon, AssetTabs, day, Foot, hms, Ico, Link, num, RoundChart, short, TF, tf, windowText } from '../ui'
+import { AddrLink, AssetIcon, AssetTabs, day, Foot, hms, Ico, Link, num, RoundChart, short, TF, tf, windowText, roundId } from '../ui'
 import { ResolvedRow, useAssetFilter } from './Markets'
 import { usePositions } from './Positions'
 import { go } from '../router'
@@ -90,7 +90,7 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
         <div className="col gap10">
           <div className="row gap8"><AssetIcon a={a} size={22} /><TF h={x.horizon} /><span className="pill neutral">Resolved</span>{m ? null : <span className="pill neutral num">{short(pda, 4)}</span>}</div>
           <div className="disp" style={{ fontSize: m ? 28 : 40, lineHeight: 1 }}>{a.symbol} up or down</div>
-          <div className="mono dim num" style={{ fontSize: m ? 12 : 14, letterSpacing: '.04em' }}>{day(x.endTs)} · {windowText(x)}</div>
+          <div className="mono dim num" style={{ fontSize: m ? 12 : 14, letterSpacing: '.04em' }}>{day(x.endTs)} · {windowText(x)} · ROUND {roundId(x)}</div>
         </div>
         {m ? null : verdict}
       </div>
