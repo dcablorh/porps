@@ -28,6 +28,10 @@ export interface Trade { sig: string; ts: number; trader: string; market: string
 const trades = new Map<string, Trade>()
 const skipped = new Set<string>()
 const newest = new Map<string, string>()
+/** Signatures that include the builder wallet (the keeper's own transactions), and the cursor to fetch only newer ones. */
+const keeperSet = new Set<string>()
+let newestKeeper: string | undefined
+let keeperHead: string | undefined
 let cached: { at: number; body: unknown } | null = null
 
 const yesMintCache = new Map<string, string>()
@@ -58,8 +62,12 @@ function parseTrade(sig: string, tx: ParsedTransactionWithMeta | null): Trade | 
   if (!vault?.owner) return null
   const market = vault.owner
   const t = delta(trader)
-  const outcome = post.find((x) => x.owner === trader && x.mint !== MUSDC)
-  const side = outcome?.mint === yesMint(market) ? 'up' : 'down'
+  // the outcome token that moved (a trader may hold an empty account for the other side)
+  const moved = post.filter((x) => x.owner === trader && x.mint !== MUSDC).map((x) => {
+    const was = pre.find((y) => y.accountIndex === x.accountIndex)
+    return { mint: x.mint, d: Math.abs(Number(x.uiTokenAmount.uiAmount || 0) - Number(was?.uiTokenAmount.uiAmount || 0)) }
+  }).sort((a, b) => b.d - a.d)[0]
+  const side = moved?.mint === yesMint(market) ? 'up' : 'down'
   const kind = t < 0 ? 'buy' : 'sell'
   const usdc = kind === 'buy' ? -t : t + fee
   return { sig, ts: tx.blockTime || 0, trader, market, side, kind, usdc: Math.round(usdc * 1e6) / 1e6, fee: Math.round(fee * 1e6) / 1e6 }
@@ -79,8 +87,22 @@ async function sync(conn: Connection) {
       before = batch.at(-1)!.signature
     }
   }
+  // The keeper's own transactions (opens, deposits, withdrawals, resolves, claims) touch its mUSDC account too, but they all
+  // include the builder wallet, so its signature list tells us what to skip without parsing hundreds of transactions.
+  const keeperSigs = new Set<string>()
+  {
+    let before: string | undefined
+    for (let page = 0; page < 10; page++) {
+      const batch = await conn.getSignaturesForAddress(new PublicKey(BUILDER), { before, until: newestKeeper, limit: 1000 })
+      if (page === 0 && batch[0]) keeperHead = batch[0].signature
+      batch.forEach((b) => keeperSet.add(b.signature))
+      if (batch.length < 1000 || (batch.at(-1)?.blockTime || 0) < SINCE) break
+      before = batch.at(-1)!.signature
+    }
+    keeperSet.forEach((x) => keeperSigs.add(x))
+  }
   // Keeper opens and resolves carry a Porps memo and are never trades.
-  const todo = sigs.filter((s) => !s.err && !(s.memo && s.memo.includes('"p":"porps"')) && (s.blockTime || 0) >= SINCE && !trades.has(s.signature) && !skipped.has(s.signature)).map((s) => s.signature)
+  const todo = sigs.filter((s) => !s.err && !keeperSigs.has(s.signature) && !(s.memo && s.memo.includes('"p":"porps"')) && (s.blockTime || 0) >= SINCE && !trades.has(s.signature) && !skipped.has(s.signature)).map((s) => s.signature)
   // The public devnet RPC rate-limits parsed-transaction batches, so go in small chunks with backoff
   // and keep whatever is parsed; the next call continues from there.
   let complete = true
@@ -100,6 +122,7 @@ async function sync(conn: Connection) {
   }
   if (!complete) return false
   for (const [ata, sig] of heads) newest.set(ata, sig)
+  if (keeperHead) newestKeeper = keeperHead
   return true
 }
 
