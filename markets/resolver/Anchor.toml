@@ -1,0 +1,20 @@
+[toolchain]
+package_manager = "npm"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+porps_resolver = "7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s"
+
+[programs.localnet]
+porps_resolver = "7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s"
+
+[provider]
+# Devnet only. The deployer keypair lives outside the repo.
+cluster = "devnet"
+wallet = "~/.config/solana/porps-devnet.json"
+
+[scripts]
+test = "npx tsx --test tests/*.test.ts"

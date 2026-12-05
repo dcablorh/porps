@@ -1,0 +1,30 @@
+{
+  "name": "@porps/resolver",
+  "version": "1.0.0",
+  "description": "Porps Pyth resolver: Anchor program + TS client",
+  "main": "client/index.ts",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "typecheck": "tsc -p .",
+    "build": "cargo build-sbf --manifest-path programs/porps_resolver/Cargo.toml",
+    "fixtures": "bash scripts/fetch-fixtures.sh",
+    "deploy:devnet": "bash scripts/deploy-devnet.sh",
+    "e2e:devnet": "tsx scripts/e2e-devnet.ts"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@pythnetwork/hermes-client": "^3.1.0",
+    "@pythnetwork/pyth-solana-receiver": "^0.17.0",
+    "@solana/web3.js": "^1.99.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "litesvm": "^0.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}
