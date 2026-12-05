@@ -12,6 +12,7 @@ export interface OpenRecord {
   p: 'porps'
   v: 1
   t: 'open'
+  a?: string // asset symbol (absent = SOL, for the first markets)
   m: string // market PDA
   h: string // horizon label
   feed: string // Pyth PriceUpdateV2 account
@@ -19,20 +20,23 @@ export interface OpenRecord {
   px: string // raw Pyth price
   ex: number // exponent
   pt: number // publish time of the print used
-  k: string // strike, USD with 4 decimals (YES wins if the settle print is >= k)
+  c?: string // raw Pyth confidence (same exponent)
+  k: string // strike in USD at the asset's decimals (YES wins if the settle print is >= k)
   end: number // market end unix ts
 }
 export interface ResolveRecord {
   p: 'porps'
   v: 1
   t: 'resolve'
+  a?: string
   m: string
   feed: string
   fid: string
   px: string
   ex: number
   pt: number
-  s: string // settle price, USD with 4 decimals
+  c?: string
+  s: string // settle price in USD at the asset's decimals
   k: string
   end: number
   w: 'yes' | 'no'

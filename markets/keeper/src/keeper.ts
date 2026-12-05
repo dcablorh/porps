@@ -3,11 +3,11 @@ import { AnchorProvider, BN, Wallet } from '@anchor-lang/core'
 import { getAssociatedTokenAddressSync } from '@solana/spl-token'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
-  ENABLE_15M_MIN_SOL, FAUCET_URL, HORIZONS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS, MIN_SOL_TO_CREATE,
-  MUSDC_MINT, PM_AMM_PROGRAM_ID, PYTH_SOL_USD_ACCOUNT, PYTH_SOL_USD_FEED_ID, RESOLVE_GRACE_SECS, RPC_URL,
-  type Horizon,
+  ALL_ASSETS, ASSETS, ENABLE_15M_MIN_SOL, FAUCET_URL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
+  MIN_SOL_TO_CREATE, MUSDC_MINT, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL,
+  type Asset, type Horizon,
 } from './config'
-import { formatE4, readSolUsd, toE4, type PythPrint } from './pyth'
+import { formatFixed, readPrints, toFixedDp, type PythPrint } from './pyth'
 import { memoIx, type OpenRecord, type ResolveRecord } from './audit'
 
 const MARKET_SIZE = 443
@@ -20,15 +20,16 @@ export const log = (...a: unknown[]) => console.log(new Date().toISOString(), ..
  * Deterministic market id per (horizon, window end): the box keeper and the serverless keeper can
  * both try to open a window, and only the first create lands (the PDA already exists for the second).
  */
-export function marketIdFor(h: Horizon, endTs: number) {
-  return 1_000_000_000_000 + Math.floor(endTs / 60) * 10 + (h.label === '1h' ? 2 : 1)
+export function marketIdFor(a: Asset, h: Horizon, endTs: number) {
+  const ai = ALL_ASSETS.findIndex((x) => x.symbol === a.symbol)
+  return 1_000_000_000_000 + Math.floor(endTs / 60) * 100 + ai * 10 + (h.label === '1h' ? 2 : 1)
 }
 
 /** Market name, at most 64 bytes: "SOL ≥ $142.3150 · Dec 05 09:15 UTC · 15m". */
-export function marketName(strikeE4: bigint, endTs: number, h: Horizon) {
+export function marketName(a: Asset, strike: bigint, endTs: number, h: Horizon) {
   const d = new Date(endTs * 1000)
   const when = `${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`
-  const name = `SOL ≥ $${formatE4(strikeE4)} · ${when} · ${h.label}`
+  const name = `${a.symbol} ≥ $${formatFixed(strike, a.dp)} · ${when} · ${h.label}`
   if (Buffer.byteLength(name) > 64) throw new Error(`market name too long: ${name}`)
   return name
 }
@@ -36,15 +37,16 @@ export function marketName(strikeE4: bigint, endTs: number, h: Horizon) {
 export const nameOf = (m: MarketAccount) => new TextDecoder().decode(Uint8Array.from(m.name as number[])).replace(/\0+$/, '')
 
 /** Parse a Porps market name back into strike and horizon. Returns null for other markets. */
-export function parseName(name: string): { strike: string; horizon: string } | null {
-  const r = /^SOL ≥ \$(\d+\.\d{4}) · .+ · (\w+)$/.exec(name)
-  return r ? { strike: r[1], horizon: r[2] } : null
+export function parseName(name: string): { asset: Asset; strike: string; horizon: string } | null {
+  const r = /^([A-Z]+) ≥ \$(\d+\.\d+) · .+ · (\w+)$/.exec(name)
+  const asset = r && ALL_ASSETS.find((a) => a.symbol === r[1])
+  if (!r || !asset || r[2].split('.')[1].length !== asset.dp) return null
+  return { asset, strike: r[2], horizon: r[3] }
 }
 
-/** YES wins iff the settle print is >= the strike (both compared at 4 decimals). */
-export function winner(settleE4: bigint, strike: string): 'yes' | 'no' {
-  const strikeE4 = BigInt(strike.replace('.', ''))
-  return settleE4 >= strikeE4 ? 'yes' : 'no'
+/** UP (YES) wins iff the settle print is at or above the strike, both at the asset's decimals. */
+export function winner(settle: bigint, strike: string): 'yes' | 'no' {
+  return settle >= BigInt(strike.replace('.', '')) ? 'yes' : 'no'
 }
 
 export interface Ledger {
@@ -104,15 +106,15 @@ export class Keeper {
   }
 
   /** Create the market for window [start, start + h) with strike = the current Pyth print. */
-  async createMarket(h: Horizon, endTs: number, print: PythPrint) {
-    const strikeE4 = toE4(print.price, print.exponent)
-    const name = marketName(strikeE4, endTs, h)
-    const marketId = marketIdFor(h, endTs)
+  async createMarket(a: Asset, h: Horizon, endTs: number, print: PythPrint) {
+    const strike = toFixedDp(print.price, print.exponent, a.dp)
+    const name = marketName(a, strike, endTs, h)
+    const marketId = marketIdFor(a, h, endTs)
     const market = this.client.marketPda(marketId)
     const record: OpenRecord = {
-      p: 'porps', v: 1, t: 'open', m: market.toBase58(), h: h.label,
-      feed: PYTH_SOL_USD_ACCOUNT.toBase58(), fid: PYTH_SOL_USD_FEED_ID,
-      px: print.price.toString(), ex: print.exponent, pt: print.publishTime, k: formatE4(strikeE4), end: endTs,
+      p: 'porps', v: 1, t: 'open', a: a.symbol, m: market.toBase58(), h: h.label,
+      feed: a.account.toBase58(), fid: a.feedId,
+      px: print.price.toString(), ex: print.exponent, pt: print.publishTime, c: print.conf.toString(), k: formatFixed(strike, a.dp), end: endTs,
     }
     const ixs = [
       ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
@@ -123,7 +125,7 @@ export class Keeper {
     const sig = await this.send(ixs)
     this.ledger.markets[market.toBase58()] = { horizon: h.label, end: endTs, strike: record.k, open: sig }
     this.save()
-    log(`created ${h.label} ${name} market=${market.toBase58()} sig=${sig}`)
+    log(`created ${a.symbol} ${h.label} ${name} market=${market.toBase58()} sig=${sig}`)
     return { market, sig }
   }
 
@@ -143,13 +145,14 @@ export class Keeper {
     const parsed = parseName(nameOf(m))
     if (!parsed) return
     await this.withdrawBeforeResolve(pda)
-    const settleE4 = toE4(print.price, print.exponent)
-    const w = winner(settleE4, parsed.strike)
+    const a = parsed.asset
+    const settle = toFixedDp(print.price, print.exponent, a.dp)
+    const w = winner(settle, parsed.strike)
     const record: ResolveRecord = {
-      p: 'porps', v: 1, t: 'resolve', m: pda.toBase58(),
-      feed: PYTH_SOL_USD_ACCOUNT.toBase58(), fid: PYTH_SOL_USD_FEED_ID,
-      px: print.price.toString(), ex: print.exponent, pt: print.publishTime,
-      s: formatE4(settleE4), k: parsed.strike, end: m.endTs.toNumber(), w,
+      p: 'porps', v: 1, t: 'resolve', a: a.symbol, m: pda.toBase58(),
+      feed: a.account.toBase58(), fid: a.feedId,
+      px: print.price.toString(), ex: print.exponent, pt: print.publishTime, c: print.conf.toString(),
+      s: formatFixed(settle, a.dp), k: parsed.strike, end: m.endTs.toNumber(), w,
       ...(stale ? { stale: true as const } : {}),
     }
     const sig = await this.send([
@@ -183,13 +186,15 @@ export class Keeper {
 
   async tick() {
     const t = now()
-    const [markets, print] = await Promise.all([this.ownMarkets(), readSolUsd(this.conn)])
-    const porps = markets.filter((x) => parseName(nameOf(x.m)))
+    const [markets, prints] = await Promise.all([this.ownMarkets(), readPrints(this.conn, ALL_ASSETS)])
+    const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
 
-    // 1. resolve expired markets
-    for (const { pda, m } of porps) {
+    // 1. settle expired markets on the first print at or after close (or the latest one after the grace window)
+    for (const { pda, m, p } of porps) {
       const end = m.endTs.toNumber()
       if (m.resolved || end > t) continue
+      const print = prints.get(p!.asset.symbol)
+      if (!print) continue
       if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
       else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
     }
@@ -198,19 +203,23 @@ export class Keeper {
       if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
       await this.recover(pda, m).catch((err) => log('recover failed', pda.toBase58(), short(err)))
     }
-    // 3. open the current window for each horizon if it is missing
-    if (t - print.publishTime > 120) { log(`pyth print is ${t - print.publishTime}s old, not opening markets`); return }
-    const { sol } = await this.balances()
+    // 3. open the current window for each asset and horizon if it is missing
+    let { sol } = await this.balances()
     for (const h of HORIZONS) {
       if (h.secs < 3600 && sol < ENABLE_15M_MIN_SOL) continue
       const end = Math.floor(t / h.secs) * h.secs + h.secs
       const remaining = end - t
       if (remaining < Math.max(MIN_DURATION_SECS, Math.min(MIN_CREATE_REMAINING_SECS, h.secs - 60))) continue
-      const exists = porps.some(({ m }) => m.endTs.toNumber() === end && parseName(nameOf(m))?.horizon === h.label)
-      if (exists) continue
-      if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${h.label}`); continue }
-      await this.topUpUsdc(h.liquidity + 10)
-      await this.createMarket(h, end, print).catch((err) => log('create failed', h.label, short(err)))
+      for (const a of ASSETS) {
+        const print = prints.get(a.symbol)
+        if (!print || t - print.publishTime > MAX_OPEN_PRINT_AGE_SECS) { log(`${a.symbol} print is stale, not opening ${h.label}`); continue }
+        const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol)
+        if (exists) continue
+        if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label}`); continue }
+        await this.topUpUsdc(h.liquidity + 10)
+        await this.createMarket(a, h, end, print).catch((err) => log('create failed', a.symbol, h.label, short(err)))
+        sol -= 0.03
+      }
     }
   }
 }

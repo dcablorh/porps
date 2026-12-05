@@ -1,6 +1,6 @@
 // GENERATED from markets/keeper/src/pyth.ts by scripts/sync-keeper.sh. Edit the original.
 import type { Connection } from '@solana/web3.js'
-import { PYTH_SOL_USD_ACCOUNT } from './config.js'
+import type { Asset } from './config.js'
 
 export interface PythPrint {
   feedIdHex: string
@@ -28,21 +28,29 @@ export function decodePriceUpdateV2(data: Buffer): PythPrint {
   }
 }
 
-export async function readSolUsd(conn: Connection): Promise<PythPrint> {
-  const info = await conn.getAccountInfo(PYTH_SOL_USD_ACCOUNT, 'confirmed')
-  if (!info) throw new Error('Pyth SOL/USD account not found')
-  return decodePriceUpdateV2(info.data)
+/** Latest print for each asset, in one RPC call. Throws if a feed id does not match. */
+export async function readPrints(conn: Connection, assets: Asset[]): Promise<Map<string, PythPrint>> {
+  const infos = await conn.getMultipleAccountsInfo(assets.map((a) => a.account), 'confirmed')
+  const out = new Map<string, PythPrint>()
+  assets.forEach((a, i) => {
+    const info = infos[i]
+    if (!info) return
+    const p = decodePriceUpdateV2(info.data)
+    if (p.feedIdHex !== a.feedId) throw new Error(`${a.symbol}: feed id mismatch`)
+    out.set(a.symbol, p)
+  })
+  return out
 }
 
-/** Price as a fixed 4-decimal integer (USD * 1e4), rounded half up. */
-export function toE4(price: bigint, exponent: number): bigint {
-  const shift = -exponent - 4
+/** Price as a fixed-point integer with `dp` decimals (USD * 10^dp), rounded half up. */
+export function toFixedDp(price: bigint, exponent: number, dp: number): bigint {
+  const shift = -exponent - dp
   if (shift <= 0) return price * 10n ** BigInt(-shift)
   const d = 10n ** BigInt(shift)
   return (price + d / 2n) / d
 }
 
-export const formatE4 = (e4: bigint) => {
-  const s = e4.toString().padStart(5, '0')
-  return `${s.slice(0, -4)}.${s.slice(-4)}`
+export const formatFixed = (v: bigint, dp: number) => {
+  const s = v.toString().padStart(dp + 1, '0')
+  return `${s.slice(0, -dp)}.${s.slice(-dp)}`
 }
