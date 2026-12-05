@@ -134,16 +134,20 @@ export class Keeper {
       px: print.price.toString(), ex: print.exponent, pt: print.publishTime, c: print.conf.toString(), k: formatFixed(strike, a.dp), end: endTs,
     }
     if (viaResolver) record.r = R.RESOLVER_PROGRAM_ID.toBase58()
-    const ixs = [
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
-      viaResolver
-        // strike is read on chain from the same push account; the name and memo carry it at the asset's decimals
-        ? R.createMarketIx({ admin: this.me, marketId, endTs, horizonSecs: h.secs, name, feedId: a.feedId, priceUpdate: a.account, initialPriceBps: 5000 })
-        : await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000 }),
-      await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(h.liquidity * 1_000_000) }),
-      memoIx(record, this.me),
-    ]
-    const sig = await this.send(ixs)
+    const deposit = await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(h.liquidity * 1_000_000) })
+    const cu = () => ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 })
+    let sig: string
+    if (viaResolver) {
+      // create_market (strike read on chain from the same push account) carries ~20 accounts, so one tx
+      // with the deposit and memo exceeds 1232 bytes; the deposit and audit memo go in a second tx.
+      // Both touch the market account, so readers still find the memo by the market's signatures.
+      // a previous attempt may have created the market but failed to fund it: skip straight to the deposit
+      const create = (await this.conn.getAccountInfo(market, 'confirmed')) ? 'exists' : await this.send([cu(), R.createMarketIx({ admin: this.me, marketId, endTs, horizonSecs: h.secs, name, feedId: a.feedId, priceUpdate: a.account, initialPriceBps: 5000 })])
+      log(`resolver create_market ${market.toBase58()} sig=${create}`)
+      sig = await this.send([cu(), deposit, memoIx(record, this.me)])
+    } else {
+      sig = await this.send([cu(), await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000 }), deposit, memoIx(record, this.me)])
+    }
     this.ledger.markets[market.toBase58()] = { horizon: h.label, end: endTs, strike: record.k, open: sig }
     this.save()
     log(`created ${a.symbol} ${h.label} ${name}${viaResolver ? ' via porps_resolver' : ''} market=${market.toBase58()} sig=${sig}`)
@@ -216,7 +220,8 @@ export class Keeper {
       r: R.RESOLVER_PROGRAM_ID.toBase58(), audit: R.auditPda(pda).toBase58(),
     }
     const sig = await this.send([
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 }),
+      // the audit memo alone costs ~150-250k CU (long, non-ASCII); resolve + CPI ~45k
+      ComputeBudgetProgram.setComputeUnitLimit({ units: 600_000 }),
       R.resolveIx(this.me, pda, a.account),
       memoIx(record, this.me),
     ])
