@@ -13,39 +13,51 @@ Devnet only, play money only. **mUSDC has no cash value and cannot be bought or 
 | Porps keeper wallet (creates and resolves every market) | [`AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet) |
 | Pyth push feeds (devnet) | SOL/USD [`7UVimf…jLiE`](https://explorer.solana.com/address/7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE?cluster=devnet) · BTC/USD [`4cSM2e…PSPo`](https://explorer.solana.com/address/4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo?cluster=devnet) · ETH/USD [`42amVS…FX6XC`](https://explorer.solana.com/address/42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC?cluster=devnet) |
 | Mock USDC mint | [`3WQ8hC…MEWZ`](https://explorer.solana.com/address/3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ?cluster=devnet) |
+| porps_resolver (devnet) | [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) |
 
 ## What's new in this hackathon (Dec 1 to 8)
 
-Everything under [`markets/`](markets) was built during the Solana Perps & Prediction Markets hackathon. The handheld console further down this README is the earlier Porps build (Nov 27 to Dec 4) and is kept as it was, apart from the rename.
+This entry is **Porps Markets**, a new product in this repo. It is not a reskin of the earlier console.
 
-| | Earlier console build | New: Porps markets |
+**Already submitted (Dev3pack, November 2026).** The handheld Porps / SOLGO console (Android APK, Mobile Wallet Adapter session play, house-treasury program [`FuFawPY3…`](https://explorer.solana.com/address/FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E?cluster=devnet), Byte arena API) was submitted to the Dev3pack Global Hackathon on 29 November 2026. That build stays in this repository and is described in the second half of this README. It is not the product we are entering in the Solana Perps & Prediction Markets hackathon.
+
+**New in this hackathon.** Everything under [`markets/`](markets). Git log on that path starts on 5 December 2026 with commit `59ae762` ("rolling SOL up/down market keeper on pm-AMM with a Pyth resolver and memo audit records"). Work from 1 to 4 December in this repo is the earlier console site and device art, not the markets app.
+
+| | Earlier console (Dev3pack, Nov) | New: Porps Markets (this hackathon) |
 | --- | --- | --- |
 | Market type | Single-player up/down bets of 30s to 5m against a house treasury | Shared binary markets per asset and window, priced by a pm-AMM pool that anyone trades against |
-| Assets | SOL | SOL, BTC, ETH (config-driven; only Pyth devnet feeds verified fresh are listed) |
+| Assets | SOL | SOL, BTC, ETH (config-driven; only Pyth devnet feeds verified fresh are listed; BNB and XRP chips stay hidden) |
 | Rounds | Per bet | Rolling 1 hour rounds, plus 15 minute rounds when the keeper wallet holds more than 2 SOL |
 | Pricing | Fixed 1.90× cap | Live odds from the pool, 2% fee on the mUSDC leg, price impact shown before you confirm |
-| Wallet | Mobile Wallet Adapter on Android | Burner wallet in the browser, auto-funded with 1,000 mUSDC from the pm-AMM faucet and a small devnet SOL drip for fees |
-| Settlement | Anchor program reads Pyth | Keeper resolves from Pyth with an audit memo in the same transaction; receipt screen re-checks it |
-| Traction | None | Users, trades, volume and fees per asset, read from chain |
+| Wallet | Mobile Wallet Adapter on Android | Burner wallet in the browser, auto-funded with 1,000 mUSDC from the pm-AMM faucet and a small, capped devnet SOL drip for fees |
+| Settlement | Anchor program reads Pyth | SOL and BTC rounds are opened and settled through [`porps_resolver`](markets/resolver) (`7JpuEK24…`). A PDA is the market authority. Resolve is permissionless and writes an Audit PDA. The receipt re-checks it. ETH rounds still use the keeper-authority path with a memo audit, because the ETH feed has been seen stale. |
+| Traction | None | Users, trades, volume and fees, read from chain. Team test wallets are left out. |
 
-Code: [`markets/keeper`](markets/keeper) (market opener and resolver), [`markets/web`](markets/web) (app, gas drip, stats and keeper API), [`markets/resolver`](markets/resolver) (Anchor program that puts a PDA in charge of resolution, in progress), [`markets/docs/why-pm-amm.md`](markets/docs/why-pm-amm.md).
+What landed on 5 December, from the `feat/markets` git log:
+
+- Rolling keeper and the first web app: shared Up/Down markets, burner wallets, live odds, a pre-close trading halt, positions and claims, and a memo audit (`59ae762`, `8bbaeb2`).
+- On-chain traction at `/api/stats` and `/stats` (`fa740cd`, `e976916`, `7a67acb`, `42c3caf`).
+- SOL, BTC and ETH on verified fresh Pyth feeds (`c136a4b`).
+- The six Designer screens wired to live devnet data (`9a45cd9`, `93c10dc`).
+- `porps_resolver` (Anchor program and TypeScript client), then keeper and web integration (`8e01327`, `78c5ef5`, `8f7a48d`, `83b2de1`). The program is live on devnet at `7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`, with the keeper as admin and SOL and BTC allowlisted.
+- Gas drip caps: one drip per wallet and per IP per 24 hours, plus hourly and daily caps (`609c979`).
+- Rename from SOLGO to Porps (`f8fc8bf`). Program IDs and the Android package of the earlier console were kept.
+
+Code: [`markets/keeper`](markets/keeper), [`markets/web`](markets/web), [`markets/resolver`](markets/resolver), [`markets/docs/why-pm-amm.md`](markets/docs/why-pm-amm.md).
 
 ## How a round works
 
-1. **Open.** On every hour (and every 15 minutes when enabled), the keeper reads the Pyth print for each asset, rejects prints older than 3 minutes, and opens a pm-AMM market named like `BTC ≥ $91234.56 · Dec 05 10:00 UTC · 1h`. The strike is that Pyth price. It seeds 200 mUSDC of liquidity (100 for 15 minute rounds) at 50/50 and writes an SPL Memo audit record in the same transaction. Market ids are derived from the window, so a second keeper cannot open a duplicate.
+1. **Open.** On every hour (and every 15 minutes when enabled), the keeper reads the Pyth print for each asset, rejects prints older than 3 minutes, and opens a pm-AMM market named like `BTC ≥ $91234.56 · Dec 05 10:00 UTC · 1h`. The strike is that Pyth price. It seeds 200 mUSDC of liquidity (100 for 15 minute rounds) at 50/50. Market ids are derived from the window, so a second keeper cannot open a duplicate. For SOL and BTC, the open goes through `porps_resolver`, which reads the strike on chain and makes the authority PDA the market authority. For ETH, the keeper is the authority and writes an SPL Memo audit record with the create transaction.
 2. **Trade.** Players buy UP or DOWN shares with mUSDC. A winning share pays 1.00 mUSDC. Trading halts 60 seconds before close. The next round is shown as **Up next** but cannot be traded until it opens.
-3. **Settle.** After close, the keeper takes the first Pyth print published at or after close. If no print arrives within 10 minutes, it uses the latest print and marks the record late. **Up wins if the settle price is at or above the strike**, otherwise Down wins. The keeper withdraws its liquidity, then calls `resolveMarket` with a second memo holding the feed account, feed ID, raw price, exponent, confidence and publish time.
+3. **Settle.** After close, settlement uses a Pyth print published at or after close. **Up wins if the settle price is at or above the strike**, otherwise Down wins. The keeper withdraws its liquidity first. For SOL and BTC, anyone can then call `porps_resolver`'s permissionless `resolve`, which checks the print on chain and writes an Audit PDA. For ETH, and if the resolver path is not available, the keeper calls `resolveMarket` with a memo holding the feed account, feed ID, raw price, exponent, confidence and publish time. If no print arrives within 10 minutes on that fallback path, it uses the latest print and marks the record late.
 4. **Claim.** Winners claim from **My positions**. Every resolved round has a receipt page.
 
 ## Trust model
 
-pm-AMM resolution is authority-only, and on Porps that authority is the keeper wallet. You trust it to report the Pyth price honestly. To keep that checkable:
+pm-AMM resolution is authority-only. On Porps, that authority depends on how the market was opened.
 
-- the open and resolve records are SPL Memo instructions **inside the same transaction** as the pm-AMM instruction, so they cannot drift from what happened on chain;
-- the receipt screen re-reads them and checks that the feed account and feed ID match the asset, that the settle tx was signed by the keeper and calls pm-AMM, that the print was published at or after close (or flags it late), and that the outcome follows the at-or-above rule and matches the on-chain result;
-- anyone can compare the recorded price with Pyth's public history for that publish time.
-
-The [`markets/resolver`](markets/resolver) program removes the keeper from the trust path by making a PDA the market authority and accepting only a verified Pyth `PriceUpdateV2`. It is not live on these markets yet.
+- **SOL and BTC (resolver path).** The market authority is the `porps_resolver` PDA [`BY3pVhc…R2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet). The keeper cannot pick the outcome. Resolve is permissionless and only accepts a fully verified Pyth `PriceUpdateV2` for the market's feed, inside the settle window, within the confidence cap. The program writes an Audit PDA. The receipt screen re-reads it and checks that the feed matches, that the settle transaction called `porps_resolver`, that the print is in the window, and that the outcome matches the on-chain result.
+- **ETH, and any market opened before the resolver was live.** The authority is the keeper wallet [`AoZNpDaj…TWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet). You trust it to report the Pyth price honestly. Open and resolve records are SPL Memo instructions inside the same transaction as the pm-AMM instruction. The receipt re-reads them and checks the feed, the signer, the publish time (or flags it late), and the at-or-above rule against the on-chain result. Anyone can compare the recorded price with Pyth's public history for that publish time.
 
 ## Run it
 
