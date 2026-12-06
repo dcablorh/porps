@@ -1,54 +1,61 @@
 {
-  "version": 2,
   "skills": {
+    "imagegen-frontend-mobile": {
+      "commit": "beb16b0d0f4dae9a6f5cb04ea41e97b93a54ab8e",
+      "computedHash": "bf3296b937c3fd58c9d1531983bb339ec86d612fe6db7eb5bb48935c838b27d3",
+      "skillPath": "skills/imagegen-frontend-mobile/SKILL.md",
+      "source": "Leonxlnx/imagegen-skills",
+      "sourceType": "github"
+    },
     "integration-privy": {
-      "source": "solana-mobile/solana-mobile-skills",
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
-      "sourceType": "github",
+      "computedHash": "b8096915fb9807c357f56f46d6b4032500a7b916738cc6dcff54ed488b0592c4",
       "skillPath": "skills/integration-privy/SKILL.md",
-      "computedHash": "b8096915fb9807c357f56f46d6b4032500a7b916738cc6dcff54ed488b0592c4"
+      "source": "solana-mobile/solana-mobile-skills",
+      "sourceType": "github"
     },
     "seeker-connect": {
-      "source": "solana-mobile/solana-mobile-skills",
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
-      "sourceType": "github",
+      "computedHash": "256e2fe055781d9c8352443e266d197f9d254f278128baec46dd14c30f1c0fc1",
       "skillPath": "skills/seeker-connect/SKILL.md",
-      "computedHash": "256e2fe055781d9c8352443e266d197f9d254f278128baec46dd14c30f1c0fc1"
+      "source": "solana-mobile/solana-mobile-skills",
+      "sourceType": "github"
     },
     "seeker-domains": {
-      "source": "solana-mobile/solana-mobile-skills",
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
-      "sourceType": "github",
+      "computedHash": "bbd15cf7e4d0b3d5cc1fe10349e141cc5613d410ca152853dded9d53c93e65de",
       "skillPath": "skills/seeker-domains/SKILL.md",
-      "computedHash": "bbd15cf7e4d0b3d5cc1fe10349e141cc5613d410ca152853dded9d53c93e65de"
+      "source": "solana-mobile/solana-mobile-skills",
+      "sourceType": "github"
     },
     "seeker-genesis-token": {
-      "source": "solana-mobile/solana-mobile-skills",
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
-      "sourceType": "github",
+      "computedHash": "77e532f4745c41efa7b15ebb93aba0bcd7cf6175c5528e375d73bae5fe6e83bd",
       "skillPath": "skills/seeker-genesis-token/SKILL.md",
-      "computedHash": "77e532f4745c41efa7b15ebb93aba0bcd7cf6175c5528e375d73bae5fe6e83bd"
+      "source": "solana-mobile/solana-mobile-skills",
+      "sourceType": "github"
     },
     "solana-mobile": {
-      "source": "solana-mobile/solana-mobile-skills",
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
-      "sourceType": "github",
+      "computedHash": "ef5120555dbb80e013e49560e838c18faaa80a06900679055b37dcfa1c11e610",
       "skillPath": "skills/solana-mobile/SKILL.md",
-      "computedHash": "ef5120555dbb80e013e49560e838c18faaa80a06900679055b37dcfa1c11e610"
+      "source": "solana-mobile/solana-mobile-skills",
+      "sourceType": "github"
     },
     "solana-mobile-publishing": {
-      "source": "solana-mobile/solana-mobile-skills",
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
-      "sourceType": "github",
+      "computedHash": "0fb5c8face1ea182bd10ffb1f1aeaedf9f2b65abc836efa243ee1af93f32827f",
       "skillPath": "skills/solana-mobile-publishing/SKILL.md",
-      "computedHash": "0fb5c8face1ea182bd10ffb1f1aeaedf9f2b65abc836efa243ee1af93f32827f"
+      "source": "solana-mobile/solana-mobile-skills",
+      "sourceType": "github"
     },
     "solana-mobile-wallet": {
-      "source": "solana-mobile/solana-mobile-skills",
       "commit": "5e9958b71a0dd54904eeafc429ac176bf574108d",
-      "sourceType": "github",
+      "computedHash": "763f59cafa51f15ca0cb11770ba6d037af13c19f0eeec8dc9f091f9dc1d6084c",
       "skillPath": "skills/solana-mobile-wallet/SKILL.md",
-      "computedHash": "763f59cafa51f15ca0cb11770ba6d037af13c19f0eeec8dc9f091f9dc1d6084c"
+      "source": "solana-mobile/solana-mobile-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
