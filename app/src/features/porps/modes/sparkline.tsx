@@ -9,7 +9,7 @@ export interface SparkLine {
   color: string
 }
 
-/** Night-plate sparkline (react-native-svg) with optional horizontal reference lines (entry / liquidation). */
+/** Sparkline (react-native-svg): Signal Blue line, hairline dotted guides, optional reference lines (entry / band). */
 export function Sparkline({ points, lines = [], width = 330, height = 150 }: { points: number[]; lines?: SparkLine[]; width?: number; height?: number }) {
   const { path, dot, y } = useMemo(() => {
     const vals = [...points, ...lines.map((l) => l.value)].filter((v) => Number.isFinite(v))
@@ -41,11 +41,11 @@ export function Sparkline({ points, lines = [], width = 330, height = 150 }: { p
         {lines.map((l) => (
           <G2 key={l.label} y={y(l.value)} color={l.color} label={l.label} width={width} />
         ))}
-        {path ? <Path d={path} fill="none" stroke={L.green} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" /> : null}
+        {path ? <Path d={path} fill="none" stroke={L.blue} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" /> : null}
         {dot ? (
           <>
-            <Circle cx={dot.x} cy={dot.y} r={9} fill={L.yellow} fillOpacity={0.28} />
-            <Circle cx={dot.x} cy={dot.y} r={4.5} fill={L.yellow} />
+            <Circle cx={dot.x} cy={dot.y} r={8} fill={L.orange} fillOpacity={0.16} />
+            <Circle cx={dot.x} cy={dot.y} r={4} fill={L.orange} />
           </>
         ) : null}
       </Svg>

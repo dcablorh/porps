@@ -1,9 +1,13 @@
-/** Night-plate chart panel for the console screens: header row, big price, sparkline that fills the rest. */
+/**
+ * Price panel for the console screens: header row, pixel price, sparkline that fills the rest.
+ *
+ * Arcade-sketchpad treatment — Paper White card, no outline, no neon floor: the Signal Blue line is the only
+ * decoration, and the live state is a single orange pill.
+ */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Animated, Text, View } from 'react-native'
+import { CARD_SHADOW } from '../../theme/pop-theme'
 import { Sparkline, type SparkLine } from './sparkline'
-import { SynthGrid } from '../../console/console-screens'
-import { glow } from '../../theme/pop-theme'
 import { F, L, R } from './tokens'
 import { Display } from './ui'
 
@@ -37,9 +41,23 @@ export function usePriceRing(value: number | undefined, stamp: number, n = 90) {
   return RING.length === 1 ? [RING[0], RING[0]] : RING.slice()
 }
 
-export function PricePanel({ title, price, points, lines, ribbon, minHeight = 200 }: { title: string; price: string; points: number[]; lines?: SparkLine[]; ribbon?: ReactNode; minHeight?: number }) {
+export function PricePanel({
+  title,
+  price,
+  points,
+  lines,
+  ribbon,
+  minHeight = 200,
+}: {
+  title: string
+  price: string
+  points: number[]
+  lines?: SparkLine[]
+  ribbon?: ReactNode
+  minHeight?: number
+}) {
   const [box, setBox] = useState({ w: 0, h: 0 })
-  // LCD tick: the number swaps instantly, then the digits blink dim → full (≈120ms) so a new price reads as an update.
+  // The number swaps instantly, then the digits blink dim → full (≈120ms) so a new price reads as an update.
   const [blink] = useState(() => new Animated.Value(1))
   const [seen, setSeen] = useState(price)
   if (seen !== price) setSeen(price)
@@ -49,59 +67,109 @@ export function PricePanel({ title, price, points, lines, ribbon, minHeight = 20
     Animated.timing(blink, { toValue: 1, duration: 120, useNativeDriver: true }).start()
   }, [seen, blink])
   return (
-    <View style={{ flex: 1, minHeight, backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, overflow: 'hidden' }}>
-      <View style={{ paddingHorizontal: 12, paddingTop: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+    <View
+      style={{
+        flex: 1,
+        minHeight,
+        backgroundColor: L.panel,
+        borderRadius: R.card,
+        overflow: 'hidden',
+        ...CARD_SHADOW,
+      }}
+    >
+      <View
+        style={{
+          paddingHorizontal: 16,
+          paddingTop: 14,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+        }}
+      >
         <View>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }}>{title}</Text>
-          <Animated.View style={{ opacity: blink }}>
-            <Display size={38} color={L.text} style={glow('rgba(61,255,154,0.55)', 12)}>
+          <Text style={{ fontFamily: F.mono, fontSize: 10, letterSpacing: 1.1, color: L.dim, textTransform: 'uppercase' }}>
+            {title}
+          </Text>
+          <Animated.View style={{ opacity: blink, marginTop: 2 }}>
+            <Display size={40} color={L.text}>
               {price}
             </Display>
           </Animated.View>
         </View>
         {ribbon}
       </View>
-      {/* the synthwave floor sits behind the line */}
-      <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-        <SynthGrid height={Math.round(Math.max(60, box.h * 0.6))} opacity={0.22} fade={L.panel} />
-      </View>
       <View style={{ flex: 1 }} onLayout={(e) => setBox({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
         {box.w > 0 && box.h > 20 ? (
-          <View style={{ margin: -2 }}>
-            <Sparkline points={points} lines={lines} width={box.w + 4} height={box.h + 4} />
-          </View>
+          <Sparkline points={points} lines={lines} width={box.w} height={box.h} />
         ) : null}
       </View>
     </View>
   )
 }
 
+/** Small state ribbon. matcha (= up/gain) is Highlighter Yellow; red is Annotation; ink is the recessed grey. */
 export function Ribbon({ text, tone }: { text: string; tone: 'matcha' | 'red' | 'ink' }) {
-  const bg = tone === 'matcha' ? L.green : tone === 'red' ? L.red : L.panel2
-  const fg = tone === 'ink' ? L.text : L.ink
+  const bg = tone === 'matcha' ? L.yellow : tone === 'red' ? L.red : L.panel2
+  const fg = tone === 'ink' ? L.dim : L.ink
   return (
-    <View style={{ backgroundColor: bg, borderRadius: R.full, borderWidth: 2, borderColor: L.line, paddingHorizontal: 10, paddingVertical: 3, marginTop: 4 }}>
-      <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.8, color: fg }}>{text}</Text>
+    <View
+      style={{
+        backgroundColor: bg,
+        borderRadius: R.full,
+        paddingHorizontal: 10,
+        paddingVertical: 4,
+        marginTop: 4,
+      }}
+    >
+      <Text style={{ fontFamily: F.mono, fontSize: 10, letterSpacing: 0.7, color: fg, textTransform: 'uppercase' }}>
+        {text}
+      </Text>
     </View>
   )
 }
 
-/** Payout strip: the screen's hero slab (brand fill, 2px outline) with the win amount on a sunburst sticker. */
-export function PayoutStrip({ left, leftBig, right, rightBig }: { left: string; leftBig: string; right: string; rightBig: string }) {
+/** Payout strip: stake on the left, the win amount on a Highlighter chip — the only yellow block on the screen. */
+export function PayoutStrip({
+  left,
+  leftBig,
+  right,
+  rightBig,
+}: {
+  left: string
+  leftBig: string
+  right: string
+  rightBig: string
+}) {
   return (
     <View style={{ marginTop: 10 }}>
-      <View style={{ backgroundColor: L.panel, borderRadius: R.md, borderWidth: 1.5, borderColor: 'rgba(61,255,154,0.45)', padding: 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+      <View
+        style={{
+          backgroundColor: L.panel,
+          borderRadius: R.card,
+          padding: 14,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-end',
+          ...CARD_SHADOW,
+        }}
+      >
         <View>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 1, color: L.dim }}>{left}</Text>
+          <Text style={{ fontFamily: F.mono, fontSize: 10, letterSpacing: 1, color: L.dim, textTransform: 'uppercase' }}>
+            {left}
+          </Text>
           <Display size={28} color={L.text}>
             {leftBig}
           </Display>
         </View>
         <View style={{ alignItems: 'flex-end' }}>
-          <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 1, color: L.dim }}>{right}</Text>
-          <Display size={28} color={L.green} style={glow('rgba(61,255,154,0.7)', 14)}>
-            {rightBig}
-          </Display>
+          <Text style={{ fontFamily: F.mono, fontSize: 10, letterSpacing: 1, color: L.dim, textTransform: 'uppercase' }}>
+            {right}
+          </Text>
+          <View style={{ backgroundColor: L.yellow, borderRadius: R.full, paddingHorizontal: 10, marginTop: 3 }}>
+            <Display size={26} color={L.ink}>
+              {rightBig}
+            </Display>
+          </View>
         </View>
       </View>
     </View>
