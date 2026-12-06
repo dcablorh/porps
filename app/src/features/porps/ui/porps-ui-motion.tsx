@@ -43,7 +43,7 @@ export function DigitRoll({ value, className, style }: { value: string; classNam
   )
 }
 
-/** §22 "Right now you'd take": a lime card when winning, ember when losing; the amount always carries its sign. */
+/** "Right now you'd take": Highlighter Yellow while winning, Annotation Red while losing. Amount keeps its sign. */
 export function LiveProjection({
   winning,
   amount,
@@ -58,28 +58,18 @@ export function LiveProjection({
   return (
     <View
       accessibilityLiveRegion="polite"
-      className={`w-full rounded-[28px] border-2 border-lcd-line p-5 ${winning ? 'bg-lcd-green' : 'bg-lcd-red'}`}
+      className={`w-full rounded-[28px] p-5 ${winning ? 'bg-lcd-yellow' : 'bg-lcd-red'}`}
     >
       <View className="flex-row justify-between">
-        <Text
-          className={`font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-ink`}
-        >
-          RIGHT NOW YOU&apos;D TAKE
+        <Text className="font-mono text-[10px] uppercase tracking-[0.08em] text-lcd-ink">
+          Right now you&apos;d take
         </Text>
-        <Text
-          className={`font-mono text-[11px] font-bold text-lcd-ink`}
-          style={tabular}
-        >
+        <Text className="font-display text-[18px] leading-none text-lcd-ink" style={tabular}>
           {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, '0')}
         </Text>
       </View>
-      <DigitRoll
-        value={amount}
-        className="font-display text-[52px] leading-none text-lcd-ink"
-      />
-      <Text className={`font-mono text-[12px] font-bold text-lcd-ink`}>
-        {cushion}
-      </Text>
+      <DigitRoll value={amount} className="font-display text-[56px] leading-none text-lcd-ink" />
+      <Text className="font-body text-[12px] text-lcd-ink opacity-70">{cushion}</Text>
     </View>
   )
 }
@@ -103,30 +93,30 @@ export function InkingBeat({
     a.start()
     return () => a.stop()
   }, [x])
-  const fill = { yellow: 'bg-lcd-yellow', magenta: 'bg-lcd-pink', ink: 'bg-lcd-green' }
+  const fill = { yellow: 'bg-lcd-yellow', magenta: 'bg-lcd-pink', ink: 'bg-lcd-orange' }
   return (
     <View
-      className="w-full rounded-[28px] border-2 border-lcd-line bg-lcd-panel p-5"
+      className="w-full rounded-[28px] bg-lcd-panel p-5"
       accessibilityLiveRegion="polite"
     >
-      <Text className="font-mono text-[11px] font-bold tracking-[0.06em] text-lcd-text">0:00 · PRICE LOCKED</Text>
-      <View className="my-4 h-4 overflow-hidden rounded-full border-2 border-lcd-line bg-lcd-panel2">
+      <Text className="font-mono text-[10px] uppercase tracking-[0.08em] text-lcd-dim">0:00 · price locked</Text>
+      <View className="my-4 h-2.5 overflow-hidden rounded-full bg-lcd-panel2">
         <Animated.View
           className="h-full w-24 rounded-full bg-lcd-yellow"
           style={{ transform: [{ translateX: x }] }}
         />
       </View>
-      <Text className="font-mono text-[15px] font-bold uppercase tracking-[0.08em] text-lcd-text">Settling the result…</Text>
+      <Text className="font-display text-[24px] leading-none text-lcd-text">Settling the result…</Text>
       {plates.map((p) => (
-        <View key={p.label} className="mt-2">
-          <Text className="font-mono text-[11px] text-lcd-dim">{p.label}</Text>
-          <View className="mt-1 h-3 overflow-hidden rounded-full border-2 border-lcd-line bg-lcd-panel2">
-            <View className={`h-full ${p.done ? `w-full ${fill[p.color]}` : 'w-0'}`} />
+        <View key={p.label} className="mt-3">
+          <Text className="font-body text-[11px] text-lcd-dim">{p.label}</Text>
+          <View className="mt-1.5 h-2 overflow-hidden rounded-full bg-lcd-panel2">
+            <View className={`h-full rounded-full ${p.done ? `w-full ${fill[p.color]}` : 'w-0'}`} />
           </View>
         </View>
       ))}
       {slow ? (
-        <Text className="mt-2 font-mono text-[11px] text-lcd-dim">Still settling · your call is safe</Text>
+        <Text className="mt-3 font-body text-[11px] text-lcd-dim">Still settling · your call is safe</Text>
       ) : null}
     </View>
   )
