@@ -2,76 +2,89 @@
 @import 'uniwind';
 
 /*
- * PORPS — "Saturday morning cartoon confessional" riso system.
- * Flat paint, no shadows. Dusk Violet stage, Bone White cards,
- * Hi-Vis Yellow outlined actions. Cards 6px, buttons 100px pills.
+ * PORPS — "arcade sketchpad": Aaply's light sketchpad structure carrying Obscura's 8-bit arcade voice, tuned toward
+ * Playdate's product-on-a-stage warmth: Sunbeam Yellow as the brand fill, Electric Violet doing all the interactive
+ * work, warm Carbon ink, and Fog/Sand neutrals instead of cool grays.
+ *
+ * The `lcd-*` names are kept so every existing class resolves; only the values changed. This palette is the same in
+ * both Uniwind themes: the app is light-only now.
  */
 @theme {
-  /* Colors */
-  --color-dusk-violet: #8584bd;
-  --color-hi-vis-yellow: #f4ed36;
-  --color-buttery-yellow: #f9cc73;
-  --color-lilac-shadow: #61609a;
-  --color-bubblegum-pink: #f8c1ba;
-  --color-matcha-cream: #b5c995;
-  --color-magenta-punch: #ac4f98;
-  --color-firecracker-red: #c94245;
-  --color-bone-white: #f9f5f2;
-  --color-ink-black: #1a1a1a;
-  --color-pure-black: #000000;
-  /* Added by the PORPS design pass (porps-design/tokens.json) */
-  --color-night-plate: #2a2950; /* chart panels / Arcade: yellow on it is 11:1 */
-  --color-night-plate-2: #3a3970;
-  --color-paper-shade: #ece6e0; /* track / off state on bone cards */
-  --color-matcha-ink: #3f5a1e; /* positive numbers as text on bone */
-  --color-red-ink: #9e2a2e; /* negative numbers as text on bone */
+  /* ---- arcade sketchpad palette ---- */
+  --color-lcd: #f2f2f2; /* Cloud Canvas — page + screen background */
+  --color-lcd-panel: #ffffff; /* Paper White — cards, sheets, inputs */
+  --color-lcd-panel2: #efefef; /* Fog — recessed / off-state */
+  --color-lcd-line: #e6e6e6; /* Hairline */
+  --color-lcd-text: #312f27; /* Carbon — display + structural text (warm, never #000) */
+  --color-lcd-dim: #5c6066; /* Slate Pencil — secondary copy */
+  --color-lcd-blue: #ffc500; /* Sunbeam Yellow — primary brand fill */
+  --color-on-brand: #312f27; /* text on the yellow fill */
 
-  /* Typography */
-  --font-display: 'ChakraPetch_700Bold', 'Chakra Petch', system-ui, sans-serif;
-  --font-ui: 'ChakraPetch_500Medium', 'Chakra Petch', system-ui, sans-serif;
-  --font-mono: 'ChakraPetch_600SemiBold', 'Chakra Petch', system-ui, sans-serif;
-  --font-cta: 'ChakraPetch_700Bold', 'Chakra Petch', system-ui, sans-serif;
+  /* ---- supporting accents (fills only) ---- */
+  --color-lcd-ink: #312f27;
+  --color-lcd-yellow: #ffc500; /* Sunbeam */
+  --color-lcd-orange: #ff5e24; /* Signal Orange — LIVE / urgency only, never a generic accent */
+  --color-lcd-green: #ffc500; /* "up / gain" is yellow, never green */
+  --color-lcd-red: #f34646; /* Annotation Red — loss, down, errors */
+  --color-lcd-pink: #ff8562; /* Peach Wash */
+  --color-lcd-sky: #466cf3; /* Signal Blue — chart line, range band */
+  --color-lcd-mint: #e3f1fe; /* Cloud Mist — atmospheric tint blocks */
 
-  /* Border Radius */
+  /* ---- named surfaces ---- */
+  --color-sky-wash: #e3f1fe;
+  --color-sand: #e9e4d9; /* warm surface for callouts */
+  --color-fog: #efefef;
+  --color-paper: #ffffff;
+  --color-carbon: #312f27;
+  --color-graphite: #232629;
+  --color-slate-pencil: #5c6066;
+  --color-slate-stage: #788086; /* mid-gray "stage" band */
+  --color-ash-mist: #b1afa7;
+  --color-hairline: #e6e6e6;
+  --color-highlighter: #ffc500;
+  --color-sunbeam: #ffc500;
+  --color-violet: #7700ff; /* Electric Violet — interactive only */
+  --color-lcd-violet: #7700ff; /* same, under the lcd-* alias the app classes use */
+  --color-signal: #ff5e24;
+  --color-annotation: #f34646;
+  --color-signal-blue: #466cf3;
+  --color-peach-wash: #ff8562;
+  --color-ember-crust: #6c3200;
+
+  /* ---- typography: Jersey 10 shouts, Manrope reads ---- */
+  --font-display: 'Jersey10_400Regular', 'Jersey 10', ui-monospace, monospace;
+  --font-ui: 'Manrope_600SemiBold', 'Manrope', system-ui, sans-serif;
+  --font-mono: 'Manrope_700Bold', 'Manrope', system-ui, sans-serif;
+  --font-cta: 'Manrope_700Bold', 'Manrope', system-ui, sans-serif;
+  --font-body: 'Manrope_500Medium', 'Manrope', system-ui, sans-serif;
+
+  /* ---- shapes: pills for anything you press, 28 for cards, 16 for inputs ---- */
   --radius-md: 16px;
   --radius-full: 100px;
 }
 
-/*
- * PORPS neon handheld: the lcd-* names are kept so existing classes work. One dark palette for every page and the
- * screen (the shell finish only changes the device body), so both Uniwind themes carry the same values.
- */
+/* One light palette everywhere; the blocks exist so both Uniwind themes resolve the same values. */
 @layer theme {
   :root {
     @variant light {
-      --color-lcd: #080b0a;
-      --color-lcd-panel: #101614;
-      --color-lcd-panel2: #17201d;
-      --color-lcd-line: rgba(233, 255, 243, 0.16);
-      --color-lcd-text: #e9fff3;
-      --color-lcd-dim: #8aa398;
-      --color-lcd-blue: #3dff9a;
-      --color-on-brand: #04130b;
+      --color-lcd: #f2f2f2;
+      --color-lcd-panel: #ffffff;
+      --color-lcd-panel2: #efefef;
+      --color-lcd-line: #e6e6e6;
+      --color-lcd-text: #312f27;
+      --color-lcd-dim: #5c6066;
+      --color-lcd-blue: #ffc500;
+      --color-on-brand: #312f27;
     }
     @variant dark {
-      --color-lcd: #080b0a;
-      --color-lcd-panel: #101614;
-      --color-lcd-panel2: #17201d;
-      --color-lcd-line: rgba(233, 255, 243, 0.16);
-      --color-lcd-text: #e9fff3;
-      --color-lcd-dim: #8aa398;
-      --color-lcd-blue: #3dff9a;
-      --color-on-brand: #04130b;
+      --color-lcd: #f2f2f2;
+      --color-lcd-panel: #ffffff;
+      --color-lcd-panel2: #efefef;
+      --color-lcd-line: #e6e6e6;
+      --color-lcd-text: #312f27;
+      --color-lcd-dim: #5c6066;
+      --color-lcd-blue: #ffc500;
+      --color-on-brand: #312f27;
     }
   }
-}
-@theme {
-  --color-lcd-ink: #06110b;
-  --color-lcd-yellow: #ffd23a;
-  --color-lcd-orange: #ff8a3d;
-  --color-lcd-green: #3dff9a;
-  --color-lcd-red: #ff4d4d;
-  --color-lcd-pink: #ff4fd8;
-  --color-lcd-sky: #3dd8ff;
-  --color-lcd-mint: #2ee6c8;
 }
