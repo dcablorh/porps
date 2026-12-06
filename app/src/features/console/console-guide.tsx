@@ -12,7 +12,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Sheet } from '../porps/ui/porps-ui-states'
 import { F, L, R } from '../porps/modes/tokens'
-import { liveStyles, POP } from '../theme/pop-theme'
+import { CARD_SHADOW, liveStyles } from '../theme/pop-theme'
 import { HOW_TO_PLAY, TOUR_STEPS, type TourStep } from './console-help'
 import type { ConsoleGeometry } from './console-geometry'
 import type { ConsoleModeKey } from './console-modes'
@@ -115,7 +115,7 @@ export function CoachTour({ g, step, onNext, onSkip }: { g: ConsoleGeometry; ste
       <Pressable style={[s.abs, { left: 0, top: r.y, width: r.x, height: r.h, backgroundColor: veil }]} />
       <Pressable style={[s.abs, { left: r.x + r.w, top: r.y, width: g.W - r.x - r.w, height: r.h, backgroundColor: veil }]} />
       <Pressable style={[s.abs, { left: r.x, top: r.y, width: r.w, height: r.h }]} />
-      <View pointerEvents="none" style={[s.abs, { left: r.x - 3, top: r.y - 3, width: r.w + 6, height: r.h + 6, borderRadius: r.r + 3, borderWidth: 3, borderColor: POP.sunburst }]} />
+      <View pointerEvents="none" style={[s.abs, { left: r.x - 3, top: r.y - 3, width: r.w + 6, height: r.h + 6, borderRadius: r.r + 3, borderWidth: 3, borderColor: L.yellow }]} />
       <View style={[s.bubble, { left: 16, width: bubbleW, bottom: bubbleBottom }]} accessibilityViewIsModal accessibilityLiveRegion="polite">
         <Text style={s.tourStep}>{`${st.title}   ${step + 1}/${TOUR_STEPS.length}`}</Text>
         <Text style={s.tourBody}>{st.body}</Text>
@@ -149,10 +149,10 @@ export function HelpSheet({ mode, visible, onClose, onReplay }: { mode: ConsoleM
           <Text style={s.sheetStep}>{t}</Text>
         </View>
       ))}
-      <Text style={[s.sheetStep, { marginTop: 14 }]}>Start a session to sign once and trade without popups. It begins after you connect, or from Menu → Settings.</Text>
+      <Text style={[s.sheetStep, { marginTop: 14 }]}>Start a session to sign once and trade without popups. It begins after you connect, or from Menu → You.</Text>
       <Text style={[s.sheetStep, { marginTop: 8, opacity: 0.75 }]}>Tip: long-press any key, the wheel or the session pill to see what it does.</Text>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-        <Pressable onPress={onReplay} accessibilityRole="button" testID="help-replay" style={[s.sheetBtn, { backgroundColor: L.panel }]}>
+        <Pressable onPress={onReplay} accessibilityRole="button" testID="help-replay" style={[s.sheetBtn, { borderWidth: 1.5, borderColor: L.text }]}>
           <Text style={s.sheetBtnText}>REPLAY TOUR</Text>
         </Pressable>
         <Pressable onPress={onClose} accessibilityRole="button" style={[s.sheetBtn, { backgroundColor: L.brand }]}>
@@ -163,33 +163,33 @@ export function HelpSheet({ mode, visible, onClose, onReplay }: { mode: ConsoleM
   )
 }
 
-/** Pop Trade styles, rebuilt when the theme changes. Primary actions are brand pills with the hard press edge. */
+/** Arcade-sketchpad styles, rebuilt when the theme changes. Flat: no hard press edge, no outline rings. */
 const s = liveStyles(() =>
   StyleSheet.create({
     abs: { position: 'absolute' },
     strip: { flex: 1, paddingLeft: 12, paddingRight: 10, paddingTop: 6, paddingBottom: 8, justifyContent: 'space-between' },
     hint: { fontFamily: F.body, fontSize: 12, lineHeight: 15, color: L.text },
     stake: { flex: 1, fontFamily: F.mono, fontSize: 9.5, lineHeight: 12, letterSpacing: 0.3, color: L.dim },
-    help: { borderRadius: 6, borderWidth: 1.5, borderColor: L.brand, paddingHorizontal: 8, height: 24, justifyContent: 'center' },
-    helpText: { fontFamily: F.mono, fontSize: 10.5, color: L.brand, letterSpacing: 0.6 },
-    tip: { backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.line, paddingHorizontal: 14, paddingVertical: 10 },
+    help: { borderRadius: R.full, backgroundColor: L.panel2, paddingHorizontal: 10, height: 24, justifyContent: 'center' },
+    helpText: { fontFamily: F.mono, fontSize: 10, color: L.text, letterSpacing: 0.6 },
+    tip: { backgroundColor: L.panel, borderRadius: R.md, paddingHorizontal: 14, paddingVertical: 10, ...CARD_SHADOW },
     tipText: { fontFamily: F.body, fontSize: 13, lineHeight: 18, color: L.text },
-    tipArrow: { position: 'absolute', bottom: -7, width: 12, height: 12, backgroundColor: L.panel, borderRightWidth: 2, borderBottomWidth: 2, borderColor: L.line, transform: [{ rotate: '45deg' }] },
-    bubble: { position: 'absolute', backgroundColor: L.panel, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 18 },
-    bubbleArrow: { position: 'absolute', bottom: -9, width: 16, height: 16, backgroundColor: L.panel, borderRightWidth: 2, borderBottomWidth: 2, borderColor: L.line, transform: [{ rotate: '45deg' }] },
-    tourStep: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.brand, textTransform: 'uppercase' },
+    tipArrow: { position: 'absolute', bottom: -7, width: 14, height: 14, backgroundColor: L.panel, transform: [{ rotate: '45deg' }] },
+    bubble: { position: 'absolute', backgroundColor: L.panel, borderRadius: R.card, padding: 18, ...CARD_SHADOW },
+    bubbleArrow: { position: 'absolute', bottom: -8, width: 16, height: 16, backgroundColor: L.panel, transform: [{ rotate: '45deg' }] },
+    tourStep: { fontFamily: F.mono, fontSize: 10, letterSpacing: 0.7, color: L.dim, textTransform: 'uppercase' },
     tourBody: { marginTop: 6, fontFamily: F.body, fontSize: 17, lineHeight: 23, color: L.text },
     tourRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
-    skipText: { fontFamily: F.mono, fontSize: 13, color: L.text, textDecorationLine: 'underline' },
-    next: { height: 46, paddingHorizontal: 20, borderRadius: R.full, borderWidth: 2, borderColor: L.line, borderBottomWidth: 5, borderBottomColor: POP.press, backgroundColor: L.brand, justifyContent: 'center' },
-    nextText: { fontFamily: F.mono, fontSize: 14, letterSpacing: 0.6, color: L.onBrand, textTransform: 'uppercase' },
-    sheetKicker: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.dim, textTransform: 'uppercase' },
+    skipText: { fontFamily: F.mono, fontSize: 12, color: L.dim, textDecorationLine: 'underline' },
+    next: { height: 46, paddingHorizontal: 22, borderRadius: R.full, backgroundColor: L.brand, justifyContent: 'center' },
+    nextText: { fontFamily: F.mono, fontSize: 13, letterSpacing: 0.6, color: L.onBrand, textTransform: 'uppercase' },
+    sheetKicker: { fontFamily: F.mono, fontSize: 10, letterSpacing: 0.8, color: L.dim, textTransform: 'uppercase' },
     sheetTitle: { fontFamily: F.display, fontSize: 30, lineHeight: 32, color: L.text, marginTop: 4 },
-    num: { width: 28, height: 28, borderRadius: 14, backgroundColor: L.yellow, borderWidth: 2, borderColor: L.line, alignItems: 'center', justifyContent: 'center' },
-    numText: { fontFamily: F.mono, fontSize: 12, color: L.ink },
+    num: { width: 28, height: 28, borderRadius: 10, backgroundColor: L.yellow, alignItems: 'center', justifyContent: 'center' },
+    numText: { fontFamily: F.display, fontSize: 18, lineHeight: 20, color: L.ink },
     sheetStep: { flex: 1, fontFamily: F.body, fontSize: 15, lineHeight: 21, color: L.text },
-    sheetBtn: { flex: 1, height: 52, borderRadius: R.full, borderWidth: 2, borderColor: L.line, borderBottomWidth: 5, borderBottomColor: POP.press, alignItems: 'center', justifyContent: 'center' },
-    sheetBtnText: { fontFamily: F.mono, fontSize: 15, letterSpacing: 0.6, color: L.text, textTransform: 'uppercase' },
+    sheetBtn: { flex: 1, height: 52, borderRadius: R.full, alignItems: 'center', justifyContent: 'center' },
+    sheetBtnText: { fontFamily: F.mono, fontSize: 14, letterSpacing: 0.6, color: L.text, textTransform: 'uppercase' },
     stripRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     skip: { height: 44, minWidth: 64, justifyContent: 'center', paddingHorizontal: 8 },
   }),

@@ -8,7 +8,7 @@ import { Platform, Text, View } from 'react-native'
 import type { ReactNode } from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLossLimit } from '../porps/data-access/loss-limit'
-import { F, L } from '../porps/modes/tokens'
+import { F, L, R } from '../porps/modes/tokens'
 import { Display, PressButton } from '../porps/modes/ui'
 import { LimitMeter } from '../porps/ui/porps-ui-limit'
 import { ConsoleHost } from './console-host'
@@ -31,10 +31,14 @@ export function LossLimitLock({ used, limit, unlocksAt }: { used: number; limit:
   return (
     <View style={{ flex: 1, backgroundColor: L.screen, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24, paddingHorizontal: 20, justifyContent: 'space-between' }}>
       <View style={{ gap: 14 }}>
-        <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.ink, backgroundColor: L.red, alignSelf: 'flex-start', borderWidth: 2, borderColor: L.line, borderRadius: 100, paddingHorizontal: 12, paddingVertical: 3, overflow: 'hidden' }}>DAILY LIMIT REACHED</Text>
+        <View style={{ alignSelf: 'flex-start', backgroundColor: L.red, borderRadius: R.full, paddingHorizontal: 12, paddingVertical: 4 }}>
+          <Text style={{ fontFamily: F.mono, fontSize: 10, letterSpacing: 0.7, color: '#ffffff' }}>DAILY LIMIT REACHED</Text>
+        </View>
         <Display size={44}>{'THAT’S TODAY’S\nPLAY DONE.'}</Display>
         <LimitMeter used={used} limit={limit} locked />
-        <Text style={{ fontFamily: F.mono, fontSize: 11, letterSpacing: 0.9, color: L.dim }}>{`STAKED GAMES UNLOCK AT 00:00 ACCRA (~${hrs}H) · ARCADE STAYS OPEN`}</Text>
+        <Text style={{ fontFamily: F.body, fontSize: 12, lineHeight: 17, color: L.dim }}>
+          {`Staked games unlock at 00:00 Accra (~${hrs}h). The arcade stays open.`}
+        </Text>
       </View>
       <PressButton label="PLAY ARCADE" pill="FREE" onPress={() => router.replace('/mode/arcade')} />
     </View>

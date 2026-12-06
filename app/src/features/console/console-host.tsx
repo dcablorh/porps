@@ -29,7 +29,7 @@ import { consoleGeometry } from './console-geometry'
 import { CoachTour, ControlTip, HelpSheet, HintStrip, useTourSeen, type TipState } from './console-guide'
 import { CONTROL_TIPS, TOUR_STEPS, defaultHint, disabledReason, type ControlId } from './console-help'
 import { ConsoleMenu } from './console-menu'
-import { CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey, type DialItem, type LeverFire } from './console-modes'
+import { CART_COLOR, CONSOLE_MODES, FEE_BUFFER_LAMPORTS, LUCKY_FIXED_STAKE, STAKE_ITEMS, type ConsoleModeKey, type DialItem, type LeverFire } from './console-modes'
 import { ConsoleShell } from './console-shell'
 import { useReduceMotion } from './motion'
 import { ActionKey, CallKey, PillKey, StakeWheel, StakeWindow } from './deck'
@@ -226,7 +226,7 @@ export function ConsoleHost({ mode, children }: { mode: ConsoleModeKey; children
       <TiltProvider tilt={tilt}>
         <Animated.View style={[StyleSheet.absoluteFill, tiltStyle]} {...touchProps}>
           <Animated.View style={[StyleSheet.absoluteFill, fx.style]}>
-            <ConsoleShell g={g} lowData={lowData} />
+            <ConsoleShell g={g} lowData={lowData} cartColor={CART_COLOR[mode]} />
 
             {/* screen content, above the notch */}
             <View style={[s.screen, { left: g.content.x, top: g.content.y, width: g.content.w, height: g.content.h, borderTopLeftRadius: g.screen.r, borderTopRightRadius: g.screen.r }]}>

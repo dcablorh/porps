@@ -1,6 +1,6 @@
 /** Tab-style screens outside the shell (spec §6): My Bets and Me/Settings. PLAY returns to the console. */
 import { router } from 'expo-router'
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { useLossLimit } from '../porps/data-access/loss-limit'
@@ -8,9 +8,10 @@ import { setLossLimit, updatePrefs, usePrefsState } from '../porps/data-access/p
 import { RELAYER_URL } from '../porps/data-access/relayer'
 import { formatPlay } from '../porps/data-access/play-units'
 import { F, L } from '../porps/modes/tokens'
-import { Card, Pill, Segmented, Stage, Tag, TopBar } from '../porps/modes/ui'
+import { Card, Display, Pill, Segmented, Stage, Tag, TopBar } from '../porps/modes/ui'
 import { PorpsPositions } from '../porps/porps-positions'
 import { PlaySettingsCard } from '../porps/ui/porps-ui-limit'
+import { Toggle as SharedToggle } from '../porps/ui/porps-ui-onboarding'
 import { reportWalletError } from '../porps/data-access/wallet-errors'
 import { SessionCard } from '../session/session-ui'
 import { UpdateSettingsRow } from '../update/update-ui'
@@ -36,24 +37,38 @@ export function SettingsScreen() {
   const prefs = usePrefsState().prefs
   return (
     <Stage>
-      <TopBar title="ME" onBack={backToPlay} />
+      <TopBar title="YOU" onBack={backToPlay} />
+
+      {/* Wallet: who you are and the one account action. */}
       <Card>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
           <View>
-            <Tag>{account ? 'WALLET CONNECTED' : 'NO WALLET'}</Tag>
-            <Text style={{ fontFamily: F.mono, fontSize: 16, color: L.text, marginTop: 2 }}>{account ? `${account.address.slice(0, 4)}…${account.address.slice(-4)}` : 'tap connect to start'}</Text>
+            <Tag>{account ? 'Wallet connected' : 'No wallet'}</Tag>
+            <Text style={{ fontFamily: F.ui, fontSize: 15, color: L.text, marginTop: 3 }}>
+              {account ? `${account.address.slice(0, 4)}…${account.address.slice(-4)}` : 'tap connect to start'}
+            </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
-            <Tag>BALANCE</Tag>
-            <Text style={{ fontFamily: F.mono, fontSize: 16, color: L.text, marginTop: 2 }}>{balance.data != null ? `${formatPlay(balance.data)} PLAY` : '—'}</Text>
+            <Tag>Balance</Tag>
+            <Display size={22} style={{ marginTop: 2 }}>
+              {balance.data != null ? formatPlay(balance.data) : '—'}
+            </Display>
           </View>
         </View>
-        <View style={{ marginTop: 12 }}>
-          <Pill label={account ? 'DISCONNECT WALLET' : 'CONNECT WALLET'} onPress={() => void (account ? disconnect() : connectWithTimeout(() => connect())).catch((e) => reportWalletError(e, account ? 'disconnect' : 'connect'))} />
+        <View style={{ marginTop: 14 }}>
+          <Pill
+            label={account ? 'Disconnect wallet' : 'Connect wallet'}
+            onPress={() =>
+              void (account ? disconnect() : connectWithTimeout(() => connect())).catch((e) =>
+                reportWalletError(e, account ? 'disconnect' : 'connect'),
+              )
+            }
+          />
         </View>
       </Card>
-      <SessionCard />
-      <UpdateSettingsRow />
+
+      {/* PLAY: the limit, haptics, sound and data are one decision group now (they were three scattered cards). */}
+      <GroupLabel>Play</GroupLabel>
       <View style={{ alignItems: 'center' }}>
         <PlaySettingsCard
           used={limit.usedPlay}
@@ -65,9 +80,28 @@ export function SettingsScreen() {
           onHaptics={(v) => updatePrefs({ haptics: v })}
         />
       </View>
-      {/* Device shell finish: frosted orange or smoked clear; the whole app re-draws on change. */}
-      <Card style={{ marginTop: 12 }}>
-        <Tag>Shell</Tag>
+      <Card style={{ marginTop: 10, paddingVertical: 4 }}>
+        <SharedToggle
+          label="Sound effects"
+          sub="Key clicks, wheel ticks and the win chime"
+          value={prefs.sounds}
+          onPress={() => updatePrefs({ sounds: !prefs.sounds })}
+        />
+        <View style={{ height: 1, backgroundColor: L.line }} />
+        <SharedToggle
+          label="Low data"
+          sub="A flat deck with no textures or springs"
+          value={prefs.lowData}
+          onPress={() => updatePrefs({ lowData: !prefs.lowData })}
+        />
+      </Card>
+
+      {/* APP: the session that signs for you, the build you are on, and the shell finish. */}
+      <GroupLabel>App</GroupLabel>
+      <SessionCard />
+      <UpdateSettingsRow />
+      <Card style={{ marginTop: 10 }}>
+        <Tag>Shell finish</Tag>
         <View style={{ marginTop: 8 }}>
           <Segmented
             dark={false}
@@ -80,10 +114,9 @@ export function SettingsScreen() {
           />
         </View>
       </Card>
-      <Toggle label="Sound effects" sub="Key clicks, wheel ticks and the win chime." value={prefs.sounds} onPress={() => updatePrefs({ sounds: !prefs.sounds })} />
-      <Toggle label="Low data" sub="A flat deck with no textures or springs. Good on mobile data." value={prefs.lowData} onPress={() => updatePrefs({ lowData: !prefs.lowData })} />
-      <View style={{ marginTop: 16, backgroundColor: L.panel2, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 20 }}>
-        <Text style={{ fontFamily: F.body, fontSize: 14, lineHeight: 20, color: L.text }}>
+
+      <View style={{ marginTop: 18, backgroundColor: L.panel2, borderRadius: 22, padding: 16 }}>
+        <Text style={{ fontFamily: F.body, fontSize: 12, lineHeight: 18, color: L.dim }}>
           {`PLAY credits live on Solana devnet. They have no cash value and you must be 18+. ${RELAYER_URL ? 'Network fees are on us, and bets settle by themselves at expiry.' : 'Settle your bets from My bets after expiry.'}`}
         </Text>
       </View>
@@ -91,19 +124,24 @@ export function SettingsScreen() {
   )
 }
 
-/** One settings row with a switch on the right. */
-function Toggle({ label, sub, value, onPress }: { label: string; sub: string; value: boolean; onPress: () => void }) {
+/** Group heading used by the You screen — the only thing separating its three sections. */
+function GroupLabel({ children }: { children: string }) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={onPress} style={{ marginTop: 12 }}>
-      <Card style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1, paddingRight: 12 }}>
-          <Tag>{label}</Tag>
-          <Text style={{ fontFamily: F.body, fontSize: 14, color: L.dim, marginTop: 2 }}>{sub}</Text>
-        </View>
-        <View style={{ width: 52, height: 30, borderRadius: 15, borderWidth: 1.5, borderColor: value ? L.brand : L.line, backgroundColor: value ? L.brand : L.panel2, padding: 3, alignItems: value ? 'flex-end' : 'flex-start' }}>
-          <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: value ? L.onBrand : L.dim }} />
-        </View>
-      </Card>
-    </Pressable>
+    <Text
+      style={{
+        fontFamily: F.mono,
+        fontSize: 10,
+        letterSpacing: 1,
+        textTransform: 'uppercase',
+        color: L.dim,
+        marginTop: 20,
+        marginBottom: 8,
+      }}
+    >
+      {children}
+    </Text>
   )
 }
+
+/* Switch rows come from porps-ui-onboarding (SharedToggle) — there used to be a second implementation here, which
+   drifted away from the onboarding one. */
