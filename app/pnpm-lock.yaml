@@ -21,6 +21,12 @@ importers:
       '@expo-google-fonts/chakra-petch':
         specifier: ^0.4.1
         version: 0.4.1
+      '@expo-google-fonts/jersey-10':
+        specifier: ^0.4.1
+        version: 0.4.1
+      '@expo-google-fonts/manrope':
+        specifier: ^0.4.3
+        version: 0.4.3
       '@expo-google-fonts/nunito':
         specifier: ^0.4.2
         version: 0.4.2
@@ -648,6 +654,12 @@ packages:
 
   '@expo-google-fonts/chakra-petch@0.4.1':
     resolution: {integrity: sha512-a0Lf+kHUO1UrCWTylvfssuoIpyoU+4ey8HoHmu0XSutFbq2FqkAGYChaiaHksQqayqv+X2R7cUKcBY+4zFqr1w==}
+
+  '@expo-google-fonts/jersey-10@0.4.1':
+    resolution: {integrity: sha512-1iiHd4LnKugo2drDlrAs7OQ2Xxly1ZC4nJppzT4zSzV/s+mtHurA06yL3die4ox/CuxIkz04n2ReNO/NWcXZ0A==}
+
+  '@expo-google-fonts/manrope@0.4.3':
+    resolution: {integrity: sha512-Jvu9AYoSfjum1maq5JT01OLj1xlr90/tmb+6beHRhL1bC/lYzXMrieH6PzACP7YcE03PT9/Ks9l0WphoLEV/wg==}
 
   '@expo-google-fonts/nunito@0.4.2':
     resolution: {integrity: sha512-1KCWphw/I2ugqfs9iRHUCkPTnomNgGPtF4AvqVquoEKxr0EL+mcLNLgeixsslbaSFevRR6/KJAE3sc8g0VaY0Q==}
@@ -5855,6 +5867,10 @@ snapshots:
   '@expo-google-fonts/bowlby-one@0.4.1': {}
 
   '@expo-google-fonts/chakra-petch@0.4.1': {}
+
+  '@expo-google-fonts/jersey-10@0.4.1': {}
+
+  '@expo-google-fonts/manrope@0.4.3': {}
 
   '@expo-google-fonts/nunito@0.4.2': {}
 
