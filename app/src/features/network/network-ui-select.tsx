@@ -1,22 +1,31 @@
+/** Segmented cluster picker. Selected segment is a Highlighter pill with Carbon text; live clusters get an orange dot. */
 import { Pressable, Text, View } from 'react-native'
 import { useNetwork } from './use-network'
 
-// A segmented control for switching between the configured networks.
 export function NetworkUiSelect() {
   const { networks, selectedNetwork, setSelectedNetwork } = useNetwork()
-
+  if (networks.length < 2) return null
   return (
-    <View className="flex-row bg-gray-200 dark:bg-gray-800 rounded-full p-1">
+    <View className="flex-row gap-1 rounded-full bg-lcd-panel2 p-1">
       {networks.map((network) => {
-        const isSelected = network.id === selectedNetwork.id
+        const isSelected = selectedNetwork?.id === network.id
+        const isLocal = /local/i.test(network.label)
         return (
           <Pressable
             key={network.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isSelected }}
             onPress={() => setSelectedNetwork(network)}
-            className={`px-5 py-2 rounded-full ${isSelected ? 'bg-white dark:bg-black' : ''}`}
+            className={`flex-row items-center gap-1.5 rounded-full px-4 py-2 ${isSelected ? 'bg-lcd-yellow' : ''}`}
           >
+            <View
+              className="h-1.5 w-1.5 rounded-full"
+              style={{ backgroundColor: isSelected ? '#312f27' : isLocal ? '#b1afa7' : '#ff5e24' }}
+            />
             <Text
-              className={`text-sm font-semibold ${isSelected ? 'text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}`}
+              className={`font-mono text-[11px] uppercase tracking-[0.05em] ${
+                isSelected ? 'text-lcd-ink' : 'text-lcd-dim'
+              }`}
             >
               {network.label}
             </Text>

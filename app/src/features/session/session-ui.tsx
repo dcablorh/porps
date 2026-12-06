@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Modal, Platform, Pressable, Text, ToastAndroi
 import { reportWalletError } from '../porps/data-access/wallet-errors'
 import { F, L } from '../porps/modes/tokens'
 import { Pill, Tag } from '../porps/modes/ui'
+import { CARD_SHADOW } from '../theme/pop-theme'
 import { DEFAULT_SESSION_BUDGET_SOL, lamportsToSol, SESSION_BUDGETS_SOL, solToLamports } from './session-core'
 import { useSessionActions, useSessionLifecycle } from './session-actions'
 import { useSession } from './session-store'
@@ -91,7 +92,7 @@ export function SessionPill({ onHold }: { onHold?: (x: number, y: number) => voi
       onPress={() => (s.status === 'suspended' ? void resume() : void confirm())}
       onLongPress={onHold ? (e) => onHold(e.nativeEvent.pageX, e.nativeEvent.pageY) : undefined}
       hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
-      style={{ backgroundColor: s.status === 'active' ? L.green : L.yellow, borderRadius: 100, paddingHorizontal: 9, paddingVertical: 2, borderWidth: 2, borderColor: L.line }}
+      style={{ backgroundColor: s.status === 'active' ? L.yellow : L.mint, borderRadius: 100, paddingHorizontal: 10, paddingVertical: 3 }}
     >
       <Text style={[mono, { fontSize: 10, color: L.ink }]}>{busy ? 'ENDING…' : label}</Text>
     </Pressable>
@@ -107,7 +108,7 @@ function BudgetPicker({ value, onChange }: { value: number; onChange: (v: number
           accessibilityRole="radio"
           accessibilityState={{ checked: value === b }}
           onPress={() => onChange(b)}
-          style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 100, borderWidth: 2, borderColor: L.line, backgroundColor: value === b ? L.yellow : L.panel }}
+          style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 100, backgroundColor: value === b ? L.yellow : L.panel2 }}
         >
           <Text style={[mono, { fontSize: 15, color: value === b ? L.ink : L.text }]}>{`${b}`}</Text>
           <Text style={[mono, { fontSize: 9, color: value === b ? L.ink : L.dim }]}>SOL</Text>
@@ -150,7 +151,7 @@ function StartSession({ onDone }: { onDone?: () => void }) {
       <View style={{ marginTop: 12 }}>
         {busy ? <ActivityIndicator color={L.text} /> : <Pill label={account ? `START SESSION · ${budget} SOL` : 'CONNECT + START SESSION'} onPress={() => void go()} />}
       </View>
-      <Text style={[mono, { fontSize: 9, color: 'rgba(26,26,26,0.6)', marginTop: 6 }]}>+0.01 SOL BUFFER FOR ACCOUNT RENT, RETURNED ON END · DEVNET</Text>
+      <Text style={[mono, { fontSize: 9, color: L.dim, marginTop: 6 }]}>+0.01 SOL BUFFER FOR ACCOUNT RENT, RETURNED ON END · DEVNET</Text>
     </View>
   )
 }
@@ -163,7 +164,7 @@ export function SessionCard() {
   const { resume } = useSessionActions()
   const { confirm, busy } = useEndSession()
   return (
-    <View style={{ backgroundColor: L.panel, borderRadius: 28, borderWidth: 2, borderColor: L.line, padding: 20, marginTop: 12 }}>
+    <View style={{ backgroundColor: L.panel, borderRadius: 28, padding: 18, marginTop: 12, ...CARD_SHADOW }}>
       {s.status === 'none' ? (
         <StartSession />
       ) : (
@@ -218,8 +219,8 @@ export function SessionLayer() {
   if (!open || s.status === 'active' || s.status === 'ending') return null
   return (
     <Modal transparent animationType="slide" visible onRequestClose={() => setOpen(false)}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(28,28,28,0.55)' }}>
-        <View style={{ backgroundColor: L.panel, borderTopLeftRadius: 40, borderTopRightRadius: 40, borderWidth: 2, borderBottomWidth: 0, borderColor: L.line, padding: 24, paddingBottom: 36 }}>
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.35)' }}>
+        <View style={{ backgroundColor: L.panel, borderTopLeftRadius: 32, borderTopRightRadius: 32, padding: 24, paddingBottom: 36 }}>
           {s.status === 'suspended' ? (
             <View>
               <Tag>SESSION FOUND</Tag>
