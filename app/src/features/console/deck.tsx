@@ -12,7 +12,7 @@ import { ActivityIndicator, Animated, PanResponder, Pressable, StyleSheet, Text,
 import Svg, { Defs, Line, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { hGrab, hHeavy, hPressDown, hPressUp, hRigid, hRoundDown, hRoundUp, hStakeDetent, hWarn } from '../porps/modes/haptic'
 import { dialRate, sfx, type SfxCue } from '../porps/modes/sfx'
-import { POP, POP_FONT, SHELL, glow } from '../theme/pop-theme'
+import { POP, POP_FONT, SHELL } from '../theme/pop-theme'
 import type { Rect as R } from './console-geometry'
 import type { DialItem } from './console-modes'
 import { useReduceMotion } from './motion'
@@ -99,19 +99,23 @@ export function CallKey(props: CallKeyProps) {
   const { rect: r, depth, dir, label, selected, muted, disabled, lowData } = props
   const { cap, props: pp } = useKey(props, { down: hHeavy, up: hPressUp, cue: dir === 'up' ? 'lever-clack-up' : 'lever-clack-down' })
   const off = !!disabled
-  const face = off ? '#1d4a35' : muted ? '#1f9c61' : '#2ef08b'
+  // Light flat system: UP is Highlighter Yellow, DOWN is Annotation Red, nothing else in those slots.
+  const isUp = dir === 'up'
+  const onFace = isUp ? '#e6e51e' : '#f34646'
+  const mutedFace = isUp ? '#f0efa6' : '#f9b6b6'
+  const face = off ? '#eceff2' : muted ? mutedFace : onFace
   const inner = 7
   const gid = `ck-${dir}`
-  const ink = off ? '#6f9c86' : '#04200f'
+  const ink = off ? '#989ea4' : isUp ? '#000000' : '#ffffff'
   return (
     <Pressable {...pp} accessibilityState={{ disabled: off, selected: !!selected }} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }}>
-      {selected && !lowData ? <View pointerEvents="none" style={[st.halo, { borderRadius: 18, shadowColor: '#3dff9a' }]} /> : null}
+      {selected && !lowData ? <View pointerEvents="none" style={[st.halo, { borderRadius: 18 }]} /> : null}
       <View style={[st.bezel, { borderRadius: 16 }]} />
       <Animated.View style={[{ position: 'absolute', left: inner, right: inner, top: inner - 2, bottom: inner + depth - 2 }, cap]}>
         <Svg width="100%" height="100%">
           <Defs>
             <RadialGradient id={gid} cx="0.5" cy="0.42" r="0.7">
-              <Stop offset="0" stopColor="#ffffff" stopOpacity={off ? 0.04 : muted ? 0.12 : 0.5} />
+              <Stop offset="0" stopColor="#ffffff" stopOpacity={off ? 0 : muted ? 0.18 : 0.3} />
               <Stop offset="1" stopColor="#ffffff" stopOpacity={0} />
             </RadialGradient>
           </Defs>
@@ -145,8 +149,8 @@ export function ActionKey(props: ActionKeyProps) {
   const { rect: r, depth, label, pill, busy, lowData } = props
   const off = !!props.disabled || !!busy
   const { cap, props: pp } = useKey({ ...props, disabled: off }, { down: hPressDown, up: hPressUp, cue: 'key-thock-down' })
-  const top = off ? '#7c3a3a' : '#ff3b41'
-  const side = off ? '#4a2323' : '#b3151c'
+  const top = off ? '#eceff2' : '#e6e51e'
+  const side = off ? '#d7dbdf' : '#b8b71a'
   const longest = Math.max(...label.split(' ').map((w) => w.length), 1)
   const size = Math.max(12, Math.min(20, Math.floor((r.w - 18) / (longest * 0.66))))
   return (
@@ -167,7 +171,7 @@ export function ActionKey(props: ActionKeyProps) {
         </Svg>
         <View pointerEvents="none" style={[st.center, { paddingHorizontal: 8 }]}>
           {busy ? <ActivityIndicator size="small" color="#ffffff" /> : null}
-          <Text numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.65} style={[st.actLabel, { fontSize: size, lineHeight: size * 1.08, color: off ? 'rgba(255,255,255,0.65)' : '#ffffff' }]}>
+          <Text numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.65} style={[st.actLabel, { fontSize: size, lineHeight: size * 1.08, color: off ? '#989ea4' : '#000000' }]}>
             {label}
           </Text>
           {pill ? (
@@ -285,8 +289,8 @@ export function StakeWheel<T>(props: StakeWheelProps<T>) {
   )
 
   const ribs = Math.ceil(r.h / RIB_GAP) + 3
-  const face = off ? '#8d8350' : '#ffd226'
-  const side = off ? '#4d472a' : '#b88a00'
+  const face = off ? '#eceff2' : '#ffffff'
+  const side = off ? '#d7dbdf' : '#e6e6e6'
   const translate = Animated.add(roll.interpolate({ inputRange: [-1, 0, 1], outputRange: [RIB_GAP, 0, -RIB_GAP] }), bumpV)
   return (
     <Pressable onLongPress={props.onHold} delayLongPress={500} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }}>
@@ -339,7 +343,7 @@ export function StakeWindow({ rect: r, value, prev, off }: { rect: R; value: str
   return (
     <View pointerEvents="none" accessibilityLabel={off ? 'No stake' : `Stake ${value} play`} style={[st.window, { left: r.x, top: r.y, width: r.w, height: r.h }]}>
       <Text style={st.windowPrev}>{off ? ' ' : (prev ?? ' ')}</Text>
-      <Text numberOfLines={1} adjustsFontSizeToFit style={[st.windowValue, off ? { color: '#5d6a65' } : glow('rgba(255,255,255,0.5)', 6)]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[st.windowValue, off ? { color: '#989ea4' } : null]}>
         {off ? '—' : value}
       </Text>
     </View>
@@ -363,11 +367,11 @@ export function PillKey(props: PillKeyProps) {
     <>
       <Pressable {...pp} hitSlop={{ top: 12, bottom: 20, left: 4, right: 4 }} style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h }}>
         <View style={[st.abs0, { top: d, borderRadius: r.h, backgroundColor: SHELL.pillEdge }]} />
-        <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: r.h - d, borderRadius: r.h, backgroundColor: active ? '#c9ffe2' : SHELL.pill }, cap]}>
-          {!lowData ? <View style={{ position: 'absolute', left: 10, right: 10, top: 3, height: 3, borderRadius: 2, backgroundColor: '#fff' }} /> : null}
+        <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: 0, height: r.h - d, borderRadius: r.h, backgroundColor: active ? '#e6e51e' : SHELL.pill }, cap]}>
+          {!lowData ? <View style={{ position: 'absolute', left: 10, right: 10, top: 3, height: 3, borderRadius: 2, backgroundColor: active ? '#7700ff' : '#ffffff' }} /> : null}
         </Animated.View>
       </Pressable>
-      <Text pointerEvents="none" style={[st.pillCaption, { left: r.x - 6, top: r.y + r.h + 4, width: r.w + 12, color: SHELL.caption }]}>
+      <Text pointerEvents="none" style={[st.pillCaption, { left: r.x - 6, top: r.y + r.h + 4, width: r.w + 12, color: '#232629' }]}>
         {label}
       </Text>
     </>
@@ -376,16 +380,16 @@ export function PillKey(props: PillKeyProps) {
 
 const st = StyleSheet.create({
   abs0: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 },
-  bezel: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#1b1f21', borderWidth: 2, borderColor: '#34393c' },
-  halo: { position: 'absolute', left: 2, right: 2, top: 2, bottom: 2, backgroundColor: '#1b1f21', shadowOpacity: 0.9, shadowRadius: 16, shadowOffset: { width: 0, height: 0 }, elevation: 12 },
+  bezel: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: '#ffffff', borderWidth: 2, borderColor: '#e6e6e6' },
+  halo: { position: 'absolute', left: 2, right: 2, top: 2, bottom: 2, backgroundColor: '#ffffff', borderWidth: 2.5, borderColor: '#7700ff' },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   callArrow: { fontSize: 20, lineHeight: 24 },
   callLabel: { fontFamily: POP_FONT.display, fontSize: 14, letterSpacing: 1.2, paddingHorizontal: 4 },
   actLabel: { fontFamily: POP_FONT.display, letterSpacing: 0.6, textAlign: 'center', textTransform: 'uppercase' },
-  actPill: { marginTop: 3, borderRadius: 100, backgroundColor: 'rgba(0,0,0,0.28)', paddingHorizontal: 8, paddingVertical: 1, maxWidth: '100%' },
-  actPillText: { fontFamily: POP_FONT.label, fontSize: 9.5, letterSpacing: 0.6, color: '#fff', textTransform: 'uppercase' },
-  window: { position: 'absolute', borderRadius: 9, backgroundColor: POP.ground, borderWidth: 2.5, borderColor: '#30353a', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
-  windowPrev: { fontFamily: POP_FONT.body, fontSize: 9, lineHeight: 10, color: '#4d5a55' },
-  windowValue: { fontFamily: POP_FONT.heavy, fontSize: 18, lineHeight: 22, color: '#ffffff' },
+  actPill: { marginTop: 3, borderRadius: 100, backgroundColor: '#000000', paddingHorizontal: 8, paddingVertical: 1, maxWidth: '100%' },
+  actPillText: { fontFamily: POP_FONT.label, fontSize: 9.5, letterSpacing: 0.6, color: '#ffffff', textTransform: 'uppercase' },
+  window: { position: 'absolute', borderRadius: 12, backgroundColor: POP.ground, borderWidth: 2.5, borderColor: '#e6e6e6', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  windowPrev: { fontFamily: POP_FONT.body, fontSize: 9, lineHeight: 10, color: '#989ea4' },
+  windowValue: { fontFamily: POP_FONT.display, fontSize: 20, lineHeight: 22, color: '#000000' },
   pillCaption: { position: 'absolute', textAlign: 'center', fontFamily: POP_FONT.label, fontSize: 11, letterSpacing: 1 },
 })
