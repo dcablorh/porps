@@ -68,7 +68,16 @@ type Res = { setHeader(k: string, v: string): void; status(n: number): { json(b:
 
 export default async function handler(req: Req, res: Res) {
   res.setHeader('cache-control', 'no-store')
-  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' })
+  if (req.method === 'GET') {
+    // Public, read-only: how much the backup drip sends and whether it can send right now.
+    try {
+      const kp = dripKey()
+      const conn = new Connection(RPC, 'confirmed')
+      const stock = await tokenUi(conn, kp.publicKey)
+      return res.status(200).json({ usdc: DRIP, available: stock >= DRIP + RESERVE })
+    } catch { return res.status(200).json({ usdc: DRIP, available: false }) }
+  }
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST or GET only' })
   if (/mainnet/i.test(RPC)) return res.status(503).json({ error: 'devnet only' })
   let body: { wallet?: string } | undefined
   try { body = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as { wallet?: string } | undefined } catch { body = undefined }

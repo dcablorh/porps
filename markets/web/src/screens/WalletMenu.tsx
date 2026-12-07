@@ -7,8 +7,15 @@ import { addrUrl } from '../lib/config'
 import { browseDeepLink, isMobileBrowser, sortWallets } from '../lib/wallets'
 import { Ico, num, short } from '../ui'
 
+/** Honest button copy: never promise an amount the shared faucet might not give. */
+function fundLabel(f: { capped: boolean; drip: number | null; dripAvailable: boolean }, usdc?: number) {
+  const more = usdc != null && usdc >= 5
+  if (f.capped && f.drip != null) return f.dripAvailable ? `Get ${f.drip} mUSDC (backup drip)` : 'Backup drip is empty, try later'
+  return more ? 'Get more mUSDC' : 'Get play mUSDC'
+}
+
 export function WalletMenu() {
-  const { pubkey, mode, walletName, balances, fund } = useAppState()
+  const { pubkey, mode, walletName, balances, balErr, loadBalances, fund, fundInfo } = useAppState()
   const { wallets, select, disconnect, connecting, connected } = useWallet()
   const [open, setOpen] = useState(false)
   const [pick, setPick] = useState(false)
@@ -35,9 +42,10 @@ export function WalletMenu() {
         <div className="panel walletmenu">
           <div className="label">{mode === 'wallet' ? `${walletName} · connected · devnet` : 'Burner wallet · this browser · devnet'}</div>
           <a className="plink nu" href={addrUrl(a)} target="_blank" rel="noreferrer">{short(a, 8)} <Ico n="ext" s={10} /></a>
-          <div className="kv"><span className="dim">mUSDC</span><span className="mono num">{balances ? num(balances.usdc, 2) : '…'}</span></div>
-          <div className="kv"><span className="dim">SOL for fees</span><span className="mono num">{balances ? balances.sol.toFixed(4) : '…'}</span></div>
-          <span className="btn" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { fund(); setOpen(false) }}>Get 1,000 mUSDC</span>
+          <div className="kv"><span className="dim">mUSDC</span><span className="mono num">{balances ? num(balances.usdc, 2) : balErr ? '—' : '…'}</span></div>
+          <div className="kv"><span className="dim">SOL for fees</span><span className="mono num">{balances ? balances.sol.toFixed(4) : balErr ? '—' : '…'}</span></div>
+          {balErr && !balances && <span className="footnote" style={{ fontSize: 12, cursor: 'pointer' }} onClick={() => loadBalances()}>Couldn't read your balance. Tap to retry.</span>}
+          <span className="btn" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { fund(); setOpen(false) }}>{fundLabel(fundInfo, balances?.usdc)}</span>
           {mode === 'burner' && (
             <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { navigator.clipboard.writeText(exportBurner() || ''); alert('Secret key copied. Devnet only, never send real funds.') }}>Copy secret key</span>
           )}

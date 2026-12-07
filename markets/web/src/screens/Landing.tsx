@@ -42,7 +42,7 @@ function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number })
 }
 
 export function Landing({ m }: { m: boolean }) {
-  const { markets, now, prints, stats, pubkey, mode, walletName, balances } = useAppState()
+  const { markets, now, prints, stats, pubkey, mode, walletName, balances, balErr } = useAppState()
   const live = liveRounds(markets || [], now)
   // the device shows a BTC round when one is live (as in the design), else the first live round
   const first = live.find((x) => x.asset.symbol === 'BTC') || live[0]
@@ -108,8 +108,8 @@ export function Landing({ m }: { m: boolean }) {
         <div className="mini col" style={{ gap: 0, marginTop: 4 }}>
           <div className="kv"><span className="dim">Wallet</span><span className="mono num">{mode === 'wallet' ? walletName : 'Burner'} · {pubkey ? short(pubkey.toBase58(), 4) : '…'}</span></div>
           <div className="kv"><span className="dim">Network</span><span className="mono row gap8"><span className="dot" />Solana devnet</span></div>
-          <div className="kv"><span className="dim">Balance</span><span className="mono num">{balances ? num(balances.usdc, 2) : '…'} <small className="dim">mUSDC</small></span></div>
-          <div className="kv"><span className="dim">Starter funds</span><span className="mono num">1,000.00 <small className="dim">mUSDC from the faucet</small></span></div>
+          <div className="kv"><span className="dim">Balance</span><span className="mono num">{balances ? num(balances.usdc, 2) : balErr ? '—' : '…'} <small className="dim">mUSDC</small></span></div>
+          <div className="kv"><span className="dim">Starter funds</span><span className="mono num">Free <small className="dim">mUSDC on first open</small></span></div>
         </div>
         <div className="footnote" style={{ fontSize: 13, lineHeight: '18px' }}>The burner is the zero-setup path and lives in this browser. You can also connect Solflare, Phantom, or any Solana wallet. Never send real funds to a burner.</div>
       </div>

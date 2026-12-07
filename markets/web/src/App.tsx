@@ -16,8 +16,8 @@ import { StatsScreen } from './screens/Stats'
 const TABS: [string, string, string][] = [['/markets', 'Markets', 'grid'], ['/positions', 'My positions', 'ticket'], ['/resolved', 'Resolved', 'check'], ['/stats', 'Stats', 'stats']]
 
 const Bal = ({ small }: { small?: boolean }) => {
-  const { balances } = useAppState()
-  return <span className="bal"><Coin size={small ? 24 : 26} label="$" cls="sky" /><span className="num">{balances ? num(balances.usdc, 2) : '…'}</span><small>mUSDC</small></span>
+  const { balances, balErr, loadBalances } = useAppState()
+  return <span className="bal" onClick={() => balErr && loadBalances()} style={balErr ? { cursor: 'pointer' } : undefined}><Coin size={small ? 24 : 26} label="$" cls="sky" /><span className="num">{balances ? num(balances.usdc, 2) : balErr ? '—' : '…'}</span><small>{balErr && !balances ? 'tap to retry' : 'mUSDC'}</small></span>
 }
 
 function Shell() {

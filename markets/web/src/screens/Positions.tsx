@@ -163,7 +163,7 @@ export function Positions({ m }: { m: boolean }) {
         <div className="disp" style={{ fontSize: m ? 26 : 34, lineHeight: 1.05 }}>No positions yet</div>
         <div className="dim" style={{ maxWidth: 460, margin: '0 auto', fontSize: 16, lineHeight: '24px' }}>Pick a round on SOL, BTC or ETH, call Up or Down, and your position shows up here with a live value and countdown.</div>
         <div className="row gap12" style={{ justifyContent: 'center', ...(m ? { flexDirection: 'column', alignItems: 'stretch' } : {}) }}><span className="btn" style={{ cursor: 'pointer' }} onClick={() => go('/markets')}>Open markets <Ico n="ext" s={12} c="#fff" /></span></div>
-        <div className="footnote" style={{ fontSize: 13 }}>{balances ? `Your burner wallet is ready. Balance ${num(balances.usdc, 2)} mUSDC on devnet.` : 'Setting up your burner wallet…'}{!history.length && balances && balances.usdc === 0 ? ' The faucet adds 1,000.00 mUSDC.' : ''}</div>
+        <div className="footnote" style={{ fontSize: 13 }}>{balances ? `Your burner wallet is ready. Balance ${num(balances.usdc, 2)} mUSDC on devnet.` : 'Setting up your burner wallet…'}{!history.length && balances && balances.usdc === 0 ? ' Free play mUSDC is sent when you first open the app; use the wallet menu if it has not arrived.' : ''}</div>
       </div>
     </div>
   ) : (

@@ -26,19 +26,30 @@ function proxyUrl() {
 /** Endpoint the Connection is constructed with. The fetch wrapper may rewrite later hops. */
 export const RPC_URL = envUrl() || proxyUrl()
 
-const FALLBACKS = Array.from(new Set([RPC_URL, proxyUrl(), PUBLIC].filter(Boolean)))
+/** Order: configured/primary endpoint (edge rewrite), the backup relay function, then public devnet. */
+const FALLBACKS = Array.from(new Set([RPC_URL, typeof window !== 'undefined' ? `${window.location.origin}/api/rpcx` : '', PUBLIC].filter(Boolean)))
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Heavy scans get longer; everything else must answer fast or we move to the next endpoint. */
+function attemptMs(init?: RequestInit) {
+  const body = typeof init?.body === 'string' ? init.body : ''
+  return /getProgramAccounts|getMultipleAccounts|getSignaturesForAddress|getParsedTransactions?/.test(body) ? 25_000 : 9_000
+}
 
 export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const orig = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
   const urls = [orig, ...FALLBACKS.filter((u) => u !== orig)]
+  const ms = attemptMs(init)
   let last: unknown = new Error('Could not reach Solana devnet')
-  for (const url of urls) {
-    // One retry on the current endpoint, then fall through to the next (proxy -> public).
-    for (let i = 0; i < 2; i++) {
+  for (let u = 0; u < urls.length; u++) {
+    // Two tries on the primary hop, one on each backup, each with its own timeout so nothing can hang.
+    const tries = u === 0 ? 2 : 1
+    for (let i = 0; i < tries; i++) {
+      const ac = new AbortController()
+      const timer = setTimeout(() => ac.abort(), ms)
       try {
-        const r = await fetch(url, { ...init, cache: 'no-store' })
+        const r = await fetch(urls[u], { ...init, cache: 'no-store', signal: ac.signal })
         if (r.status === 429 || r.status >= 500) {
           last = new Error(`rpc ${r.status}`)
           await sleep(200 * 2 ** i)
@@ -46,9 +57,9 @@ export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Pr
         }
         return r
       } catch (e) {
-        last = e
+        last = ac.signal.aborted ? new Error('rpc timeout') : e
         await sleep(200 * 2 ** i)
-      }
+      } finally { clearTimeout(timer) }
     }
   }
   throw last
