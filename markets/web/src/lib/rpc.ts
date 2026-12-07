@@ -2,7 +2,13 @@
  * Browser Solana RPC: prefer the same-origin /api/rpc proxy (Vercel edge rewrite to
  * devnet; avoids Safari/carrier failures talking to api.devnet.solana.com), then
  * fall back to the public devnet endpoint, with a short retry and backoff.
+ *
+ * Confirmation is HTTP polling only. The default @solana/web3.js path waits for a
+ * websocket at wss://<rpc>, and the /api/rpc rewrite cannot proxy wss, so
+ * confirmTransaction never resolved and the UI stayed on "Calling Down…".
  */
+import { Connection, type Commitment, type TransactionConfirmationStrategy, type RpcResponseAndContext, type SignatureResult } from '@solana/web3.js'
+
 const PROXY_PATH = '/api/rpc'
 const PUBLIC = 'https://api.devnet.solana.com'
 
@@ -46,4 +52,33 @@ export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     }
   }
   throw last
+}
+
+const CONFIRM_MS = 30_000
+
+/** Connection that confirms over HTTP (getSignatureStatuses) with a hard timeout. */
+export class PorpsConnection extends Connection {
+  constructor(endpoint: string) {
+    super(endpoint, { commitment: 'confirmed', fetch: rpcFetch })
+  }
+
+  async confirmTransaction(
+    strategy: TransactionConfirmationStrategy | string,
+    _commitment?: Commitment,
+  ): Promise<RpcResponseAndContext<SignatureResult>> {
+    const signature = typeof strategy === 'string' ? strategy : strategy.signature
+    const started = Date.now()
+    while (Date.now() - started < CONFIRM_MS) {
+      const res = await this.getSignatureStatuses([signature])
+      const st = res.value[0]
+      if (st) {
+        if (st.err) throw new Error('The trade was rejected on devnet. Try again.')
+        if (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized' || st.confirmationStatus === 'processed') {
+          return { context: res.context, value: { err: null } }
+        }
+      }
+      await sleep(400)
+    }
+    throw new Error("The trade was sent but couldn't be confirmed in time. Check your connection and try again.")
+  }
 }

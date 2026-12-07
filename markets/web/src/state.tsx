@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Connection, type Keypair, type PublicKey } from '@solana/web3.js'
+import { type Keypair, type PublicKey } from '@solana/web3.js'
 import { useWallet } from '@solana/wallet-adapter-react'
 import type { PmAmmClient, SwapDirection } from '@pm-amm/sdk'
 import { HALT_SECS, POLL_MS, RPC_URL } from './lib/config'
-import { rpcFetch } from './lib/rpc'
+import { PorpsConnection } from './lib/rpc'
 import { burnerClient, ensureFunded, getBalances, loadOrCreateBurner, readOnlyClient, type Balances } from './lib/burner'
 import { walletClient } from './lib/wallets'
 import { fetchHoldings, fetchPorpsMarkets, type Holding, type PorpsMarket } from './lib/markets'
@@ -11,7 +11,7 @@ import { readPrints, type PythPrint } from './lib/pyth'
 import { minOutput, quoteSwap } from './lib/pm-amm-helpers'
 import { fetchUserHistory, type UserEvent } from './lib/user'
 
-export const conn = new Connection(RPC_URL, { commitment: 'confirmed', fetch: rpcFetch })
+export const conn = new PorpsConnection(RPC_URL)
 
 export interface Stats {
   updatedAt: number; markets: number; users: number; trades: number; volume: number; fees: number; marketsTraded: number; internalTrades: number; upShare: number
@@ -146,7 +146,10 @@ function useApp() {
       if (!fresh) throw new Error('market not found')
       const raw = Math.round(stake * 1e6)
       const q = quoteSwap(fresh, dir, raw)
-      const sig = await client.send.swap(m.pda, dir, raw, minOutput(q))
+      const sig = await Promise.race([
+        client.send.swap(m.pda, dir, raw, minOutput(q)),
+        new Promise<string>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
+      ])
       setToast({ text: `${side === 'up' ? 'Up' : 'Down'} for ${stake.toFixed(2)} mUSDC: ${(q.out / 1e6).toFixed(2)} shares, pays ${(q.out / 1e6).toFixed(2)} mUSDC if right`, sig })
       refresh()
       return true
@@ -163,7 +166,10 @@ function useApp() {
       const dir: SwapDirection = h.yes > 0 ? 'yesToUsdc' : 'noToUsdc'
       const raw = Math.floor((h.yes > 0 ? h.yes : h.no) * 1e6)
       const q = quoteSwap(fresh, dir, raw)
-      const sig = await client.send.swap(h.market.pda, dir, raw, minOutput(q))
+      const sig = await Promise.race([
+        client.send.swap(h.market.pda, dir, raw, minOutput(q)),
+        new Promise<string>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
+      ])
       setToast({ text: `Sold for ${(q.out / 1e6).toFixed(2)} mUSDC`, sig })
       refresh()
     } catch (e) { setToast({ text: errText(e), bad: true }) }

@@ -6,7 +6,7 @@
  *
  * Limits are enforced from the drip wallet's on-chain history (memo
  * "porps-drip v1 w=<wallet> i=<ip hash>"):
- *   - one drip per wallet per 24 h, one drip per IP per 24 h (IP is salted and hashed)
+ *   - one drip per wallet per 24 h, at most DRIP_MAX_PER_IP per IP per 24 h (IP is salted and hashed; higher than 1 because many phones share a carrier NAT)
  *   - at most DRIP_MAX_PER_HOUR and DRIP_MAX_PER_DAY across everyone
  *   - nothing is sent if the wallet would drop below DRIP_RESERVE_MUSDC
  * The drip wallet also pays to create the player's mUSDC account if needed, so a
@@ -23,6 +23,7 @@ const DRIP = Number(process.env.DRIP_MUSDC || 100)
 const RESERVE = Number(process.env.DRIP_RESERVE_MUSDC || 50)
 const MAX_PER_HOUR = Number(process.env.DRIP_MAX_PER_HOUR || 10)
 const MAX_PER_DAY = Number(process.env.DRIP_MAX_PER_DAY || 40)
+const MAX_PER_IP = Number(process.env.DRIP_MAX_PER_IP || 8)
 const SKIP_IF_HAS = 5
 const DAY = 86_400, HOUR = 3_600
 const MEMO = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr')
@@ -91,7 +92,7 @@ export default async function handler(req: Req, res: Res) {
     if (have >= SKIP_IF_HAS) return res.status(200).json({ ok: true, usdc: 0, already: have })
     const now = Math.floor(Date.now() / 1000)
     if (drips.some((d) => d.w === wallet)) return res.status(429).json({ error: 'Play-money drip already sent to this wallet today. One per wallet per day.' })
-    if (drips.some((d) => d.i === ih)) return res.status(429).json({ error: 'Play-money drip already sent to your network today. One per day.' })
+    if (drips.filter((d) => d.i === ih).length >= MAX_PER_IP) return res.status(429).json({ error: 'Play-money drip already sent to your network enough times today. Try again tomorrow.' })
     const lastHour = drips.filter((d) => now - d.t < HOUR)
     if (lastHour.length >= MAX_PER_HOUR) {
       const wait = Math.max(1, Math.ceil((HOUR - (now - Math.min(...lastHour.map((d) => d.t)))) / 60))
