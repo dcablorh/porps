@@ -403,7 +403,9 @@ export class Keeper {
   async openWindows(porps: { pda: PublicKey; m: MarketAccount; p: ReturnType<typeof parseName> }[], prints: Map<string, PythPrint>, rs: ResolverStatus, t: number) {
     const b0 = await this.balances()
     // Fee/rent budget: native SOL above the reserve, plus wrapped SOL the builder can unwrap (it is still its SOL).
-    let feeSol = Math.max(0, b0.sol - SOL_FEE_RESERVE) + b0.wsol
+    // Count all of the builder's SOL, native plus wrapped: the unwrap step below turns returned wSOL back into native
+    // SOL for rent, so subtracting SOL_FEE_RESERVE here switched short rounds off while the builder still had ~0.4 SOL.
+    let feeSol = b0.sol + b0.wsol
     let nativeSol = b0.sol
     const visited = t - (await this.lastVisit()) <= PRESENCE_WINDOW_SECS
     for (const h of HORIZONS) {
