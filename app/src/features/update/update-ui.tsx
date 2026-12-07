@@ -21,10 +21,8 @@ export function UpdateBanner() {
         marginHorizontal: 8,
         marginBottom: 4,
         backgroundColor: L.yellow,
-        borderWidth: 2,
-        borderColor: L.line,
         borderRadius: 100,
-        paddingHorizontal: 10,
+        paddingHorizontal: 14,
         paddingVertical: 8,
         justifyContent: 'center',
       }}

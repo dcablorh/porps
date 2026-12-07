@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
 import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { glow, POP, POP_FONT } from '../theme/pop-theme'
-import { CONSOLE_MODES } from './console-modes'
+import { CART_COLOR, CONSOLE_MODES } from './console-modes'
 import { onResultFx, playResultFx } from './console-fx'
 
 /** Perspective floor grid, fading toward the horizon. */
@@ -61,9 +61,13 @@ export function GameList({ current, pick, onPick, onPlay }: { current: number; p
             accessibilityState={{ selected: on }}
             accessibilityLabel={`${m.title}. ${LINES[m.value]}`}
             onPress={() => (on ? onPlay(i) : onPick(i))}
-            style={[st.row, on && { backgroundColor: 'rgba(255,210,58,0.12)', borderLeftColor: POP.sunburst }]}
+            style={[
+              st.row,
+              { borderLeftColor: CART_COLOR[m.value] },
+              on && { backgroundColor: '#fff8e1' },
+            ]}
           >
-            <Text style={[st.num, { color: on ? POP.sunburst : POP.inkMuted }]}>{`0${i + 1}`}</Text>
+            <Text style={[st.num, { color: CART_COLOR[m.value] }]}>{`0${i + 1}`}</Text>
             <View style={{ flex: 1 }}>
               <Text style={[st.title, on && glow(POP.sunburst, 8)]}>{m.title}</Text>
               <Text style={st.sub} numberOfLines={1}>
@@ -171,18 +175,18 @@ export function ResultScreen({ result, anim, onDismiss }: { result: Result; anim
 
 const st = StyleSheet.create({
   head: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14 },
-  headDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#ffd23a' },
-  headText: { fontFamily: POP_FONT.label, fontSize: 11, letterSpacing: 1.6, color: '#8aa398' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderLeftWidth: 3, borderLeftColor: 'transparent', borderBottomWidth: 1, borderBottomColor: 'rgba(233,255,243,0.08)' },
+  headDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#ff5e24' },
+  headText: { fontFamily: POP_FONT.label, fontSize: 11, letterSpacing: 1.6, color: '#5c6066' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 11, borderLeftWidth: 3, borderLeftColor: 'transparent', borderBottomWidth: 1, borderBottomColor: '#e6e6e6' },
   num: { fontFamily: POP_FONT.label, fontSize: 13 },
-  title: { fontFamily: POP_FONT.display, fontSize: 18, letterSpacing: 1, color: '#e9fff3' },
-  sub: { fontFamily: POP_FONT.body, fontSize: 12, color: '#8aa398' },
-  fun: { fontFamily: POP_FONT.label, fontSize: 9, letterSpacing: 1, color: '#2ee6c8', borderWidth: 1, borderColor: '#2ee6c8', borderRadius: 4, paddingHorizontal: 5 },
-  now: { fontFamily: POP_FONT.label, fontSize: 9, letterSpacing: 1, color: '#3dff9a' },
-  arrow: { fontSize: 12, color: '#ffd23a' },
+  title: { fontFamily: POP_FONT.display, fontSize: 22, letterSpacing: 0.4, color: '#000000' },
+  sub: { fontFamily: POP_FONT.body, fontSize: 12, color: '#5c6066' },
+  fun: { fontFamily: POP_FONT.label, fontSize: 9, letterSpacing: 1, color: '#232629', backgroundColor: '#e3f1fe', borderRadius: 9999, paddingHorizontal: 7, paddingVertical: 1 },
+  now: { fontFamily: POP_FONT.label, fontSize: 9, letterSpacing: 1, color: '#000000', backgroundColor: '#e6e51e', borderRadius: 9999, paddingHorizontal: 7, paddingVertical: 1 },
+  arrow: { fontSize: 12, color: '#7700ff' },
   kicker: { fontFamily: POP_FONT.heavy, fontSize: 15, letterSpacing: 3 },
   amount: { fontFamily: POP_FONT.display, fontSize: 46, marginTop: 2, paddingHorizontal: 16 },
-  streak: { marginTop: 8, borderWidth: 1.5, borderColor: '#ffd23a', borderRadius: 5, paddingHorizontal: 12, paddingVertical: 3 },
-  streakText: { fontFamily: POP_FONT.label, fontSize: 13, letterSpacing: 2, color: '#ffd23a' },
-  cont: { marginTop: 16, fontFamily: POP_FONT.label, fontSize: 11, letterSpacing: 2, color: '#cfe9dc' },
+  streak: { marginTop: 8, borderWidth: 1.5, borderColor: '#e6e51e', backgroundColor: '#e6e51e', borderRadius: 9999, paddingHorizontal: 12, paddingVertical: 3 },
+  streakText: { fontFamily: POP_FONT.label, fontSize: 13, letterSpacing: 2, color: '#000000' },
+  cont: { marginTop: 16, fontFamily: POP_FONT.label, fontSize: 11, letterSpacing: 2, color: '#5c6066' },
 })

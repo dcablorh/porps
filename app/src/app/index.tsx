@@ -43,7 +43,8 @@ function NativeBoot() {
           onFinish={onboarding.finish}
         />
       ) : null}
-      <StatusBar style="light" />
+      {/* Light canvas, so the status bar has to be dark or the clock disappears. */}
+      <StatusBar style="dark" />
     </View>
   )
 }

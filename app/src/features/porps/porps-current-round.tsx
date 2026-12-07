@@ -1,9 +1,10 @@
 /**
- * The bet you just placed: live "Right now you'd take" projection (§22), then the
- * "Inking the result…" beat (§23) while the keeper settles, then a stamped result.
+ * The bet you just placed: the live projection while the clock runs, the settle beat while the keeper works, then a
+ * stamped result. Arcade-sketchpad: result cards are Highlighter (won) / Paper (lost) with a pixel number.
  */
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
+import { CARD_SHADOW } from '../theme/pop-theme'
 import { playResultFx } from '../console/console-fx'
 import { hLight } from './modes/haptic'
 import { sfx } from './modes/sfx'
@@ -92,8 +93,8 @@ export function PorpsCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; fee
     return <LiveProjection winning={winning} amount={amount} cushion={cushion} secondsLeft={secondsLeft} />
   if (!entry && !RELAYER_URL)
     return (
-      <View className="w-full rounded-[28px] border-2 border-lcd-line bg-lcd-panel p-5">
-        <Text className="font-ui text-[16px] font-extrabold text-lcd-text">
+      <View className="w-full rounded-[28px] bg-lcd-panel p-5" style={CARD_SHADOW}>
+        <Text className="font-ui text-[16px] leading-snug text-lcd-text">
           Time&apos;s up. Tap SETTLE in My Bets to ink the result.
         </Text>
       </View>
@@ -103,16 +104,18 @@ export function PorpsCurrentRound({ ticket, feeBps }: { ticket: RoundTicket; fee
   const won = entry.status === 'WON'
   return (
     <View
-      className={`w-full items-center rounded-[28px] border-2 border-lcd-line p-5 ${won ? 'bg-lcd-green' : 'bg-lcd-panel'}`}
+      className={`w-full items-center rounded-[28px] p-5 ${won ? 'bg-lcd-yellow' : 'bg-lcd-panel'}`}
+      style={won ? undefined : CARD_SHADOW}
     >
-      <View className="px-3 py-1">
-        <Text className={`font-display text-[30px] uppercase ${won ? 'text-lcd-ink' : 'text-lcd-red'}`}>
-          {entry.status === 'REFUNDED' ? 'REFUNDED' : won ? 'CALLED IT!' : 'NOT THIS TICK'}
+      <View className="rounded-full bg-lcd-panel2 px-3 py-1">
+        <Text className="font-mono text-[10px] uppercase tracking-[0.08em] text-lcd-dim">
+          {entry.status === 'REFUNDED' ? 'Refunded' : won ? 'Called it' : 'Not this tick'}
         </Text>
       </View>
-      <Text className={`mt-2 font-display text-[40px] ${won ? 'text-lcd-ink' : 'text-lcd-text'}`}>
-        {entry.status === 'REFUNDED' ? '±0' : formatPlay(net, { signed: true })} PLAY
+      <Text className="mt-2 font-display text-[44px] leading-none text-lcd-text">
+        {entry.status === 'REFUNDED' ? '±0' : formatPlay(net, { signed: true })}
       </Text>
+      <Text className="font-mono text-[10px] uppercase tracking-[0.08em] text-lcd-dim">PLAY</Text>
     </View>
   )
 }

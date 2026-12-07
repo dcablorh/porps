@@ -5,16 +5,24 @@ import { useConsolePress, useInConsole } from '../../console/console-context'
 import { hMedium, hSelect } from './haptic'
 import { formatGhs, formatPlay, GHS_NOTICE } from './units'
 import { F, L, R } from './tokens'
-import { liveStyles, POP } from '../../theme/pop-theme'
+import { CARD_SHADOW, liveStyles } from '../../theme/pop-theme'
 
-/** Misregistration plate: a solid offset copy behind the content. */
+/**
+ * The shared screen kit for every mode screen — "arcade sketchpad" (docs/design/porps-arcade-sketchpad.md).
+ *
+ * Cards are Paper White with a soft cool shadow and no outline. Anything you press is a pill: Highlighter Yellow for
+ * the decisive action, Carbon for the companion, recessed paper for everything else. Numbers use Jersey 10.
+ */
+
+/** Kept as a plain wrapper so callers don't change; the offset misregistration plate is gone. */
 export function Plate({ children, style }: { children: ReactNode; color?: string; style?: StyleProp<ViewStyle>; radius?: number }) {
-  // The offset plate is gone on the LCD screen; kept as a wrapper so callers don't change.
   return <View style={[{ position: 'relative' }, style]}>{children}</View>
 }
 
 export function Card({ children, style, bg = L.panel }: { children: ReactNode; style?: StyleProp<ViewStyle>; bg?: string }) {
-  return <View style={[s.card, { backgroundColor: bg }, style]}>{children}</View>
+  // A wash bg (Cloud Mist / Peach / Highlighter) is flat; only Paper White cards carry the shadow.
+  const flat = bg !== L.panel
+  return <View style={[s.card, { backgroundColor: bg }, flat ? null : CARD_SHADOW, style]}>{children}</View>
 }
 
 export function Tag({ children, color = L.dim, style }: { children: ReactNode; color?: string; style?: StyleProp<ViewStyle> }) {
@@ -27,47 +35,73 @@ export function Tag({ children, color = L.dim, style }: { children: ReactNode; c
 
 export function Display({ children, size = 30, color = L.text, style }: { children: ReactNode; size?: number; color?: string; style?: object }) {
   return (
-    <Text style={[{ fontFamily: F.display, fontSize: size, lineHeight: size * 1.0, color, textTransform: 'uppercase', fontVariant: ['tabular-nums'] }, style]}>
+    <Text
+      style={[
+        { fontFamily: F.display, fontSize: size, lineHeight: size * 1.0, color, textTransform: 'uppercase', fontVariant: ['tabular-nums'] },
+        style,
+      ]}
+    >
       {children}
     </Text>
   )
 }
 
-/** The one big CTA outside the console: a brand pill with a 2px outline and the hard press edge, label + optional key pill. */
-export function PressButton({ label, pill, onPress, disabled, busy, a11y, tone = 'yellow' }: { label: string; pill?: string; onPress: () => void; disabled?: boolean; busy?: boolean; a11y?: string; tone?: 'yellow' | 'bone' }) {
+/**
+ * The one big CTA outside the console: the Highlighter Yellow pill. Inside the console the deck PressBar is this
+ * button, so it renders nothing there.
+ */
+export function PressButton({
+  label,
+  pill,
+  onPress,
+  disabled,
+  busy,
+  a11y,
+  tone = 'yellow',
+}: {
+  label: string
+  pill?: string
+  onPress: () => void
+  disabled?: boolean
+  busy?: boolean
+  a11y?: string
+  tone?: 'yellow' | 'bone'
+}) {
   const locked = disabled || busy
-  // Inside the console the deck PressBar is this button (console-spec §5).
   const inConsole = useInConsole()
   useConsolePress({ label: busy ? 'SENDING…' : label, pill: busy ? undefined : pill, disabled: !!disabled, busy: !!busy, a11y, onPress })
   if (inConsole) return null
+  const ghost = tone === 'bone'
   return (
-    <View style={{ height: 82 }}>
-      <View style={[s.btnPlate, { backgroundColor: POP.press }]} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={a11y ?? label}
-        accessibilityState={{ disabled: !!locked, busy: !!busy }}
-        disabled={locked}
-        onPressIn={hMedium}
-        onPress={onPress}
-        style={({ pressed }) => [
-          s.btnFace,
-          { backgroundColor: locked ? L.panel2 : tone === 'yellow' ? L.brand : L.panel },
-          pressed && { transform: [{ translateY: 4 }] },
-        ]}
-      >
-        {busy ? <ActivityIndicator color={L.dim} /> : null}
-        <Text style={[s.btnLabel, locked ? { color: L.dim } : tone === 'bone' ? { color: L.text } : null]}>{busy ? 'SENDING…' : label}</Text>
-        {pill && !busy ? (
-          <View style={s.keyPill}>
-            <Text style={s.keyPillText}>{pill}</Text>
-          </View>
-        ) : null}
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y ?? label}
+      accessibilityState={{ disabled: !!locked, busy: !!busy }}
+      disabled={locked}
+      onPressIn={hMedium}
+      onPress={onPress}
+      style={({ pressed }) => [
+        s.btnFace,
+        locked
+          ? { backgroundColor: L.panel2 }
+          : ghost
+            ? { borderWidth: 1.5, borderColor: L.text }
+            : { backgroundColor: L.brand },
+        pressed && !locked && { opacity: 0.85 },
+      ]}
+    >
+      {busy ? <ActivityIndicator color={L.dim} /> : null}
+      <Text style={[s.btnLabel, locked ? { color: L.dim } : ghost ? { color: L.text } : null]}>{busy ? 'SENDING…' : label}</Text>
+      {pill && !busy ? (
+        <View style={s.keyPill}>
+          <Text style={s.keyPillText}>{pill}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   )
 }
 
+/** Secondary pill: Carbon outline. `ghost` is the quiet text-only variant. */
 export function Pill({ label, onPress, ghost, disabled, small }: { label: string; onPress: () => void; ghost?: boolean; disabled?: boolean; small?: boolean }) {
   return (
     <Pressable
@@ -78,13 +112,13 @@ export function Pill({ label, onPress, ghost, disabled, small }: { label: string
       onPress={onPress}
       style={({ pressed }) => [
         s.pill,
-        small && { height: 36, paddingHorizontal: 12 },
-        ghost ? { backgroundColor: 'transparent', borderBottomWidth: 2 } : { backgroundColor: pressed ? L.yellow : L.panel },
-        pressed && !ghost && { transform: [{ translateY: 3 }], borderBottomWidth: 2 },
+        small && { height: 36, paddingHorizontal: 14 },
+        ghost ? null : { borderWidth: 1.5, borderColor: L.text },
+        pressed && !ghost && { backgroundColor: L.panel2 },
         disabled && { opacity: 0.4 },
       ]}
     >
-      <Text style={[s.pillLabel, small && { fontSize: 12 }, ]}>{label}</Text>
+      <Text style={[s.pillLabel, small && { fontSize: 12 }, ghost && { color: L.dim }]}>{label}</Text>
     </Pressable>
   )
 }
@@ -96,8 +130,18 @@ export interface ChipItem<T extends string | number> {
   disabled?: boolean
 }
 
-/** Row of radio chips (stake / leverage / duration). */
-export function Chips<T extends string | number>({ items, value, onChange, disabled }: { items: ChipItem<T>[]; value: T; onChange: (v: T) => void; disabled?: boolean }) {
+/** Row of radio chips (stake / leverage / duration). The selected one is a Highlighter fill, not an outline. */
+export function Chips<T extends string | number>({
+  items,
+  value,
+  onChange,
+  disabled,
+}: {
+  items: ChipItem<T>[]
+  value: T
+  onChange: (v: T) => void
+  disabled?: boolean
+}) {
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {items.map((it) => {
@@ -116,7 +160,7 @@ export function Chips<T extends string | number>({ items, value, onChange, disab
             }}
             style={{ flex: 1, opacity: off ? 0.4 : 1 }}
           >
-            <View style={[s.chip, { backgroundColor: on ? L.brand : L.panel }]}>
+            <View style={[s.chip, { backgroundColor: on ? L.brand : L.panel2 }]}>
               <Text style={[s.chipLabel, on && { color: L.onBrand }]}>{it.label}</Text>
               {it.sub ? <Text style={[s.chipSub, on && { color: L.onBrand }]}>{it.sub}</Text> : null}
             </View>
@@ -127,7 +171,19 @@ export function Chips<T extends string | number>({ items, value, onChange, disab
   )
 }
 
-export function Segmented<T extends string>({ items, value, onChange, disabled, dark = true }: { items: { key: T; label: string }[]; value: T; onChange: (v: T) => void; disabled?: boolean; dark?: boolean }) {
+export function Segmented<T extends string>({
+  items,
+  value,
+  onChange,
+  disabled,
+  dark = true,
+}: {
+  items: { key: T; label: string }[]
+  value: T
+  onChange: (v: T) => void
+  disabled?: boolean
+  dark?: boolean
+}) {
   return (
     <View style={[s.segTrack, { backgroundColor: dark ? L.panel2 : L.panel }]}>
       {items.map((it) => {
@@ -143,7 +199,7 @@ export function Segmented<T extends string>({ items, value, onChange, disabled, 
               hSelect()
               onChange(it.key)
             }}
-            style={[s.segItem, on && { backgroundColor: L.brand, borderWidth: 2, borderColor: L.line }]}
+            style={[s.segItem, on && { backgroundColor: L.brand }]}
           >
             <Text style={[s.segLabel, { color: on ? L.onBrand : L.text }]}>{it.label}</Text>
           </Pressable>
@@ -157,16 +213,28 @@ export function BalanceChip({ lamports }: { lamports?: bigint | number | null })
   return (
     <View style={s.balance}>
       <View style={s.coin}>
-        <Text style={{ fontFamily: F.mono, fontSize: 13, color: L.ink }}>P</Text>
+        <Text style={{ fontFamily: F.mono, fontSize: 11, color: L.ink }}>P</Text>
       </View>
-      <Text style={{ fontFamily: F.mono, fontSize: 14, color: L.text, fontVariant: ['tabular-nums'] }}>
+      <Text style={{ fontFamily: F.display, fontSize: 20, lineHeight: 22, color: L.text, fontVariant: ['tabular-nums'] }}>
         {lamports === undefined || lamports === null ? '—' : formatPlay(lamports)}
       </Text>
     </View>
   )
 }
 
-export function TopBar({ title, onBack, balance, titleColor = L.text, right }: { title: string; onBack?: () => void; balance?: bigint | number | null; titleColor?: string; right?: ReactNode }) {
+export function TopBar({
+  title,
+  onBack,
+  balance,
+  titleColor = L.text,
+  right,
+}: {
+  title: string
+  onBack?: () => void
+  balance?: bigint | number | null
+  titleColor?: string
+  right?: ReactNode
+}) {
   // Console: back + balance move to the shell header; the title row keeps an optional control (expiry seg).
   const inConsole = useInConsole()
   if (inConsole)
@@ -182,7 +250,7 @@ export function TopBar({ title, onBack, balance, titleColor = L.text, right }: {
     <View style={s.topBar}>
       {onBack ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={4} onPress={onBack} style={s.back}>
-          <Text style={{ fontFamily: F.mono, fontSize: 22, color: L.text }}>←</Text>
+          <Text style={{ fontFamily: F.mono, fontSize: 20, color: L.text }}>←</Text>
         </Pressable>
       ) : (
         <View style={{ width: 44 }} />
@@ -201,9 +269,13 @@ export function NoticeLine({ children, color = L.dim, center }: { children: Reac
 
 /** "≈ GH₵ x" secondary tag; the notice line is rendered once per screen via <GhsNotice/>. */
 export function IndicativeAmount({ play, color = L.text }: { play: number; color?: string }) {
-  return <Text style={{ fontFamily: F.mono, fontSize: 11, fontWeight: '700', letterSpacing: 0.9, color }}>{formatGhs(play)}</Text>
+  return <Text style={{ fontFamily: F.mono, fontSize: 10, letterSpacing: 0.9, color }}>{formatGhs(play)}</Text>
 }
-export const GhsNotice = ({ color }: { color?: string }) => <NoticeLine color={color} center>{GHS_NOTICE}</NoticeLine>
+export const GhsNotice = ({ color }: { color?: string }) => (
+  <NoticeLine color={color} center>
+    {GHS_NOTICE}
+  </NoticeLine>
+)
 
 /** Full-screen stage with safe-area padding and a bottom dock for the main action. */
 export function Stage({ children, dock, bg = L.screen, scroll = true }: { children: ReactNode; dock?: ReactNode; bg?: string; scroll?: boolean }) {
@@ -250,30 +322,53 @@ export function friendlyError(e: unknown): string {
   return raw.length > 140 ? `${raw.slice(0, 140)}…` : raw
 }
 
-/** 2px outline plus a hard near-black bottom edge: the Pop Trade "press" edge, as borders so it needs no extra view. */
-const edge = () => ({ borderWidth: 2, borderColor: POP.outline, borderBottomWidth: 5, borderBottomColor: POP.press })
-
 const s = liveStyles(() =>
   StyleSheet.create({
-  card: { borderRadius: R.md, padding: 14, borderWidth: 2, borderColor: L.line },
-  tag: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
-  btnPlate: { position: 'absolute', left: 0, right: 0, top: 4, height: 76, borderRadius: R.full },
-  btnFace: { height: 76, borderRadius: R.full, borderWidth: 2, borderColor: L.line, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 },
-  btnLabel: { fontFamily: F.mono, fontSize: 22, color: L.onBrand, textTransform: 'uppercase', letterSpacing: 0.6 },
-  keyPill: { backgroundColor: L.yellow, borderWidth: 2, borderColor: L.line, borderRadius: R.full, paddingHorizontal: 9, paddingVertical: 3 },
-  keyPillText: { fontFamily: F.mono, fontSize: 11, letterSpacing: 0.6, color: L.ink },
-  pill: { height: 48, borderRadius: R.full, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center', ...edge() },
-  pillLabel: { fontFamily: F.mono, fontSize: 13, letterSpacing: 0.6, color: L.text, textTransform: 'uppercase' },
-  chip: { minHeight: 48, borderRadius: R.full, borderWidth: 2, borderColor: L.line, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
-  chipLabel: { fontFamily: F.mono, fontSize: 14, color: L.text },
-  chipSub: { fontFamily: F.body, fontSize: 9.5, color: L.dim, letterSpacing: 0.3 },
-  segTrack: { flexDirection: 'row', borderRadius: R.full, borderWidth: 2, borderColor: L.line, padding: 3, gap: 3 },
-  segItem: { flex: 1, height: 40, borderRadius: R.full, alignItems: 'center', justifyContent: 'center' },
-  segLabel: { fontFamily: F.mono, fontSize: 13, letterSpacing: 0.6 },
-  balance: { height: 40, borderRadius: R.full, borderWidth: 2, borderColor: L.line, backgroundColor: L.panel, paddingLeft: 5, paddingRight: 14, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  coin: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: L.line, backgroundColor: L.yellow, alignItems: 'center', justifyContent: 'center' },
-  topBar: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
-  back: { width: 44, height: 44, borderRadius: 22, backgroundColor: L.panel, alignItems: 'center', justifyContent: 'center', ...edge() },
-  notice: { fontFamily: F.body, fontSize: 11, letterSpacing: 0.3, textTransform: 'uppercase' },
-  error: { fontFamily: F.mono, fontSize: 12, color: L.red, textAlign: 'center', backgroundColor: L.panel, borderRadius: R.md, borderWidth: 2, borderColor: L.red, padding: 10, overflow: 'hidden' },
-}))
+    card: { borderRadius: R.card, padding: 16 },
+    tag: { fontFamily: F.mono, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase' },
+    btnFace: {
+      height: 64,
+      borderRadius: R.full,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 12,
+    },
+    btnLabel: { fontFamily: F.ui, fontSize: 17, color: L.onBrand, letterSpacing: 0.2 },
+    keyPill: { backgroundColor: L.text, borderRadius: R.full, paddingHorizontal: 10, paddingVertical: 3 },
+    keyPillText: { fontFamily: F.mono, fontSize: 10, letterSpacing: 0.6, color: L.panel, textTransform: 'uppercase' },
+    pill: { height: 48, borderRadius: R.full, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' },
+    pillLabel: { fontFamily: F.mono, fontSize: 13, letterSpacing: 0.4, color: L.text },
+    chip: { minHeight: 50, borderRadius: R.full, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+    chipLabel: { fontFamily: F.display, fontSize: 19, lineHeight: 21, color: L.text },
+    chipSub: { fontFamily: F.body, fontSize: 9, letterSpacing: 0.3, color: L.dim },
+    segTrack: { flexDirection: 'row', borderRadius: R.full, padding: 3, gap: 3 },
+    segItem: { flex: 1, height: 40, borderRadius: R.full, alignItems: 'center', justifyContent: 'center' },
+    segLabel: { fontFamily: F.mono, fontSize: 12, letterSpacing: 0.4 },
+    balance: {
+      height: 40,
+      borderRadius: R.full,
+      backgroundColor: L.panel,
+      paddingLeft: 5,
+      paddingRight: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      ...CARD_SHADOW,
+    },
+    coin: { width: 26, height: 26, borderRadius: 13, backgroundColor: L.yellow, alignItems: 'center', justifyContent: 'center' },
+    topBar: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+    back: { width: 44, height: 44, borderRadius: 22, backgroundColor: L.panel, alignItems: 'center', justifyContent: 'center', ...CARD_SHADOW },
+    notice: { fontFamily: F.body, fontSize: 9.5, letterSpacing: 0.4, textTransform: 'uppercase' },
+    error: {
+      fontFamily: F.mono,
+      fontSize: 11,
+      color: L.red,
+      textAlign: 'center',
+      backgroundColor: L.panel,
+      borderRadius: R.md,
+      padding: 10,
+      overflow: 'hidden',
+    },
+  }),
+)

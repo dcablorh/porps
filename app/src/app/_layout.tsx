@@ -1,6 +1,14 @@
 import '../global.css'
 
-import { ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold, useFonts } from '@expo-google-fonts/chakra-petch'
+import { Jersey10_400Regular } from '@expo-google-fonts/jersey-10'
+import {
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
+} from '@expo-google-fonts/manrope'
+import { useFonts } from 'expo-font'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Slot } from 'expo-router'
 import { useEffect } from 'react'
@@ -36,7 +44,15 @@ function PopThemeRoot({ children }: { children: React.ReactNode }) {
 }
 
 export default function Layout() {
-  const [fontsLoaded, fontError] = useFonts({ ChakraPetch_500Medium, ChakraPetch_600SemiBold, ChakraPetch_700Bold })
+  // Jersey 10 = pixel display voice, Manrope = everything readable (see docs/design/porps-arcade-sketchpad.md).
+  const [fontsLoaded, fontError] = useFonts({
+    Jersey10_400Regular,
+    Manrope_400Regular,
+    Manrope_500Medium,
+    Manrope_600SemiBold,
+    Manrope_700Bold,
+    Manrope_800ExtraBold,
+  })
   // Hold the first frame until the fonts are in (or failed: fall back to system faces rather than block).
   if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: POP.ground }} />
   return (

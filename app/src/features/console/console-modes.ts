@@ -19,6 +19,24 @@ export const CONSOLE_MODES: (DialItem<ConsoleModeKey> & { title: string })[] = [
   { value: 'arcade', label: 'ARCADE', title: 'ARCADE' },
 ]
 
+/**
+ * Cartridge colours: one hue per game, the way a handheld shelf reads. They stay inside the palette (Sunbeam,
+ * Electric Violet, Signal Orange, Signal Blue, Peach) and are used as a label band + glyph tint — never as body text,
+ * never as a full screen fill. This is what makes the home screen colourful without becoming noisy.
+ */
+export const CART_COLOR: Record<ConsoleModeKey, string> = {
+  updown: '#ffc500',
+  range: '#7700ff',
+  lucky: '#ff5e24',
+  moonshot: '#466cf3',
+  arcade: '#ff8562',
+}
+
+/** Every mode that has a cartridge colour, including the board. */
+export type CartMode = ConsoleModeKey | 'ranks' | 'updown' | 'range'
+export const cartColor = (mode: string): string =>
+  (CART_COLOR as Record<string, string>)[mode] ?? (mode === 'ranks' ? '#312f27' : '#ffc500')
+
 export const isConsoleMode = (v: unknown): v is ConsoleModeKey => typeof v === 'string' && CONSOLE_MODES.some((m) => m.value === v)
 
 /** StakeDial detents: 10/25/50/100/250 PLAY = 0.01–0.25 devnet SOL (spec §4.1). */

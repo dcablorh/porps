@@ -21,9 +21,13 @@ const N = LUCKY_TABLE.length // 16 equally likely slots (same table as the progr
 const SEG = 360 / N
 const SIZE = 300
 const CX = SIZE / 2
-const OUTER_PALETTE = [L.yellow, L.blue, L.coral, L.cyan, L.pink, L.green]
-/** Outer wedges light enough to need dark text. */
-const LIGHT_WEDGE = new Set<string>([L.yellow, L.cyan, L.green])
+/**
+ * Four hues only, cycling around the 16 slots: Highlighter, recessed paper, Cloud Mist, Peach Wash. No fifth colour is
+ * introduced for the wheel — the payout is read from the label, not from a colour code.
+ */
+const OUTER_PALETTE = [L.yellow, L.panel2, L.mint, L.pink]
+/** Every wedge is light, so text is always Carbon. */
+const LIGHT_WEDGE = new Set<string>([L.yellow, L.panel2, L.mint, L.pink])
 
 function polar(r: number, deg: number) {
   const a = ((deg - 90) * Math.PI) / 180

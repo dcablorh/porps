@@ -10,6 +10,7 @@ import { CONSOLE_PREVIEW, LossLimitLock } from '../features/console/console-gate
 import { ConsoleMenu } from '../features/console/console-menu'
 import { ResultScreen } from '../features/console/console-screens'
 import { L } from '../features/porps/modes/tokens'
+import { POP_FONT } from '../features/theme/pop-theme'
 import { ComingSoonCard } from '../features/porps/ui/porps-ui-coming-soon'
 import { LimitMeter } from '../features/porps/ui/porps-ui-limit'
 import { InkingBeat, LiveProjection } from '../features/porps/ui/porps-ui-motion'
@@ -22,7 +23,7 @@ const still = new Animated.Value(1)
 function Page({ title, children }: { title: string; children: ReactNode }) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: L.screen }} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Text style={{ fontFamily: 'ChakraPetch_600SemiBold', fontSize: 12, letterSpacing: 0.6, color: L.dim }}>{title}</Text>
+      <Text style={{ fontFamily: POP_FONT.label, fontSize: 10, letterSpacing: 0.9, color: L.dim, textTransform: 'uppercase' }}>{title}</Text>
       {children}
     </ScrollView>
   )
@@ -93,7 +94,7 @@ export default function StatesGallery() {
     return (
       <Page title="STATES">
         {Object.keys(STATES).map((k) => (
-          <Text key={k} style={{ fontFamily: 'ChakraPetch_500Medium', color: L.text }}>{`/states?s=${k}`}</Text>
+          <Text key={k} style={{ fontFamily: POP_FONT.body, color: L.text }}>{`/states?s=${k}`}</Text>
         ))}
       </Page>
     )

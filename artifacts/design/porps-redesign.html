@@ -1,0 +1,768 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PORPS — Arcade Sketchpad redesign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --canvas:#f2f2f2; --sky:#e3f1fe; --paper:#fff; --carbon:#312f27;
+  --violet:#7700ff; --sand:#e9e4d9; --graphite:#232629;
+  --slate:#5c6066; --ash:#b1afa7; --hair:#e6e6e6;
+  --yellow:#ffc500; --sunbeam:#ffc500; --orange:#ff5e24; --red:#f34646;
+  --blue:#466cf3; --peach:#ff8562; --ember:#6c3200;
+  --pixel:'Jersey 10','Pixelify Sans','Press Start 2P',ui-monospace,monospace;
+  --sans:'Manrope',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --r-card:28px; --r-panel:32px; --r-input:16px; --r-pixel:8px;
+  --sh-card:0 27px 11px rgba(15,34,52,.01),0 15px 9px rgba(15,34,52,.02),0 7px 7px rgba(15,34,52,.04),0 2px 4px rgba(15,34,52,.04);
+  --sh-float:0 10px 10px -5px rgba(0,0,0,.2);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:#e6e8ec;color:var(--graphite);padding:48px 32px 96px;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px;margin:0 auto}
+h1{font-family:var(--pixel);font-size:56px;letter-spacing:-.03em;line-height:.9;color:var(--carbon);margin-bottom:14px}
+h1 .o{color:var(--orange)}
+.lede{font-size:16px;line-height:1.55;color:var(--slate);max-width:640px;margin-bottom:8px}
+.lede b{color:var(--carbon);font-weight:700}
+.hl{background:var(--yellow);padding:0 6px;border-radius:4px;color:var(--carbon);font-weight:700}
+
+/* ---------- token strip ---------- */
+.tokens{display:flex;flex-wrap:wrap;gap:10px;margin:32px 0 8px}
+.sw{width:104px;background:var(--paper);border-radius:14px;padding:8px;box-shadow:var(--sh-card)}
+.sw i{display:block;height:44px;border-radius:9px;border:1px solid rgba(0,0,0,.06)}
+.sw span{display:block;font-size:11px;font-weight:700;margin-top:6px;color:var(--carbon)}
+.sw small{display:block;font-size:10px;color:var(--ash);font-family:ui-monospace,monospace}
+.type-strip{display:flex;gap:14px;align-items:flex-end;background:var(--paper);border-radius:var(--r-card);
+  padding:20px 24px;box-shadow:var(--sh-card);margin:24px 0 8px;flex-wrap:wrap}
+.type-strip .px{font-family:var(--pixel);font-size:44px;line-height:.9;color:var(--carbon);letter-spacing:-.02em}
+.type-strip .bd{font-size:16px;font-weight:500;color:var(--graphite);max-width:420px;line-height:1.5}
+.type-strip .lbl{font-size:13px;font-weight:600;color:var(--ash)}
+
+.sec{font-family:var(--pixel);font-size:28px;color:var(--carbon);margin:56px 0 18px;letter-spacing:-.02em;
+  display:flex;align-items:center;gap:12px}
+.sec:after{content:'';flex:1;height:2px;background:repeating-linear-gradient(90deg,var(--hair) 0 6px,transparent 6px 12px)}
+
+/* ---------- phone ---------- */
+.rack{display:flex;flex-wrap:wrap;gap:40px 34px}
+.cell{width:340px}
+.phone{width:340px;height:700px;background:#0a0a0a;border-radius:48px;padding:9px;position:relative;
+  box-shadow:0 24px 44px -22px rgba(15,34,52,.42),0 3px 8px rgba(15,34,52,.12)}
+.screen{width:100%;height:100%;background:var(--canvas);border-radius:40px;overflow:hidden;position:relative;
+  background-image:radial-gradient(var(--hair) 1px,transparent 1px);background-size:20px 20px;background-position:-1px -1px;
+  display:flex;flex-direction:column;font-size:14px}
+.notch{position:absolute;top:16px;left:50%;transform:translateX(-50%);width:96px;height:22px;background:#0a0a0a;border-radius:14px;z-index:9}
+.sbar{height:42px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;
+  font-size:11px;font-weight:700;color:var(--graphite);letter-spacing:.02em}
+.body{flex:1;overflow:hidden;padding:0 20px;display:flex;flex-direction:column}
+.cap{margin-top:14px;font-size:13px;font-weight:600;color:var(--slate)}
+.cap b{display:block;font-size:15px;color:var(--carbon);font-weight:800;margin-bottom:2px}
+.pix{font-family:var(--pixel);letter-spacing:-.02em;line-height:.9;color:var(--carbon)}
+.cloud{position:absolute;opacity:.85;pointer-events:none}
+
+/* ---------- shared atoms ---------- */
+.card{background:var(--paper);border-radius:var(--r-card);box-shadow:var(--sh-card)}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:9999px;
+  font-weight:700;font-size:15px;padding:14px 22px;border:0;font-family:var(--sans)}
+.pill.y{background:var(--yellow);color:var(--carbon)}
+.pill.k{background:var(--carbon);color:var(--paper)}
+.pill.g{background:transparent;color:var(--carbon);border:1px solid var(--carbon);padding:11px 18px;font-size:14px}
+.pill.o{background:var(--orange);color:#fff}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:6px 12px;
+  font-size:12px;font-weight:700;background:var(--paper);color:var(--graphite);border:1px solid var(--hair)}
+.chip.y{background:var(--yellow);border-color:var(--yellow);color:var(--carbon)}
+.chip.k{background:var(--carbon);border-color:var(--carbon);color:#fff}
+.chip.o{background:var(--orange);border-color:var(--orange);color:#fff}
+.chip.r{background:var(--red);border-color:var(--red);color:#fff}
+.dot{width:8px;height:8px;border-radius:9999px;background:var(--orange);display:inline-block}
+.row{display:flex;align-items:center;justify-content:space-between}
+.hair{height:1px;background:var(--hair)}
+.tabbar{margin:0 14px 16px;height:66px;flex:none;background:var(--paper);border-radius:9999px;
+  display:flex;align-items:center;justify-content:space-around;box-shadow:var(--sh-float);padding:0 8px}
+.tabbar div{font-size:11px;font-weight:700;color:var(--ash);display:flex;flex-direction:column;align-items:center;gap:3px}
+.tabbar div.on{background:var(--yellow);color:var(--carbon);border-radius:9999px;padding:9px 16px}
+.tabbar i{font-size:15px;font-style:normal}
+.glyph{width:28px;height:28px;border-radius:8px;background:var(--canvas);display:flex;align-items:center;justify-content:center;
+  font-size:14px;font-weight:800;color:var(--carbon)}
+.err{background:var(--red);color:#fff}
+.ok{background:var(--yellow);color:var(--carbon)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>PORPS <span class="o">arcade<br>sketchpad</span></h1>
+  <p class="lede">Merged direction: <b>Aaply</b>'s light sketchpad — highlighter-yellow fills, flat
+  rounded everything, bold black type on a cool gray dot grid — carrying the structure of
+  <b>Obscura</b>'s 8-bit arcade voice: pixel display type for every number, a single
+  <span class="hl">signal orange</span> voice for the live action, and cloud-paper atmosphere.
+  No dark UI, no neon, no gradients.</p>
+
+  <div class="tokens">
+    <div class="sw"><i style="background:#f2f2f2"></i><span>Cloud Canvas</span><small>#f2f2f2</small></div>
+    <div class="sw"><i style="background:#e3f1fe"></i><span>Sky Wash</span><small>#e3f1fe</small></div>
+    <div class="sw"><i style="background:#fff"></i><span>Paper White</span><small>#ffffff</small></div>
+    <div class="sw"><i style="background:#312f27"></i><span>Carbon</span><small>#312f27</small></div>
+    <div class="sw"><i style="background:#e6e51e"></i><span>Sunbeam</span><small>#ffc500</small></div>
+    <div class="sw"><i style="background:#ff5e24"></i><span>Signal</span><small>#ff5e24</small></div>
+    <div class="sw"><i style="background:#f34646"></i><span>Annotation</span><small>#f34646</small></div>
+    <div class="sw"><i style="background:#466cf3"></i><span>Blue</span><small>#466cf3</small></div>
+    <div class="sw"><i style="background:#ff8562"></i><span>Peach</span><small>#ff8562</small></div>
+    <div class="sw"><i style="background:#6c3200"></i><span>Ember Crust</span><small>#6c3200</small></div>
+  </div>
+
+  <div class="type-strip">
+    <div class="px">182.44</div>
+    <div class="bd">Jersey 10 for every number, price, countdown and short title.
+      <b>Manrope</b> for body, labels and buttons.</div>
+    <div class="lbl">Pills 9999 · cards 28 · inputs 16 · pixel panels 8</div>
+  </div>
+
+  <!-- ============ 1 ============ -->
+  <div class="sec">01–03 — onboarding</div>
+  <div class="rack">
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:6px 0 0">
+            <div class="pix" style="font-size:24px">PORPS</div>
+            <span class="chip">1 / 3</span>
+          </div>
+          <div class="card" style="background:var(--sky);box-shadow:none;margin-top:22px;padding:26px 22px 30px;position:relative;overflow:hidden">
+            <div class="cloud" style="right:-14px;top:10px;font-size:44px;filter:grayscale(1) opacity(.18)">☁☁</div>
+            <div class="pix" style="font-size:52px">PLAY<br>THE<br>TAPE <span style="color:var(--orange)">↗</span></div>
+            <p style="margin-top:16px;font-size:15px;line-height:1.5;color:var(--slate);font-weight:500">
+              30 seconds to 15 minutes on the price of SOL. You see the payout before you press.</p>
+          </div>
+          <div style="margin-top:auto;padding-bottom:10px">
+            <button class="pill y" style="width:100%;font-size:17px;padding:18px">Connect wallet</button>
+            <button class="pill k" style="width:100%;font-size:17px;padding:18px;margin-top:10px">How it works</button>
+            <p style="text-align:center;font-size:12px;color:var(--ash);margin-top:14px;font-weight:600">Devnet · play money only · 18+</p>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the headline</b>One sky-wash plate, one pixel statement, the yellow/black pill pair straight under it. Nothing else competes.</div>
+    </div>
+
+  <!-- ============ 2 ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 12px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="chip">2 / 3</span>
+          </div>
+          <div class="pix" style="font-size:32px;margin-bottom:16px">SET YOUR LIMITS</div>
+
+          <div class="card" style="padding:18px">
+            <div class="row">
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--ash);letter-spacing:.06em">DATE OF BIRTH</div>
+                <div style="font-size:17px;font-weight:700;color:var(--carbon);margin-top:4px">1998 · 04 · 12</div>
+              </div>
+              <span class="chip k">18+</span>
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--peach);box-shadow:none;padding:16px 18px;margin-top:10px">
+            <div style="font-size:13px;font-weight:800;color:#3d1a0d">Play money only</div>
+            <div style="font-size:12px;font-weight:600;color:#5b2a17;margin-top:2px;line-height:1.45">
+              Devnet SOL, never real funds. Nothing here pays out.</div>
+          </div>
+
+          <div class="card" style="padding:4px 18px;margin-top:10px">
+            <div class="row" style="padding:14px 0">
+              <div><div style="font-size:15px;font-weight:800;color:var(--carbon)">18+ confirmed</div>
+                <div style="font-size:11px;font-weight:600;color:var(--ash)">Required to play</div></div>
+              <div style="width:52px;height:30px;border-radius:9999px;background:var(--yellow);display:flex;align-items:center;justify-content:flex-end;padding:3px">
+                <div style="width:24px;height:24px;border-radius:9999px;background:#fff"></div></div>
+            </div>
+            <div class="hair"></div>
+            <div class="row" style="padding:14px 0">
+              <div><div style="font-size:15px;font-weight:800;color:var(--carbon)">Feeling linked</div>
+                <div style="font-size:11px;font-weight:600;color:var(--ash)">Sound + haptics</div></div>
+              <div style="width:52px;height:30px;border-radius:9999px;background:var(--yellow);display:flex;align-items:center;justify-content:flex-end;padding:3px">
+                <div style="width:24px;height:24px;border-radius:9999px;background:#fff"></div></div>
+            </div>
+            <div class="hair"></div>
+            <div class="row" style="padding:14px 0">
+              <div><div style="font-size:15px;font-weight:800;color:var(--carbon)">Loss limit</div>
+                <div style="font-size:11px;font-weight:600;color:var(--ash)">Stops the deck at 25 PLAY</div></div>
+              <div style="width:52px;height:30px;border-radius:9999px;background:var(--hair);display:flex;align-items:center;padding:3px">
+                <div style="width:24px;height:24px;border-radius:9999px;background:#fff"></div></div>
+            </div>
+          </div>
+
+          <div style="margin-top:auto;padding-bottom:12px">
+            <button class="pill k" style="width:100%;font-size:16px;padding:17px">Continue</button>
+            <p style="text-align:center;font-size:12px;color:var(--ash);margin-top:12px;font-weight:700">Why we ask</p>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the toggle stack</b>One card, hairline rows, pill toggles in yellow. Peach is used once, as a soft wash on the play-money note.</div>
+    </div>
+
+  <!-- ============ 3 ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 12px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="chip">3 / 3</span>
+          </div>
+          <div class="pix" style="font-size:32px">HOW A ROUND<br>WORKS</div>
+
+          <div class="card" style="padding:20px;margin-top:18px">
+            <div class="row" style="align-items:flex-start;gap:14px">
+              <div class="glyph" style="background:var(--yellow)">1</div>
+              <div><div style="font-size:15px;font-weight:800;color:var(--carbon)">Make the call</div>
+              <div style="font-size:12px;font-weight:600;color:var(--slate);line-height:1.45;margin-top:3px">
+                Up, down, or inside a range.</div></div>
+            </div>
+            <div class="hair" style="margin:14px 0"></div>
+            <div class="row" style="align-items:flex-start;gap:14px">
+              <div class="glyph" style="background:var(--yellow)">2</div>
+              <div><div style="font-size:15px;font-weight:800;color:var(--carbon)">The clock runs</div>
+              <div style="font-size:12px;font-weight:600;color:var(--slate);line-height:1.45;margin-top:3px">
+                30s to 15m, priced live off Pyth.</div></div>
+            </div>
+            <div class="hair" style="margin:14px 0"></div>
+            <div class="row" style="align-items:flex-start;gap:14px">
+              <div class="glyph" style="background:var(--yellow)">3</div>
+              <div><div style="font-size:15px;font-weight:800;color:var(--carbon)">Settle on chain</div>
+              <div style="font-size:12px;font-weight:600;color:var(--slate);line-height:1.45;margin-top:3px">
+                Multiplier paid in one transaction.</div></div>
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--sky);box-shadow:none;padding:16px 18px;margin-top:12px">
+            <div class="row"><span style="font-size:12px;font-weight:700;color:var(--slate)">Example payout</span>
+              <span class="chip y">2.10×</span></div>
+            <div class="row" style="margin-top:8px;align-items:flex-end">
+              <span class="pix" style="font-size:34px">250</span>
+              <span style="font-size:12px;font-weight:700;color:var(--slate);margin-bottom:5px">→ 525 PLAY</span>
+            </div>
+          </div>
+
+          <div style="margin-top:auto;padding-bottom:12px">
+            <button class="pill y" style="width:100%;font-size:16px;padding:17px">Start playing</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the three steps</b>Same numbered glyph, same card. The payout example is the only pixel metric on the screen.</div>
+    </div>
+  </div>
+
+  <!-- ============ 4 HOME ============ -->
+  <div class="sec">04–08 — play</div>
+  <div class="rack">
+    <div class="cell">
+      <div class="phone" style="background:#ffc500">
+        <div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 10px">
+            <div class="pix" style="font-size:26px">PORPS</div>
+            <div style="display:flex;gap:6px">
+              <span class="chip" style="font-size:10px;padding:4px 10px">MY BETS</span>
+              <span class="chip" style="font-size:10px;padding:4px 10px">YOU</span></div>
+          </div>
+          <div style="text-align:center"><span style="font-size:9px;font-weight:800;letter-spacing:.09em;color:var(--ash)">SOL / USD · PYTH · LIVE</span></div>
+          <div class="pix" style="font-size:64px;text-align:center">$182.44</div>
+          <div class="card" style="padding:14px;margin-top:8px">
+            <div class="row">
+              <div><div style="font-size:9px;font-weight:800;letter-spacing:.08em;color:var(--ash)">WALLET CONNECTED</div>
+                <div style="font-size:13px;font-weight:800;margin-top:2px">7xKq…F2m</div></div>
+              <div style="text-align:right"><div style="font-size:9px;font-weight:800;letter-spacing:.08em;color:var(--ash)">BALANCE</div>
+                <div class="pix" style="font-size:20px">1,250</div></div>
+            </div>
+            <div style="margin-top:12px;background:var(--carbon);border-radius:9999px;padding:11px;text-align:center">
+              <span style="font-size:12px;font-weight:800;color:#fff">Disconnect wallet</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px">
+            <div class="card" style="padding:13px;background:#ffc500;box-shadow:none">
+              <div class="pix" style="font-size:19px;color:#312f27">↕</div>
+              <div class="pix" style="font-size:18px;margin-top:6px;color:#312f27">UP / DOWN</div>
+              <div style="font-size:10px;font-weight:700;color:#312f27;opacity:.75">2.10× · 60s</div>
+            </div>
+            <div class="card" style="padding:13px;background:#7700ff;box-shadow:none">
+              <div class="pix" style="font-size:19px;color:#ffffff">▭</div>
+              <div class="pix" style="font-size:18px;margin-top:6px;color:#ffffff">RANGE</div>
+              <div style="font-size:10px;font-weight:700;color:#ffffff;opacity:.75">up to 6×</div>
+            </div>
+            <div class="card" style="padding:13px;background:#ff5e24;box-shadow:none">
+              <div class="pix" style="font-size:19px;color:#312f27">◎</div>
+              <div class="pix" style="font-size:18px;margin-top:6px;color:#312f27">LUCKY</div>
+              <div style="font-size:10px;font-weight:700;color:#312f27;opacity:.75">spin to win</div>
+            </div>
+            <div class="card" style="padding:13px;background:#466cf3;box-shadow:none">
+              <div class="pix" style="font-size:19px;color:#ffffff">☾</div>
+              <div class="pix" style="font-size:18px;margin-top:6px;color:#ffffff">MOONSHOT</div>
+              <div style="font-size:10px;font-weight:700;color:#ffffff;opacity:.75">50× ladder</div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the live price</b>Each game is a cartridge with its own hue; the device body wears the active one.</div>
+    </div>
+  <!-- ============ 5 UPDOWN ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 10px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="pix" style="font-size:22px">UP / DOWN</span>
+            <span class="chip y">2.10×</span>
+          </div>
+
+          <div class="card" style="padding:18px 18px 14px">
+            <div class="row"><span style="font-size:11px;font-weight:800;color:var(--ash);letter-spacing:.07em">SOL / USD</span>
+              <span class="chip o" style="font-size:10px;padding:3px 8px"><span class="dot" style="background:#fff;width:5px;height:5px"></span>LIVE</span></div>
+            <div class="pix" style="font-size:56px;margin:6px 0 2px">182.44</div>
+            <svg width="100%" height="44" viewBox="0 0 260 44" preserveAspectRatio="none">
+              <polyline points="0,34 22,30 44,33 66,22 88,26 110,15 132,19 154,10 176,14 198,6 220,11 242,4 260,7"
+                fill="none" stroke="#466cf3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <div class="row" style="margin-top:10px">
+              <span style="font-size:12px;font-weight:700;color:var(--slate)">Settles in</span>
+              <span class="pix" style="font-size:26px;color:var(--orange)">0:47</span>
+            </div>
+            <div style="height:6px;border-radius:9999px;background:var(--hair);margin-top:6px;overflow:hidden">
+              <div style="width:78%;height:100%;background:var(--orange);border-radius:9999px"></div></div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+            <div style="background:var(--yellow);border-radius:9999px;padding:20px 0;text-align:center;box-shadow:var(--sh-card)">
+              <div class="pix" style="font-size:34px">▲</div>
+              <div style="font-size:15px;font-weight:800;color:var(--carbon);margin-top:2px">UP</div>
+            </div>
+            <div style="background:var(--red);border-radius:9999px;padding:20px 0;text-align:center;box-shadow:var(--sh-card)">
+              <div class="pix" style="font-size:34px;color:#fff">▼</div>
+              <div style="font-size:15px;font-weight:800;color:#fff;margin-top:2px">DOWN</div>
+            </div>
+          </div>
+
+          <div style="margin-top:14px">
+            <div style="font-size:11px;font-weight:800;color:var(--ash);letter-spacing:.07em;margin-bottom:7px">STAKE</div>
+            <div style="display:flex;gap:7px">
+              <span class="chip" style="flex:1;justify-content:center">0.01</span>
+              <span class="chip y" style="flex:1;justify-content:center">0.025</span>
+              <span class="chip" style="flex:1;justify-content:center">0.05</span>
+              <span class="chip" style="flex:1;justify-content:center">0.1</span>
+            </div>
+            <div style="display:flex;gap:7px;margin-top:8px">
+              <span class="chip" style="flex:1;justify-content:center">30S</span>
+              <span class="chip y" style="flex:1;justify-content:center">60S</span>
+              <span class="chip" style="flex:1;justify-content:center">5M</span>
+            </div>
+          </div>
+
+          <div class="card" style="padding:12px 14px;margin-top:12px">
+            <div class="row"><span style="font-size:12px;font-weight:700;color:var(--slate)">Potential payout</span>
+              <span class="pix" style="font-size:24px">525</span></div>
+          </div>
+
+          <div style="margin-top:auto;padding-bottom:12px;display:flex;gap:9px">
+            <button class="pill y" style="flex:2;font-size:16px;padding:17px">Call up</button>
+            <button class="pill k" style="flex:1;font-size:16px;padding:17px">Skip</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: price + clock</b>UP yellow / DOWN red is the whole gesture. Stake and duration are pills; the pair at the bottom is the only decision.</div>
+    </div>
+
+  <!-- ============ 6 RANGE ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 10px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="pix" style="font-size:22px">RANGE</span>
+            <span class="chip y">3.40×</span>
+          </div>
+
+          <div class="card" style="padding:18px">
+            <div class="pix" style="font-size:48px">182.44</div>
+            <div style="position:relative;height:96px;margin-top:14px;border-radius:14px;background:var(--canvas);overflow:hidden">
+              <div style="position:absolute;left:0;right:0;top:16px;height:64px;background:rgba(70,108,243,.14);border-top:2px dashed var(--blue);border-bottom:2px dashed var(--blue)"></div>
+              <div style="position:absolute;left:0;right:0;top:46px;height:2px;background:var(--carbon)"></div>
+              <div style="position:absolute;right:8px;top:4px;font-size:10px;font-weight:800;color:var(--blue)">183.10</div>
+              <div style="position:absolute;right:8px;bottom:4px;font-size:10px;font-weight:800;color:var(--blue)">181.78</div>
+            </div>
+            <div class="row" style="margin-top:12px">
+              <span style="font-size:12px;font-weight:700;color:var(--slate)">Stays inside for</span>
+              <span class="pix" style="font-size:26px;color:var(--orange)">4:12</span>
+            </div>
+          </div>
+
+          <div style="margin-top:14px">
+            <div style="font-size:11px;font-weight:800;color:var(--ash);letter-spacing:.07em;margin-bottom:7px">BAND WIDTH</div>
+            <div style="display:flex;gap:7px">
+              <span class="chip y" style="flex:1;justify-content:center">0.10%</span>
+              <span class="chip" style="flex:1;justify-content:center">0.25%</span>
+              <span class="chip" style="flex:1;justify-content:center">0.50%</span>
+            </div>
+          </div>
+
+          <div class="card" style="background:var(--sky);box-shadow:none;padding:14px;margin-top:12px">
+            <div class="row"><span style="font-size:12px;font-weight:800;color:var(--slate)">Hits 3.40× · pays</span>
+              <span class="pix" style="font-size:26px">850</span></div>
+          </div>
+
+          <div style="margin-top:auto;padding-bottom:12px;display:flex;gap:9px">
+            <button class="pill y" style="flex:2;font-size:16px;padding:17px">Lock range</button>
+            <button class="pill k" style="flex:1;font-size:16px;padding:17px">Skip</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the band</b>Blue dashed band on a canvas panel. Same pill rhythm as Up/Down so the modes feel like one family.</div>
+    </div>
+
+  <!-- ============ 7 LUCKY ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 10px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="pix" style="font-size:22px">LUCKY</span>
+            <span class="chip">🔥 4</span>
+          </div>
+
+          <div style="display:flex;justify-content:center;margin-top:6px">
+            <div style="width:214px;height:214px;border-radius:9999px;position:relative;
+              background:conic-gradient(var(--yellow) 0 45deg,#fff 45deg 90deg,var(--yellow) 90deg 135deg,#fff 135deg 180deg,var(--yellow) 180deg 225deg,#fff 225deg 270deg,var(--yellow) 270deg 315deg,#fff 315deg 360deg);
+              border:8px solid var(--carbon);box-shadow:var(--sh-card)">
+              <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center">
+                <div style="width:78px;height:78px;border-radius:9999px;background:var(--paper);border:4px solid var(--carbon);
+                  display:flex;align-items:center;justify-content:center;font-family:var(--pixel);font-size:30px">◎</div>
+              </div>
+              <div style="position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:24px">▼</div>
+            </div>
+          </div>
+
+          <div class="card" style="padding:14px;margin-top:18px;display:flex;gap:8px;justify-content:space-between">
+            <div style="text-align:center;flex:1"><div class="pix" style="font-size:24px">1.5×</div><div style="font-size:10px;font-weight:800;color:var(--ash)">4 seg</div></div>
+            <div style="width:1px;background:var(--hair)"></div>
+            <div style="text-align:center;flex:1"><div class="pix" style="font-size:24px;color:var(--orange)">5×</div><div style="font-size:10px;font-weight:800;color:var(--ash)">1 seg</div></div>
+            <div style="width:1px;background:var(--hair)"></div>
+            <div style="text-align:center;flex:1"><div class="pix" style="font-size:24px">2×</div><div style="font-size:10px;font-weight:800;color:var(--ash)">2 seg</div></div>
+          </div>
+
+          <div style="display:flex;gap:7px;margin-top:12px">
+            <span class="chip" style="flex:1;justify-content:center">25</span>
+            <span class="chip y" style="flex:1;justify-content:center">50</span>
+            <span class="chip" style="flex:1;justify-content:center">100</span>
+          </div>
+
+          <div style="margin-top:auto;padding-bottom:12px">
+            <button class="pill y" style="width:100%;font-size:17px;padding:18px">Spin — 50 PLAY</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the wheel</b>Flat 8-segment disc, black rim, one yellow spin pill. The odds strip is a plain white card, not a legend.</div>
+    </div>
+
+  <!-- ============ 8 MOONSHOT ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 10px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="pix" style="font-size:22px">MOONSHOT</span>
+            <span class="chip o">HOT</span>
+          </div>
+
+          <div class="card" style="background:var(--sky);box-shadow:none;padding:20px;text-align:center">
+            <div style="font-size:34px">🌙</div>
+            <div class="pix" style="font-size:70px;margin:2px 0 4px">12.0×</div>
+            <div style="font-size:12px;font-weight:800;color:var(--slate)">reach it before the clock</div>
+            <div style="height:8px;border-radius:9999px;background:#fff;margin-top:12px;overflow:hidden">
+              <div style="width:44%;height:100%;background:var(--orange);border-radius:9999px"></div></div>
+            <div class="row" style="margin-top:8px">
+              <span style="font-size:11px;font-weight:800;color:var(--slate)">1.4× now</span>
+              <span class="pix" style="font-size:22px;color:var(--orange)">0:29</span>
+            </div>
+          </div>
+
+          <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px">
+            <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+              <span class="pix" style="font-size:22px">2.0×</span><span class="chip y">took</span></div>
+            <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+              <span class="pix" style="font-size:22px">5.0×</span><span class="chip">next</span></div>
+            <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center">
+              <span class="pix" style="font-size:22px">12.0×</span><span class="chip">locked</span></div>
+            <div class="card" style="padding:12px 14px;display:flex;justify-content:space-between;align-items:center;opacity:.55">
+              <span class="pix" style="font-size:22px">50.0×</span><span class="chip">max</span></div>
+          </div>
+
+          <div style="margin-top:auto;padding-bottom:12px;display:flex;gap:9px">
+            <button class="pill y" style="flex:2;font-size:16px;padding:17px">Cash out 1.4×</button>
+            <button class="pill k" style="flex:1;font-size:16px;padding:17px">Hold</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the multiplier</b>70px pixel number is the ladder itself. Rows below are the rungs, and the cash-out pair never moves.</div>
+    </div>
+  </div>
+
+  <!-- ============ 9 ARCADE ============ -->
+  <div class="sec">09–14 — arcade, board, you</div>
+  <div class="rack">
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 10px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="pix" style="font-size:22px">TICK SNIPER</span>
+            <span class="chip k">R12</span>
+          </div>
+
+          <div class="row" style="gap:10px;margin-bottom:10px">
+            <span class="chip" style="font-family:var(--pixel);font-size:15px">68,400</span>
+            <span class="chip y" style="font-family:var(--pixel);font-size:15px">×3 COMBO</span>
+            <span class="chip" style="font-family:var(--pixel);font-size:15px">0:12</span>
+          </div>
+
+          <div class="card" style="padding:14px">
+            <div style="display:flex;align-items:flex-end;gap:5px;height:150px">
+              <div style="flex:1;background:var(--blue);height:38%;border-radius:6px"></div>
+              <div style="flex:1;background:var(--blue);height:56%;border-radius:6px"></div>
+              <div style="flex:1;background:var(--red);height:44%;border-radius:6px"></div>
+              <div style="flex:1;background:var(--blue);height:72%;border-radius:6px"></div>
+              <div style="flex:1;background:var(--blue);height:60%;border-radius:6px"></div>
+              <div style="flex:1;background:var(--red);height:34%;border-radius:6px"></div>
+              <div style="flex:1;background:var(--blue);height:88%;border-radius:6px;outline:3px solid var(--orange);outline-offset:2px"></div>
+              <div style="flex:1;background:var(--hair);height:20%;border-radius:6px;opacity:.5"></div>
+              <div style="flex:1;background:var(--hair);height:20%;border-radius:6px;opacity:.35"></div>
+            </div>
+            <div class="hair" style="margin:12px 0 10px"></div>
+            <div class="row">
+              <span style="font-size:12px;font-weight:800;color:var(--slate)">Call the next tick</span>
+              <span class="pix" style="font-size:20px">2 left</span>
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+            <button class="pill y" style="padding:24px;font-size:20px;font-family:var(--pixel)">▲ UP</button>
+            <button class="pill k" style="padding:24px;font-size:20px;font-family:var(--pixel)">▼ DOWN</button>
+          </div>
+
+          <div class="card" style="padding:12px 14px;margin-top:12px">
+            <div class="row"><span style="font-size:12px;font-weight:800;color:var(--slate)">Streak reward</span>
+              <span class="chip y">+40 XP</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the candles</b>Two giant keys, nothing else. Combo and round are chips so the arcade loop reads instantly.</div>
+    </div>
+
+  <!-- ============ 10 LEADERBOARD ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 12px">
+            <span class="pix" style="font-size:26px">BOARD</span>
+            <div style="display:flex;gap:6px"><span class="chip y">7D</span><span class="chip">ALL</span></div>
+          </div>
+
+          <div style="display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:6px 0 14px">
+            <div style="text-align:center;width:76px">
+              <div style="width:44px;height:44px;border-radius:14px;background:var(--hair);margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-weight:800">2</div>
+              <div style="background:var(--paper);border-radius:16px 16px 0 0;padding:10px 4px;box-shadow:var(--sh-card)">
+                <div class="pix" style="font-size:17px">9.2k</div></div>
+            </div>
+            <div style="text-align:center;width:92px">
+              <div style="font-size:20px">👑</div>
+              <div style="width:52px;height:52px;border-radius:16px;background:var(--yellow);border:3px solid var(--carbon);margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px">1</div>
+              <div style="background:var(--yellow);border-radius:18px 18px 0 0;padding:14px 4px;box-shadow:var(--sh-card)">
+                <div class="pix" style="font-size:22px">14.8k</div></div>
+            </div>
+            <div style="text-align:center;width:76px">
+              <div style="width:44px;height:44px;border-radius:14px;background:var(--peach);margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-weight:800">3</div>
+              <div style="background:var(--paper);border-radius:16px 16px 0 0;padding:10px 4px;box-shadow:var(--sh-card)">
+                <div class="pix" style="font-size:17px">8.7k</div></div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div class="card" style="padding:11px 14px;display:flex;align-items:center;gap:10px">
+              <span class="pix" style="font-size:19px;width:22px">4</span>
+              <span style="flex:1;font-size:13px;font-weight:800">m0nsoon.skr</span>
+              <span class="chip">7.1k</span></div>
+            <div class="card" style="padding:11px 14px;display:flex;align-items:center;gap:10px">
+              <span class="pix" style="font-size:19px;width:22px">5</span>
+              <span style="flex:1;font-size:13px;font-weight:800">tapefiend.skr</span>
+              <span class="chip">6.4k</span></div>
+            <div class="card" style="padding:11px 14px;display:flex;align-items:center;gap:10px;outline:2px solid var(--orange);outline-offset:-2px">
+              <span class="pix" style="font-size:19px;width:22px">6</span>
+              <span style="flex:1;font-size:13px;font-weight:800">you · 7xKq…F2m</span>
+              <span class="chip y">5.9k</span></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div><i>▶</i>Play</div><div><i>▦</i>Modes</div><div class="on"><i>♛</i>Board</div><div><i>☺</i>You</div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the podium</b>Yellow takes first, peach third, hairline second. Your row gets an orange ring so you always find yourself.</div>
+    </div>
+
+  <!-- ============ 11 BETS ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 12px">
+            <span class="pix" style="font-size:26px">BETS</span>
+            <span class="chip y">🔥 4</span>
+          </div>
+
+          <div class="card" style="padding:16px;display:flex;justify-content:space-between">
+            <div><div style="font-size:11px;font-weight:800;color:var(--ash);letter-spacing:.06em">NET</div>
+              <div class="pix" style="font-size:30px">+1,840</div></div>
+            <div style="text-align:right"><div style="font-size:11px;font-weight:800;color:var(--ash);letter-spacing:.06em">WIN RATE</div>
+              <div class="pix" style="font-size:30px">58%</div></div>
+          </div>
+
+          <div style="display:flex;gap:6px;margin:12px 0 10px">
+            <span class="chip y">ALL</span><span class="chip">WON</span><span class="chip">LOST</span>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px">
+              <span style="width:30px;height:30px;border-radius:10px;background:var(--yellow);display:flex;align-items:center;justify-content:center;font-weight:800">▲</span>
+              <div style="flex:1"><div style="font-size:13px;font-weight:800">Up / Down · 60s</div>
+                <div style="font-size:11px;font-weight:700;color:var(--ash)">182.11 → 182.58</div></div>
+              <div class="chip y" style="font-family:var(--pixel);font-size:14px">+2.1×</div></div>
+            <div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px">
+              <span style="width:30px;height:30px;border-radius:10px;background:var(--red);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">▼</span>
+              <div style="flex:1"><div style="font-size:13px;font-weight:800">Range · 5m</div>
+                <div style="font-size:11px;font-weight:700;color:var(--ash)">left the band at 181.02</div></div>
+              <div class="chip r" style="font-family:var(--pixel);font-size:14px">−1.0×</div></div>
+            <div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px">
+              <span style="width:30px;height:30px;border-radius:10px;background:var(--yellow);display:flex;align-items:center;justify-content:center;font-size:14px">◎</span>
+              <div style="flex:1"><div style="font-size:13px;font-weight:800">Lucky spin</div>
+                <div style="font-size:11px;font-weight:700;color:var(--ash)">landed the 5× segment</div></div>
+              <div class="chip y" style="font-family:var(--pixel);font-size:14px">+5.0×</div></div>
+            <div class="card" style="padding:12px 14px;display:flex;align-items:center;gap:10px">
+              <span style="width:30px;height:30px;border-radius:10px;background:var(--canvas);display:flex;align-items:center;justify-content:center;font-size:14px">🌙</span>
+              <div style="flex:1"><div style="font-size:13px;font-weight:800">Moonshot · 12×</div>
+                <div style="font-size:11px;font-weight:700;color:var(--ash)">cashed at 1.4×</div></div>
+              <div class="chip y" style="font-family:var(--pixel);font-size:14px">+1.4×</div></div>
+          </div>
+        </div>
+        <div class="tabbar">
+          <div><i>▶</i>Play</div><div><i>▦</i>Modes</div><div><i>♛</i>Board</div><div class="on"><i>☺</i>You</div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: the result row</b>Win = yellow chip, loss = red chip, and no green is ever introduced. Filters are pills, rows are flat.</div>
+    </div>
+
+  <!-- ============ 12 SETTINGS ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body">
+          <div class="row" style="padding:4px 0 12px">
+            <span style="font-size:20px;font-weight:700">‹</span>
+            <span class="pix" style="font-size:22px">SETTINGS</span><span style="width:14px"></span>
+          </div>
+
+          <div class="card" style="padding:16px;display:flex;align-items:center;gap:12px">
+            <div style="width:46px;height:46px;border-radius:16px;background:var(--yellow);border:3px solid var(--carbon);display:flex;align-items:center;justify-content:center;font-family:var(--pixel);font-size:22px">7</div>
+            <div style="flex:1"><div style="font-size:14px;font-weight:800">7xKq…F2m</div>
+              <div style="font-size:11px;font-weight:700;color:var(--ash)">Level 7 · 1,250 PLAY</div></div>
+            <span class="chip">Copy</span>
+          </div>
+
+          <div style="font-size:11px;font-weight:800;color:var(--ash);letter-spacing:.07em;margin:16px 0 7px">GAME</div>
+          <div class="card" style="padding:2px 16px">
+            <div class="row" style="padding:13px 0"><span style="font-size:14px;font-weight:800">Sound</span>
+              <div style="width:48px;height:28px;border-radius:9999px;background:var(--yellow);display:flex;align-items:center;justify-content:flex-end;padding:3px"><div style="width:22px;height:22px;border-radius:9999px;background:#fff"></div></div></div>
+            <div class="hair"></div>
+            <div class="row" style="padding:13px 0"><span style="font-size:14px;font-weight:800">Haptics</span>
+              <div style="width:48px;height:28px;border-radius:9999px;background:var(--yellow);display:flex;align-items:center;justify-content:flex-end;padding:3px"><div style="width:22px;height:22px;border-radius:9999px;background:#fff"></div></div></div>
+            <div class="hair"></div>
+            <div class="row" style="padding:13px 0"><span style="font-size:14px;font-weight:800">Reduced motion</span>
+              <div style="width:48px;height:28px;border-radius:9999px;background:var(--hair);display:flex;align-items:center;padding:3px"><div style="width:22px;height:22px;border-radius:9999px;background:#fff"></div></div></div>
+          </div>
+
+          <div style="font-size:11px;font-weight:800;color:var(--ash);letter-spacing:.07em;margin:14px 0 7px">SAFETY</div>
+          <div class="card" style="padding:2px 16px">
+            <div class="row" style="padding:13px 0"><span style="font-size:14px;font-weight:800">Loss limit</span><span class="chip">25 PLAY</span></div>
+            <div class="hair"></div>
+            <div class="row" style="padding:13px 0"><span style="font-size:14px;font-weight:800">Network</span><span class="chip">Devnet</span></div>
+            <div class="hair"></div>
+            <div class="row" style="padding:13px 0"><span style="font-size:14px;font-weight:800">Disconnect</span><span style="font-size:16px;color:var(--red);font-weight:800">›</span></div>
+          </div>
+
+          <div style="margin-top:auto;padding-bottom:14px;text-align:center;font-size:11px;font-weight:700;color:var(--ash)">PORPS · devnet · play money</div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: grouped cells</b>One level chip as the avatar, then plain white groups with pill toggles. Destructive actions are red text, never a red block.</div>
+    </div>
+
+  <!-- ============ 13 STATES ============ -->
+    <div class="cell">
+      <div class="phone" style="background:#312f27;box-shadow:0 18px 30px -18px rgba(49,47,39,.45),0 0 0 1px rgba(0,0,0,.08)"><div class="notch"></div><div class="screen">
+        <div class="sbar"><span>9:41</span><span>▮▮▮ ⌁</span></div>
+        <div class="body" style="justify-content:center;align-items:center;text-align:center;padding-bottom:40px">
+          <div style="font-size:56px;line-height:1">☁️</div>
+          <div class="pix" style="font-size:30px;margin-top:16px">NO SIGNAL</div>
+          <p style="font-size:14px;font-weight:600;color:var(--slate);line-height:1.5;margin-top:10px;max-width:230px">
+            The price feed dropped. Your open round is still settling on chain.</p>
+          <div style="margin-top:26px;width:100%;padding:0 6px">
+            <button class="pill y" style="width:100%;font-size:16px;padding:16px">Try again</button>
+            <button class="pill g" style="width:100%;margin-top:9px">View my bets</button>
+          </div>
+          <div class="card" style="margin-top:24px;padding:12px 16px;display:flex;align-items:center;gap:8px">
+            <span class="dot" style="background:var(--ash)"></span>
+            <span style="font-size:11px;font-weight:800;color:var(--slate)">Pyth feed · reconnecting</span>
+          </div>
+        </div>
+      </div></div>
+      <div class="cap"><b>Focal point: one message, one action</b>Every state screen: a flat pixel glyph, a short line, the yellow/black pill pair. No illustration soup.</div>
+    </div>
+
+  <!-- ============ 14 DECK ============ -->
+    <div class="cell" style="width:100%">
+      <div class="cap" style="margin-bottom:10px"><b>Signature device: the deck</b>The handheld shell re-skinned light — paper-white body, signal-orange rim, highlighter-yellow key faces, one ember-crust band. This is the only dark surface in the app.</div>
+      <div style="background:var(--paper);border-radius:var(--r-panel);padding:26px 30px;box-shadow:var(--sh-card);display:flex;gap:26px;align-items:center;flex-wrap:wrap">
+        <div style="width:150px;height:196px;border-radius:22px;background:var(--ember);padding:10px;box-shadow:0 8px 0 0 rgba(0,0,0,.18)">
+          <div class="pix" style="color:#f5e6dc;font-size:15px;letter-spacing:.06em">PORPS</div>
+          <div style="height:8px;border-radius:9999px;background:#4d2400;margin-top:8px"></div>
+          <div style="height:8px;border-radius:9999px;background:#4d2400;margin-top:6px;width:70%"></div>
+          <div style="margin-top:16px;display:flex;gap:6px">
+            <div style="width:30px;height:12px;border-radius:9999px;background:#f5e6dc"></div>
+            <div style="width:30px;height:12px;border-radius:9999px;background:#f5e6dc"></div>
+            <div style="width:30px;height:12px;border-radius:9999px;background:#f5e6dc"></div>
+          </div>
+        </div>
+        <div style="flex:1;min-width:280px">
+          <div class="pix" style="font-size:26px">THE DECK</div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+            <div style="background:var(--yellow);border-radius:9999px;padding:12px;text-align:center;font-size:13px;font-weight:800">CALL</div>
+            <div style="background:var(--carbon);color:#fff;border-radius:9999px;padding:12px;text-align:center;font-size:13px;font-weight:800">HOLD</div>
+            <div style="background:var(--canvas);border:1px solid var(--hair);border-radius:9999px;padding:12px;text-align:center;font-size:13px;font-weight:800">LEVER ▲▼</div>
+            <div style="background:var(--canvas);border:1px solid var(--hair);border-radius:9999px;padding:12px;text-align:center;font-size:13px;font-weight:800">DIAL</div>
+          </div>
+          <div style="font-size:12px;font-weight:700;color:var(--slate);margin-top:12px;line-height:1.5">
+            Keys are pills, the deck is one ember band, the rim is signal orange. Yellow = commit, black = back out.</div>
+        </div>
+      </div>
+    </div>
+<!--END-->
+</div>
+</div>
+</body>
+</html>

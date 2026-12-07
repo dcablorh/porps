@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { router } from 'expo-router'
 import { findPositionPda } from '@project/anchor'
 import { FEATURES } from '../../config/features'
 import { hMedium, hSelect } from './modes/haptic'
@@ -8,9 +9,7 @@ import { errorReason } from './data-access/error-reason'
 import { PorpsCurrentRound, type RoundTicket } from './porps-current-round'
 import { Banner, Skeleton, TxFailedSheet, WalletRejectedSheet } from './ui/porps-ui-states'
 import { DigitRoll } from './ui/porps-ui-motion'
-import { PlaySettingsCard } from './ui/porps-ui-limit'
 import { useLossLimit } from './data-access/loss-limit'
-import { setLossLimit, updatePrefs, usePrefsState } from './data-access/player-prefs'
 import { usePlayerWallet as useMobileWallet } from '../session/use-player-wallet'
 import { useBalanceQuery } from '../account/data-access/use-balance-query'
 import { usePythPrice } from './data-access/use-pyth-price'
@@ -18,11 +17,11 @@ import { MODE_RANGE, MODE_UPDOWN, usePorpsProgram } from './data-access/use-porp
 import { rangeBounds, rangeMultiplier, UPDOWN_MULTIPLIER, upDownStrike } from './data-access/pricing'
 import { formatPlay, playToLamports } from './data-access/play-units'
 import { RELAYER_URL } from './data-access/relayer'
-import { PorpsPositions } from './porps-positions'
 import { ModeGrid } from './ui/porps-ui-mode-grid'
 import { Tag } from './ui/porps-ui-primitives'
 import { reportWalletError } from './data-access/wallet-errors'
 import { connectWithTimeout } from './data-access/wallet-request'
+import { CARD_SHADOW } from '../theme/pop-theme'
 
 const DURATIONS = [
   { label: '1M', secs: 60 },
@@ -50,7 +49,6 @@ export function PorpsFeature() {
   const [failSheet, setFailSheet] = useState(false)
   const insets = useSafeAreaInsets()
   const limit = useLossLimit()
-  const prefs = usePrefsState().prefs
   const paused = !!(configQuery.data?.exists && configQuery.data.data.paused)
   const feeBps = configQuery.data?.exists ? Number(configQuery.data.data.feeBps) : 200
   const offline = priceQuery.isError
@@ -130,15 +128,36 @@ export function PorpsFeature() {
 
   return (
     <ScrollView
-      className="flex-1 bg-dusk-violet"
+      className="flex-1 bg-lcd"
       contentContainerClassName="items-center px-4"
       contentContainerStyle={{ paddingTop: Math.max(insets.top, 36) + 8, paddingBottom: insets.bottom + 24 }}
     >
-      {/* Brand wordmark — the name IS the mark */}
-      <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">PORPS</Text>
-      <Tag dark>CALL THE NEXT TICK</Tag>
+      {/* Wordmark + the two places that own the rest of the app. */}
+      <View className="w-full max-w-sm flex-row items-center justify-between">
+        <Text className="font-display text-[26px] leading-none text-lcd-text">PORPS</Text>
+        <View className="flex-row gap-2">
+          <Pressable
+            onPress={() => router.push('/bets')}
+            accessibilityRole="button"
+            accessibilityLabel="My bets"
+            className="rounded-full bg-lcd-panel px-3 py-1.5 active:opacity-75"
+            style={CARD_SHADOW}
+          >
+            <Text className="font-mono text-[10px] uppercase tracking-[0.07em] text-lcd-text">My bets</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/settings')}
+            accessibilityRole="button"
+            accessibilityLabel="You and settings"
+            className="rounded-full bg-lcd-panel px-3 py-1.5 active:opacity-75"
+            style={CARD_SHADOW}
+          >
+            <Text className="font-mono text-[10px] uppercase tracking-[0.07em] text-lcd-text">You</Text>
+          </Pressable>
+        </View>
+      </View>
 
-      {/* System banners (spec §25) */}
+      {/* System banners */}
       <View className="mt-4 w-full items-center">
         {offline ? (
           <Banner
@@ -156,15 +175,15 @@ export function PorpsFeature() {
 
       {/* Live price — the hero number */}
       <View className="mb-6 mt-4 items-center">
-        <Tag dark>
-          {priceQuery.isLoading ? 'CONNECTING TO PYTH…' : offline ? `STALE · ${staleMin} MIN` : 'SOL/USD · PYTH · LIVE'}
+        <Tag>
+          {priceQuery.isLoading ? 'Connecting to Pyth…' : offline ? `Stale · ${staleMin} min` : 'SOL / USD · Pyth · live'}
         </Tag>
         {priceQuery.isLoading ? (
           <Skeleton className="mt-2 h-[62px] w-56" />
         ) : (
           <DigitRoll
             value={price ? `$${price.toFixed(2)}` : '···'}
-            className={`font-display text-[72px] font-black leading-[0.85] ${offline ? 'text-lilac-shadow' : 'text-hi-vis-yellow'}`}
+            className={`font-display text-[72px] leading-[0.85] ${offline ? 'text-lcd-dim' : 'text-lcd-text'}`}
           />
         )}
       </View>
@@ -176,33 +195,34 @@ export function PorpsFeature() {
         </View>
       ) : null}
 
-      {/* Wallet chip — bone white card */}
-      <View className="w-full max-w-sm mb-6 rounded-md bg-bone-white p-[17px]">
+      {/* Wallet chip */}
+      <View className="mb-6 w-full max-w-sm rounded-[26px] bg-lcd-panel p-4" style={CARD_SHADOW}>
         <View className="flex-row items-center justify-between">
           <View>
-            <Tag>{connected ? 'WALLET CONNECTED' : 'NO WALLET'}</Tag>
-            <Text className="font-ui text-[16px] font-bold text-ink-black">
+            <Tag>{connected ? 'Wallet connected' : 'No wallet'}</Tag>
+            <Text className="mt-0.5 font-ui text-[15px] text-lcd-text">
               {connected ? `${account.address.slice(0, 4)}…${account.address.slice(-4)}` : 'tap connect to start'}
             </Text>
           </View>
           <View className="items-end">
-            <Tag>BALANCE</Tag>
-            <Text className="font-ui text-[16px] font-bold text-ink-black">
+            <Tag>Balance</Tag>
+            <Text className="mt-0.5 font-display text-[20px] leading-none text-lcd-text">
               {balanceQuery.data != null ? `${formatPlay(balanceQuery.data)} PLAY` : '—'}
             </Text>
           </View>
         </View>
-        {/* Gate pill — the only filled CTA */}
         <Pressable
           disabled={isBusy}
           onPress={async () => {
             if (connected) await disconnect().catch(() => undefined)
             else await connectWallet()
           }}
-          className="mt-4 rounded-full bg-bone-white border-[2px] border-ink-black px-[17px] py-3 active:bg-hi-vis-yellow"
+          className={`mt-4 rounded-full py-3.5 active:opacity-85 ${
+            connected ? 'border-[1.5px] border-lcd-text' : 'bg-lcd-yellow'
+          }`}
         >
-          <Text className="text-center font-cta text-[16px] leading-none tracking-[0.05em] text-pure-black">
-            {connected ? 'DISCONNECT WALLET' : 'CONNECT WALLET'}
+          <Text className={`text-center font-ui text-[15px] ${connected ? 'text-lcd-text' : 'text-lcd-ink'}`}>
+            {connected ? 'Disconnect wallet' : 'Connect wallet'}
           </Text>
         </Pressable>
       </View>
@@ -210,50 +230,38 @@ export function PorpsFeature() {
       {/* More modes: Lucky, Moonshot, Arcade, Ranks (routes in src/app/mode/[mode].tsx) */}
       <ModeGrid paused={paused} />
 
-      {/* Mode tags */}
-      <View className="w-full max-w-sm flex-row gap-3 mb-6">
+      {/* Mode tabs */}
+      <View className="mb-6 w-full max-w-sm flex-row gap-2 rounded-full bg-lcd-panel2 p-1">
         {modeTabs.map((t) => (
           <Pressable
             key={t.id}
             onPress={() => setMode(t.id)}
-            className={`flex-1 items-center rounded-full border-[2px] py-3 ${
-              mode === t.id ? 'border-hi-vis-yellow' : 'border-bone-white/60'
-            }`}
+            className={`flex-1 items-center rounded-full py-2.5 ${mode === t.id ? 'bg-lcd-yellow' : ''}`}
           >
-            <Text
-              className={`font-cta text-[16px] leading-none tracking-[0.05em] ${
-                mode === t.id ? 'text-hi-vis-yellow' : 'text-bone-white'
-              }`}
-            >
+            <Text className={`font-mono text-[12px] tracking-[0.04em] ${mode === t.id ? 'text-lcd-ink' : 'text-lcd-dim'}`}>
               {t.label}
             </Text>
           </Pressable>
         ))}
       </View>
 
-      {/* Controls — dark text card on the violet stage */}
-      <View className="w-full max-w-sm rounded-md bg-bone-white p-[17px] mb-6">
+      {/* Controls */}
+      <View className="mb-6 w-full max-w-sm rounded-[28px] bg-lcd-panel p-4" style={CARD_SHADOW}>
         {mode === MODE_UPDOWN ? (
           <View className="mb-4">
-            <Tag>CALL THE MOVE</Tag>
-            <View className="mt-2 flex-row gap-3">
+            <Tag>Call the move</Tag>
+            <View className="mt-2 flex-row gap-2.5">
               {([0, 1] as const).map((d) => (
                 <Pressable
                   key={d}
                   onPress={() => setDirection(d)}
-                  className={`flex-1 items-center rounded-md border-[2px] py-4 ${
-                    direction === d
-                      ? d === 0
-                        ? 'border-matcha-cream bg-matcha-cream'
-                        : 'border-firecracker-red bg-firecracker-red'
-                      : 'border-ink-black/20'
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: direction === d }}
+                  className={`flex-1 items-center rounded-full py-4 ${d === 0 ? 'bg-lcd-yellow' : 'bg-lcd-red'} ${
+                    direction === d ? 'opacity-100' : 'opacity-45'
                   }`}
                 >
-                  <Text
-                    className={`font-display text-[20px] font-extrabold leading-none ${
-                      direction === d ? (d === 0 ? 'text-ink-black' : 'text-bone-white') : 'text-ink-black/40'
-                    }`}
-                  >
+                  <Text className={`font-display text-[22px] leading-none ${d === 0 ? 'text-lcd-ink' : 'text-white'}`}>
                     {d === 0 ? '▲ UP' : '▼ DOWN'}
                   </Text>
                 </Pressable>
@@ -262,18 +270,18 @@ export function PorpsFeature() {
           </View>
         ) : (
           <View className="mb-4">
-            <Tag>BAND WIDTH</Tag>
-            <View className="mt-2 flex-row gap-3">
+            <Tag>Band width</Tag>
+            <View className="mt-2 flex-row gap-2">
               {BAND_PCTS.map((b) => (
                 <Pressable
                   key={b}
                   onPress={() => setBandPct(b)}
-                  className={`flex-1 items-center rounded-md border-[2px] py-3 ${
-                    bandPct === b ? 'border-ink-black bg-lilac-shadow' : 'border-ink-black/20'
-                  }`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: bandPct === b }}
+                  className={`flex-1 items-center rounded-full py-3 ${bandPct === b ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
                 >
                   <Text
-                    className={`font-ui text-[16px] font-bold ${bandPct === b ? 'text-bone-white' : 'text-ink-black/40'}`}
+                    className={`font-display text-[18px] leading-none ${bandPct === b ? 'text-lcd-ink' : 'text-lcd-dim'}`}
                   >
                     ±{b}%
                   </Text>
@@ -284,18 +292,18 @@ export function PorpsFeature() {
         )}
 
         {/* Duration */}
-        <Tag>DURATION</Tag>
-        <View className="mt-2 mb-4 flex-row gap-3">
+        <Tag>Duration</Tag>
+        <View className="mb-4 mt-2 flex-row gap-2">
           {DURATIONS.map((d) => (
             <Pressable
               key={d.secs}
               onPress={() => setDuration(d)}
-              className={`flex-1 items-center rounded-full border-[2px] py-3 ${
-                duration.secs === d.secs ? 'border-hi-vis-yellow bg-hi-vis-yellow' : 'border-ink-black/20'
-              }`}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: duration.secs === d.secs }}
+              className={`flex-1 items-center rounded-full py-3 ${duration.secs === d.secs ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
             >
               <Text
-                className={`font-mono text-[12px] leading-none ${duration.secs === d.secs ? 'text-pure-black' : 'text-ink-black/40'}`}
+                className={`font-display text-[18px] leading-none ${duration.secs === d.secs ? 'text-lcd-ink' : 'text-lcd-dim'}`}
               >
                 {d.label}
               </Text>
@@ -304,8 +312,8 @@ export function PorpsFeature() {
         </View>
 
         {/* Stake */}
-        <Tag>STAKE · PLAY</Tag>
-        <View className="mt-2 mb-4 flex-row gap-3">
+        <Tag>Stake · PLAY</Tag>
+        <View className="mb-4 mt-2 flex-row gap-2">
           {STAKES_PLAY.map((s) => (
             <Pressable
               key={s}
@@ -315,12 +323,10 @@ export function PorpsFeature() {
               }}
               accessibilityRole="radio"
               accessibilityState={{ selected: stakePlay === s }}
-              className={`flex-1 items-center rounded-full border-[2px] py-3 ${
-                stakePlay === s ? 'border-hi-vis-yellow bg-hi-vis-yellow' : 'border-ink-black/20'
-              }`}
+              className={`flex-1 items-center rounded-full py-3 ${stakePlay === s ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
             >
               <Text
-                className={`font-mono text-[12px] leading-none ${stakePlay === s ? 'text-pure-black' : 'text-ink-black/40'}`}
+                className={`font-display text-[17px] leading-none ${stakePlay === s ? 'text-lcd-ink' : 'text-lcd-dim'}`}
               >
                 {s}
               </Text>
@@ -328,71 +334,60 @@ export function PorpsFeature() {
           ))}
         </View>
 
-        {/* Multiplier block — magenta punch accent card */}
-        <View className="mb-4 rounded-md bg-magenta-punch p-[17px]">
+        {/* Multiplier — Cloud Mist wash, the numbers are the content */}
+        <View className="mb-4 rounded-[22px] bg-lcd-mint p-4">
           <View className="flex-row items-center justify-between">
             <View>
-              <Tag dark>MULTIPLIER</Tag>
-              <Text className="font-display text-[30px] font-extrabold leading-none text-bone-white">
-                {(multiplier / 10_000).toFixed(2)}x
+              <Tag>Multiplier</Tag>
+              <Text className="font-display text-[30px] leading-none text-lcd-text">
+                {(multiplier / 10_000).toFixed(2)}×
               </Text>
             </View>
             <View className="items-end">
-              <Tag dark>WIN PAYS</Tag>
-              <Text className="font-display text-[30px] font-extrabold leading-none text-hi-vis-yellow">
+              <Tag>Win pays</Tag>
+              <Text className="font-display text-[30px] leading-none text-lcd-text">
                 {formatPlay(potentialPayoutLamports)}
               </Text>
             </View>
           </View>
         </View>
 
-        {/* BET — outlined hi-vis action */}
+        {/* The decisive action: Highlighter pill. */}
         <Pressable
           disabled={!canBet}
           onPress={placeBet}
-          className={`rounded-full border-[3px] border-hi-vis-yellow px-[17px] py-4 ${!canBet ? 'opacity-40' : ''}`}
+          className={`rounded-full py-4 active:opacity-85 ${canBet ? 'bg-lcd-yellow' : 'bg-lcd-panel2'}`}
         >
-          <Text className="text-center font-cta text-[16px] leading-none tracking-[0.05em] text-hi-vis-yellow">
+          <Text className={`text-center font-ui text-[16px] ${canBet ? 'text-lcd-ink' : 'text-lcd-dim'}`}>
             {isBusy
-              ? 'SENDING…'
+              ? 'Sending…'
               : offline
-                ? 'WAITING FOR PRICES'
+                ? 'Waiting for prices'
                 : paused
-                  ? 'PAUSED'
+                  ? 'Paused'
                   : !connected
-                    ? 'CONNECT TO PLAY'
-                    : 'PLACE BET'}
+                    ? 'Connect to play'
+                    : direction === 0
+                      ? 'Call up'
+                      : 'Call down'}
           </Text>
         </Pressable>
 
         {lastSig ? (
-          <Text className="mt-3 text-center font-mono text-[12px] text-ink-black/60">sent {lastSig.slice(0, 16)}…</Text>
+          <Text className="mt-3 text-center font-body text-[10px] text-lcd-dim">sent {lastSig.slice(0, 16)}…</Text>
         ) : null}
         {fail && !failSheet ? (
-          <Text className="mt-3 text-center font-mono text-[12px] text-firecracker-red">{fail.title}</Text>
+          <Text className="mt-3 text-center font-ui text-[12px] text-lcd-red">{fail.title}</Text>
         ) : null}
       </View>
 
-      {/* My Bets (mockup 13): live from chain, settled from the relayer's event index */}
-      <PorpsPositions />
-
-      <PlaySettingsCard
-        used={limit.usedPlay}
-        limit={limit.limitPlay}
-        locked={limit.locked}
-        pendingRaise={limit.pendingRaise}
-        haptics={prefs.haptics}
-        onLimit={setLossLimit}
-        onHaptics={(v) => updatePrefs({ haptics: v })}
-      />
-
-      {/* Responsible play: play money only */}
-      <View className="mt-8 w-full max-w-sm rounded-md bg-pure-black p-[17px]">
-        <Text className="font-mono text-[12px] leading-[16px] text-bone-white">
-          PLAY CREDITS ON SOLANA DEVNET · NO CASH VALUE · 18+.{' '}
+      {/* Legal footer — recessed paper, the only place the disclaimer lives. */}
+      <View className="w-full max-w-sm rounded-[22px] bg-lcd-panel2 p-4">
+        <Text className="font-body text-[10px] leading-[15px] uppercase tracking-[0.03em] text-lcd-dim">
+          PLAY credits on Solana devnet · no cash value · 18+.{' '}
           {RELAYER_URL
-            ? 'NETWORK FEES SPONSORED · BETS SETTLE AUTOMATICALLY AT EXPIRY.'
-            : 'SETTLE YOUR BETS FROM MY BETS AFTER EXPIRY.'}
+            ? 'Network fees sponsored · bets settle automatically at expiry.'
+            : 'Settle your bets from My bets after expiry.'}
         </Text>
       </View>
       <WalletRejectedSheet visible={walletSheet} onRetry={connectWallet} onClose={() => setWalletSheet(false)} />
