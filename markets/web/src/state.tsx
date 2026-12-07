@@ -3,6 +3,7 @@ import { Connection, type Keypair, type PublicKey } from '@solana/web3.js'
 import { useWallet } from '@solana/wallet-adapter-react'
 import type { PmAmmClient, SwapDirection } from '@pm-amm/sdk'
 import { HALT_SECS, POLL_MS, RPC_URL } from './lib/config'
+import { rpcFetch } from './lib/rpc'
 import { burnerClient, ensureFunded, getBalances, loadOrCreateBurner, readOnlyClient, type Balances } from './lib/burner'
 import { walletClient } from './lib/wallets'
 import { fetchHoldings, fetchPorpsMarkets, type Holding, type PorpsMarket } from './lib/markets'
@@ -10,7 +11,7 @@ import { readPrints, type PythPrint } from './lib/pyth'
 import { minOutput, quoteSwap } from './lib/pm-amm-helpers'
 import { fetchUserHistory, type UserEvent } from './lib/user'
 
-export const conn = new Connection(RPC_URL, 'confirmed')
+export const conn = new Connection(RPC_URL, { commitment: 'confirmed', fetch: rpcFetch })
 
 export interface Stats {
   updatedAt: number; markets: number; users: number; trades: number; volume: number; fees: number; marketsTraded: number; internalTrades: number; upShare: number
@@ -32,6 +33,10 @@ export function errText(e: unknown) {
   }
   if (/6007|SlippageExceeded/.test(m)) return 'Price moved, try again.'
   if (/insufficient|0x1\b/.test(m)) return 'Not enough balance for that trade.'
+  // Safari reports a failed RPC fetch as TypeError: Load failed (often rate-limit, CORS, or a dropped mobile connection).
+  if (/Load failed|Failed to fetch|NetworkError|network request failed|fetch failed|ECONNRESET|aborted|upstream timeout|429|Too Many Requests|failed to get info about account/i.test(m)) {
+    return "Couldn't reach Solana devnet. Check your connection and try again."
+  }
   return m.split('\n')[0].slice(0, 160)
 }
 

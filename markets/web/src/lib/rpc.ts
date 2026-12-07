@@ -1,0 +1,42 @@
+/**
+ * Browser Solana RPC: prefer the same-origin /api/rpc proxy (avoids Safari/carrier
+ * failures talking to api.devnet.solana.com), then fall back to the public devnet
+ * endpoint, with retries and backoff.
+ */
+const PROXY = '/api/rpc'
+const PUBLIC = 'https://api.devnet.solana.com'
+
+function envUrl() {
+  const u = (import.meta as { env?: { VITE_RPC_URL?: string } }).env?.VITE_RPC_URL
+  return u && !/mainnet/i.test(u) ? u : undefined
+}
+
+/** Endpoint the Connection is constructed with. The fetch wrapper may rewrite later hops. */
+export const RPC_URL = envUrl() || (typeof window !== 'undefined' ? PROXY : PUBLIC)
+
+const FALLBACKS = Array.from(new Set([RPC_URL, PROXY, PUBLIC].filter(Boolean)))
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const orig = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+  const urls = [orig, ...FALLBACKS.filter((u) => u !== orig)]
+  let last: unknown = new Error('Could not reach Solana devnet')
+  for (const url of urls) {
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetch(url, { ...init, cache: 'no-store' })
+        if (r.status === 429 || r.status >= 500) {
+          last = new Error(`rpc ${r.status}`)
+          await sleep(300 * 2 ** i)
+          continue
+        }
+        return r
+      } catch (e) {
+        last = e
+        await sleep(300 * 2 ** i)
+      }
+    }
+  }
+  throw last
+}

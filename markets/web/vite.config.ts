@@ -10,5 +10,12 @@ export default defineConfig({
   define: { 'process.env': {} },
   resolve: { alias: { buffer: 'buffer/' } },
   build: { chunkSizeWarningLimit: 2000 },
-  server: { proxy: { '^/api/(stats|phoenix)': { target: LIVE, changeOrigin: true } } },
+  server: {
+    proxy: {
+      '^/api/(stats|phoenix)': { target: LIVE, changeOrigin: true },
+      // Browser Solana RPC goes through the same-origin proxy in production.
+      // Locally, forward to public devnet (the Vercel function is not running here).
+      '/api/rpc': { target: 'https://api.devnet.solana.com', changeOrigin: true, rewrite: () => '/' },
+    },
+  },
 })

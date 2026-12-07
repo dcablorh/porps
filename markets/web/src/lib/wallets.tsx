@@ -20,6 +20,7 @@ import { AnchorProvider, type Wallet } from '@anchor-lang/core'
 import { Connection, PublicKey, type Transaction, type VersionedTransaction } from '@solana/web3.js'
 import { PmAmmClient } from '@pm-amm/sdk'
 import { MUSDC_MINT, PM_AMM_PROGRAM_ID, RPC_URL } from './config'
+import { rpcFetch } from './rpc'
 
 export const APP_URL = 'https://porps-markets.vercel.app'
 
@@ -77,7 +78,7 @@ export function walletClient(conn: Connection, w: SignerWallet) {
 export function WalletProviders({ children }: { children: ReactNode }) {
   const wallets = useMemo(() => walletsForProvider(), [])
   return (
-    <ConnectionProvider endpoint={RPC_URL}>
+    <ConnectionProvider endpoint={RPC_URL} config={{ commitment: 'confirmed', fetch: rpcFetch }}>
       <WalletProvider wallets={wallets} autoConnect>{children}</WalletProvider>
     </ConnectionProvider>
   )
