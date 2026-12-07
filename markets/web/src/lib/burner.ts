@@ -39,9 +39,24 @@ export async function ensureFunded(conn: Connection, owner: PublicKey, b: Balanc
   const notes: string[] = []
   if (b.usdc < 5) {
     const r = await fetch(FAUCET_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet, role: 'player' }) })
-    const j = await r.json().catch(() => ({}))
-    if (r.ok && j.signature) { await conn.confirmTransaction(j.signature, 'confirmed').catch(() => {}); notes.push('+1,000 mUSDC') }
-    else if (r.status === 429) notes.push('mUSDC faucet: next claim in under an hour')
+    const j = await r.json().catch(() => ({})) as { signature?: string; error?: string }
+    if (r.ok && j.signature) {
+      await conn.confirmTransaction(j.signature, 'confirmed').catch(() => {})
+      notes.push('+1,000 mUSDC from the shared faucet')
+    } else {
+      const cap = r.status === 429
+        ? (j.error || 'The shared mUSDC faucet is at its daily cap right now.')
+        : (j.error || 'The shared mUSDC faucet did not send funds.')
+      const d = await fetch('/api/drip', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet }) })
+      const dj = await d.json().catch(() => ({})) as { signature?: string; usdc?: number; error?: string }
+      if (d.ok && dj.signature) {
+        await conn.confirmTransaction(dj.signature, 'confirmed').catch(() => {})
+        const amt = Number(dj.usdc ?? 100)
+        notes.push(`${cap.replace(/\.?$/, '')}. Porps sent you ${amt} mUSDC to play with.`)
+      } else {
+        notes.push(dj.error ? `${cap.replace(/\.?$/, '')}. ${dj.error}` : cap)
+      }
+    }
   }
   if (gas && b.sol < 0.004) {
     const r = await fetch('/api/gas', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet }) })
