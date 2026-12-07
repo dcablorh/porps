@@ -200,6 +200,8 @@ export class Keeper {
   async resolveViaResolver(pda: PublicKey, m: MarketAccount, print: PythPrint) {
     const parsed = parseName(nameOf(m))
     if (!parsed) return
+    // Already marked missed (and LP withdrawn). The Vercel function never loads Hermes.
+    if (this.missedWindow.has(pda.toBase58())) return
     const rs = await this.resolver()
     const pm = await this.conn.getAccountInfo(R.porpsMarketPda(pda), 'confirmed')
     if (!pm || !rs.cfg) return
@@ -260,27 +262,13 @@ export class Keeper {
   }
 
   async tick() {
+    const started = Date.now()
     const t = now()
     const rs = await this.resolver()
     const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
     const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
 
-    // 1. settle expired markets on the first print at or after close (or the latest one after the grace window)
-    for (const { pda, m, p, viaResolver } of porps) {
-      const end = m.endTs.toNumber()
-      if (m.resolved || end > t) continue
-      const print = prints.get(p!.asset.symbol)
-      if (!print) continue
-      if (viaResolver) { await this.resolveViaResolver(pda, m, print).catch((err) => log('resolver resolve failed', pda.toBase58(), short(err))); continue }
-      if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
-      else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
-    }
-    // 2. recover liquidity from markets resolved in the last 3 hours
-    for (const { pda, m } of porps) {
-      if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
-      await this.recover(pda, m).catch((err) => log('recover failed', pda.toBase58(), short(err)))
-    }
-    // 3. open the current window for each asset and horizon if it is missing
+    // 1. Open windows first so a slow settle/recover cannot starve creation. No Hermes on this function.
     let { sol } = await this.balances()
     for (const h of HORIZONS) {
       if (h.secs < 3600 && sol < ENABLE_15M_MIN_SOL) continue
@@ -298,6 +286,36 @@ export class Keeper {
         sol -= 0.03
       }
     }
+
+    // 2. settle expired markets on the first print at or after close (or the latest one after the grace window)
+    for (const { pda, m, p, viaResolver } of porps) {
+      const end = m.endTs.toNumber()
+      if (m.resolved || end > t) continue
+      const print = prints.get(p!.asset.symbol)
+      if (!print) continue
+      if (viaResolver) {
+        if (this.missedWindow.has(pda.toBase58())) continue
+        // Push-feed window is closed. The Vercel function never loads Hermes; mark once and skip RPCs.
+        if (t - end > RESOLVE_GRACE_SECS) {
+          const id = pda.toBase58()
+          if (!this.missedWindow.has(id)) {
+            this.missedWindow.add(id)
+            log(`resolver: missed settle window for ${id}; no Hermes on the Vercel keeper`)
+          }
+          continue
+        }
+        await this.resolveViaResolver(pda, m, print).catch((err) => log('resolver resolve failed', pda.toBase58(), short(err)))
+        continue
+      }
+      if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
+      else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
+    }
+    // 3. recover liquidity from markets resolved in the last 3 hours
+    for (const { pda, m } of porps) {
+      if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
+      await this.recover(pda, m).catch((err) => log('recover failed', pda.toBase58(), short(err)))
+    }
+    log(`tick ${Date.now() - started}ms`)
   }
 }
 
