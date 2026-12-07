@@ -74,7 +74,7 @@ function useApp() {
   }, [mode, extPk, signTransaction, signAllTransactions, kp])
 
   const refresh = useCallback(async () => {
-    if (document.visibilityState === 'hidden') return
+    if (document.visibilityState === 'hidden' || tradingLock.current) return
     try {
       const [ms, p] = await Promise.all([fetchPorpsMarkets(ro), readPrints(conn)])
       setMarkets(ms)
@@ -90,7 +90,7 @@ function useApp() {
   useEffect(() => { refresh(); const i = setInterval(refresh, POLL_MS); return () => clearInterval(i) }, [refresh])
 
   // Live Pyth prices tick faster than the market list.
-  useEffect(() => { const i = setInterval(() => { if (document.visibilityState !== 'hidden') readPrints(conn).then(setPrints).catch(() => {}) }, 5000); return () => clearInterval(i) }, [])
+  useEffect(() => { const i = setInterval(() => { if (document.visibilityState !== 'hidden' && !tradingLock.current) readPrints(conn).then(setPrints).catch(() => {}) }, 5000); return () => clearInterval(i) }, [])
 
   // Real traction numbers, and a keeper tick while someone has Porps open (the box keeper is the fallback).
   useEffect(() => {
@@ -104,6 +104,7 @@ function useApp() {
   // Fund a new address once: 1,000 mUSDC from the pm-AMM faucet. Fee SOL is requested
   // only when the wallet first trades (see needGas), so page views never spend sponsor SOL.
   const fundedFor = useRef<string | null>(null)
+  const tradingLock = useRef(false)
   useEffect(() => {
     if (!pubkey || !balances) return
     const id = pubkey.toBase58()
@@ -139,6 +140,7 @@ function useApp() {
     if (!client) return false
     if (m.endTs - Math.floor(Date.now() / 1000) <= HALT_SECS) { setToast({ text: 'Trading is closed for this round.', bad: true }); return false }
     const dir: SwapDirection = side === 'up' ? 'usdcToYes' : 'usdcToNo'
+    tradingLock.current = true
     try {
       await needGas()
       setToast({ text: `Calling ${side === 'up' ? 'Up' : 'Down'}…` })
@@ -158,10 +160,12 @@ function useApp() {
       refresh()
       return true
     } catch (e) { setToast({ text: errText(e), bad: true }); return false }
+    finally { tradingLock.current = false }
   }, [client, refresh, needGas])
 
   const sell = useCallback(async (h: Holding) => {
     if (!client) return
+    tradingLock.current = true
     try {
       await needGas()
       setToast({ text: 'Selling…' })
@@ -181,10 +185,13 @@ function useApp() {
       setToast({ text: `Sold for ${(q.out / 1e6).toFixed(2)} mUSDC`, sig })
       refresh()
     } catch (e) { setToast({ text: errText(e), bad: true }) }
+    finally { tradingLock.current = false }
   }, [client, refresh, needGas])
 
   const claim = useCallback(async (hs: Holding[]) => {
     if (!client) return
+    tradingLock.current = true
+    try {
     for (const h of hs) {
       try {
         await needGas()
@@ -194,6 +201,7 @@ function useApp() {
       } catch (e) { setToast({ text: errText(e), bad: true }) }
     }
     refresh()
+    } finally { tradingLock.current = false }
   }, [client, refresh, needGas])
 
   return { kp, pubkey, mode, walletName, client, ro, balances, markets, holdings, history, prints, stats, status, setStatus, toast, setToast, now, refresh, fund, trade, sell, claim }
