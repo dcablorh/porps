@@ -10,7 +10,13 @@ async function main() {
   const run = async () => {
     if (busy) return
     busy = true
-    try { await k.tick() } catch (err) { log('tick failed', short(err)) } finally { busy = false }
+    try {
+      const ms = Number(process.env.TICK_TIMEOUT_MS || 45_000)
+      await Promise.race([
+        k.tick(),
+        new Promise((_, rej) => setTimeout(() => rej(new Error(`tick timed out after ${ms}ms`)), ms)),
+      ])
+    } catch (err) { log('tick failed', short(err)) } finally { busy = false }
   }
   await run()
   if (process.argv.includes('--once')) return

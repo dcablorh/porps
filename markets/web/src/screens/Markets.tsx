@@ -10,6 +10,7 @@ import { Html, AssetIcon, AssetTabs, clock, Foot, hm, hms, horizonSecs, Ico, Lea
 import { conn } from '../state'
 import { useSettle } from '../lib/settle'
 import { go } from '../router'
+import { usePhoenix } from '../lib/phoenix'
 
 export function useAssetFilter() {
   const [on, setOn] = useState(() => localStorage.getItem('porps-asset') || 'all')
@@ -33,10 +34,25 @@ export function PriceTicker({ compact = false }: { compact?: boolean }) {
             {mv != null
               ? <span className={`mv num ${mv >= 0 ? 'green' : 'red'}`} title={`Since the ${roundId(r!)} open`}><Ico n={mv >= 0 ? 'up' : 'down'} s={9} /> {mv >= 0 ? '+' : '−'}{num(Math.abs(mv), a.dp >= 4 ? 3 : 2)}</span>
               : <span className="mv num dim" title="Pyth confidence">±{p ? num(p.conf, 2) : '…'}</span>}
+            <PhoenixLine symbol={a.symbol} />
           </div>
         )
       })}
     </div>
+  )
+}
+
+/** Live Phoenix Eternal mid/spread, labeled mainnet. Not used to settle rounds. */
+export function PhoenixLine({ symbol }: { symbol: string }) {
+  const q = usePhoenix()
+  const b = q?.books[symbol]
+  if (!b) return null
+  const mid = Number.isFinite(b.mid) ? `$${num(b.mid, 2)}` : '…'
+  const sp = b.spreadBps != null ? `${num(b.spreadBps, 1)} bps wide` : 'live book'
+  return (
+    <a className="phx" href={q!.tradeUrl} target="_blank" rel="noreferrer" title={q!.label}>
+      Phoenix mid {mid} · {sp} · mainnet perps <Ico n="ext" s={10} />
+    </a>
   )
 }
 
@@ -53,19 +69,19 @@ export function LiveCard({ x, m, i }: { x: PorpsMarket; m: boolean; i: number })
   const halted = left <= HALT_SECS
   const open = (side?: 'up' | 'down') => go(`/trade/${x.pda.toBase58()}${side ? `?side=${side}` : ''}`)
   return (
-    <div className="plate lcard" style={{ cursor: 'pointer' }} onClick={() => open()}>
+    <div className="plate lcard round" style={{ cursor: 'pointer' }} onClick={() => open()}>
       <div className="row between" style={{ alignItems: 'flex-start' }}>
         <div className={`col ${m ? 'gap8' : 'gap10'}`}>
-          <div className="row gap8"><AssetIcon a={x.asset} size={m ? 22 : 24} /><TF h={x.horizon} />{halted ? <span className="pill band">Closing</span> : <span className="pill win"><span className="dot" style={{ background: '#06110b', boxShadow: 'none', width: 6, height: 6 }} />Live</span>}</div>
-          <div className="disp" style={{ fontSize: m ? 22 : 26, lineHeight: 1 }}>{x.asset.symbol} up or down</div>
+          <div className="row gap8"><AssetIcon a={x.asset} size={m ? 22 : 24} /><TF h={x.horizon} />{halted ? <span className="pill band">Closing</span> : <span className="pill win"><span className="dot" style={{ background: '#312f27', boxShadow: 'none', width: 6, height: 6 }} />Live</span>}</div>
+          <div className="disp" style={{ fontSize: m ? 24 : 28, lineHeight: 1 }}>{x.asset.symbol} up or down</div>
           <div className="mono dim num" style={{ fontSize: m ? 12 : 13, letterSpacing: '.04em' }}>{windowText(x)}{m ? '' : ` · ROUND ${roundId(x)}`}</div>
         </div>
-        <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={m ? 54 : 64} left={left} total={total} text={clock(left)} /><span className="label" style={{ fontSize: 10 }}>Left</span></div>
+        <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={m ? 54 : 64} left={left} total={total} text={clock(left)} /><span className="label">Left</span></div>
       </div>
       <div className="row between">
         <div className="row gap20">
-          <div className="col gap4"><span className="label">{m ? 'Strike' : 'Strike · Pyth at open'}</span><span className="disp num" style={{ fontSize: m ? 20 : 22, lineHeight: 1 }}>${num(x.strike, 2)}</span></div>
-          <div className="col gap4"><span className="label">{x.asset.symbol} now</span><span className="disp num glow-gs" style={{ fontSize: m ? 20 : 22, lineHeight: 1 }}>{print ? `$${num(print.usd, 2)}` : '…'}</span></div>
+          <div className="col gap4"><span className="label">{m ? 'Strike' : 'Strike · Pyth at open'}</span><span className="disp num" style={{ fontSize: m ? 24 : 28, lineHeight: 1 }}>${num(x.strike, 2)}</span></div>
+          <div className="col gap4"><span className="label">{x.asset.symbol} now</span><span className="disp num glow-gs" style={{ fontSize: m ? 24 : 28, lineHeight: 1 }}>{print ? `$${num(print.usd, 2)}` : '…'}</span></div>
         </div>
         <Lead m={x} print={print} />
       </div>
@@ -89,7 +105,7 @@ export function NextCard({ a, h, start, m }: { a: AssetInfo; h: string; start: n
   const total = horizonSecs(h), left = start - now
   const w = { startTs: start, endTs: start + total }
   if (m) return (
-    <div className="mrow"><Ring size={44} left={left} total={total} text={clock(left)} color="#ffd23a" />
+    <div className="mrow"><Ring size={44} left={left} total={total} text={clock(left)} color="#ff5e24" />
       <div className="f1 col gap4"><span className="row gap8"><AssetIcon a={a} size={20} /><TF h={h} /></span><span className="mono num" style={{ fontSize: 14 }}>{a.symbol} up or down · {windowText(w, false)}</span></div>
       <span className="pill neutral">Opens in</span></div>
   )
@@ -98,12 +114,12 @@ export function NextCard({ a, h, start, m }: { a: AssetInfo; h: string; start: n
       <div className="row between" style={{ alignItems: 'flex-start' }}>
         <div className="col gap10">
           <div className="row gap8"><AssetIcon a={a} size={22} /><TF h={h} /><span className="pill neutral">Up next</span></div>
-          <div className="disp" style={{ fontSize: 22, lineHeight: 1 }}>{a.symbol} up or down</div>
+          <div className="disp" style={{ fontSize: 24, lineHeight: 1 }}>{a.symbol} up or down</div>
           <div className="mono dim num" style={{ fontSize: 13, letterSpacing: '.04em' }}>{windowText(w)} · ROUND {roundId({ asset: a, horizon: h, startTs: start })}</div>
         </div>
-        <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={56} left={left} total={total} text={clock(left)} color="#ffd23a" /><span className="label" style={{ fontSize: 10 }}>Opens in</span></div>
+        <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={56} left={left} total={total} text={clock(left)} color="#ff5e24" /><span className="label">Opens in</span></div>
       </div>
-      <div className="panel2 row gap10" style={{ padding: '12px 14px', borderRadius: 14 }}><Ico n="oracle" s={16} c="#8aa398" /><span className="footnote" style={{ fontSize: 14, lineHeight: '19px' }}>The strike is the Pyth {a.symbol}/USD price when the round opens. Not tradable yet.</span></div>
+      <div className="panel2 row gap10" style={{ padding: '12px 14px', borderRadius: 14 }}><Ico n="oracle" s={16} c="#5c6066" /><span className="footnote" style={{ fontSize: 14, lineHeight: '19px' }}>The strike is the Pyth {a.symbol}/USD price when the round opens. Not tradable yet.</span></div>
       <OddsRow up={0.5} />
       <div className="row gap10">
         <div className="key off f1" style={{ height: 48 }}><span className="row gap8"><Ico n="up" s={13} /> Up</span><span className="px num">0.50</span></div>
@@ -120,7 +136,7 @@ export function ResolvedRow({ x, m }: { x: PorpsMarket; m: boolean }) {
   const r = useSettle(conn, x.pda, true)
   return (
     <div className={m ? 'mrow' : 'rrow'} style={{ cursor: 'pointer' }} onClick={() => go(`/r/${x.pda.toBase58()}`)}>
-      <span className={`avatar ${up ? 'up' : 'down'}`} style={{ width: m ? 38 : 40, height: m ? 38 : 40 }}><Ico n={up ? 'up' : 'down'} s={14} c="#06110b" /></span>
+      <span className={`avatar ${up ? 'up' : 'down'}`} style={{ width: m ? 38 : 40, height: m ? 38 : 40 }}><Ico n={up ? 'up' : 'down'} s={14} c="#312f27" /></span>
       <div className="f1 col gap4">
         <span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: m ? 14 : 15 }}>{x.asset.symbol} · {x.horizon === '1h' ? '1H' : '15M'} · {windowText(x, false)}</span>{m ? null : <span className="footnote num" style={{ fontSize: 12 }}>{roundId(x)}</span>}</span>
         <span className="footnote num">{r?.s ? `$${num(x.strike, 2)} to $${num(Number(r.s), 2)}` : `Strike $${num(x.strike, 2)}`}{!m ? ` · ${num(vol ?? 0, 2)} mUSDC` : ''}</span>
@@ -149,7 +165,7 @@ export function Markets({ m }: { m: boolean }) {
         <div className="col gap16 f1">
           <span className="chip yellow">Mock USDC · Solana devnet</span>
           <div className="disp" style={{ fontSize: m ? 40 : 64, lineHeight: 0.95 }}>Crypto up<br /><span className="green glow-g">or down.</span></div>
-          <div className="dim" style={{ maxWidth: 540, fontSize: m ? 15 : 18, lineHeight: m ? '22px' : '27px' }}>Rolling 1 hour rounds on {ASSETS.map((a) => a.symbol).join(', ')}, with 15 minute rounds when the keeper is topped up. Pick <Ico n="up" s={13} c="#3dff9a" /> Up or <Ico n="down" s={13} c="#ff4d4d" /> Down, and a live Pyth price settles it.</div>
+          <div className="dim" style={{ maxWidth: 540, fontSize: m ? 15 : 18, lineHeight: m ? '22px' : '27px' }}>Rolling 1 hour rounds on {ASSETS.map((a) => a.symbol).join(', ')}, with 15 minute rounds when the keeper is topped up. Pick <Ico n="up" s={13} c="#312f27" /> Up or <Ico n="down" s={13} c="#f34646" /> Down, and a live Pyth price settles it.</div>
           <AssetTabs on={asset} setOn={setAsset} counts={counts} />
         </div>
         <div className="pricecard" style={m ? { width: '100%' } : undefined}>
@@ -182,7 +198,7 @@ export function Markets({ m }: { m: boolean }) {
           <div style={{ marginTop: 6 }}><div className="kicker">Queued</div><h2 className="disp">Up next</h2></div>
           <div className="panel" style={{ padding: '4px 16px' }}>
             {next.map((n) => <NextCard key={`${n.a.symbol}${n.h}`} {...n} m />)}
-            <div className="mrow"><span className="footnote" style={{ fontSize: 12.5, lineHeight: '17px' }}><Ico n="oracle" s={13} c="#8aa398" /> The strike is the Pyth price of the asset when a round opens.</span></div>
+            <div className="mrow"><span className="footnote" style={{ fontSize: 12.5, lineHeight: '17px' }}><Ico n="oracle" s={13} c="#5c6066" /> The strike is the Pyth price of the asset when a round opens.</span></div>
           </div>
         </>
       ) : (
@@ -196,7 +212,7 @@ export function Markets({ m }: { m: boolean }) {
         <div className="panel" style={{ padding: m ? '4px 16px' : '6px 20px' }}>
           {awaiting.map((x) => (
             <div key={x.pda.toBase58()} className={m ? 'mrow' : 'rrow'}>
-              <span className="avatar" style={{ width: 40, height: 40, background: 'var(--color-lcd-panel2)' }}><Ico n="clock" s={14} c="#ffd23a" /></span>
+              <span className="avatar" style={{ width: 40, height: 40, background: 'var(--color-lcd-panel2)' }}><Ico n="clock" s={14} c="#ff5e24" /></span>
               <div className="f1 col gap4"><span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: 15 }}>{x.asset.symbol} · {x.horizon === '1h' ? '1H' : '15M'} · {windowText(x, false)}</span></span>
                 <span className="footnote">Closed {hm(x.endTs)} UTC. Settling on the first Pyth print at or after close (latest print after 10 minutes, marked late).</span></div>
               <span className="pill band">Settling</span>

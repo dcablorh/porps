@@ -12,7 +12,10 @@ import * as L from '../client/layout'
 
 const ROOT = path.join(__dirname, '..')
 const FIX = path.join(ROOT, 'tests/fixtures')
-const SO = path.join(ROOT, 'target/deploy/porps_resolver.so')
+const SO = [
+  path.join(ROOT, 'target/test/porps_resolver.so'),
+  path.join(ROOT, 'target/sbpf-solana-solana/release/porps_resolver.so'),
+].find((p) => existsSync(p)) || path.join(ROOT, 'target/deploy/porps_resolver.so')
 
 let svm: LiteSVM
 const admin = Keypair.generate()
@@ -78,7 +81,7 @@ before(() => {
   for (const f of ['pm_amm.so', 'mpl_token_metadata.so', 'musdc_mint.json']) {
     if (!existsSync(path.join(FIX, f))) throw new Error(`missing tests/fixtures/${f}; run scripts/fetch-fixtures.sh`)
   }
-  if (!existsSync(SO)) throw new Error('missing target/deploy/porps_resolver.so; run cargo build-sbf')
+  if (!existsSync(SO)) throw new Error('missing SBPFv0 porps_resolver.so; run npm run build:test (LiteSVM cannot load the SBPFv3 deploy artifact)')
   svm = new LiteSVM()
   svm.addProgramFromFile(L.RESOLVER_PROGRAM_ID, SO)
   svm.addProgramFromFile(L.PM_AMM_PROGRAM_ID, path.join(FIX, 'pm_amm.so'))

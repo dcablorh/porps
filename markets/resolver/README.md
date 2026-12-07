@@ -78,7 +78,7 @@ const { signature, priceSource, audit } = await resolveMarket(conn, wallet, pmMa
 the settle window. It throws `WaitForPrint` while the feed hasn't printed past `end_ts` yet (retry on the next tick). If
 the window was missed, it fetches the Hermes update **at `end_ts`** (`getPriceUpdatesAtTimestamp`), posts it fully
 verified via `@pythnetwork/pyth-solana-receiver`, and resolves against it, so a market can never get stuck. **Note:** public `hermes.pyth.network` now returns 401 without an API key, so set
-`PYTH_HERMES_URL` to a keyed Hermes endpoint for this fallback; without it, resolve within ~2 min of expiry (the push feed prints about every 40 s).
+`PYTH_HERMES_URL` (and `PYTH_API_KEY` for the public Hermes host, which returns 401 without a Bearer token since August 2026) for this fallback; without it, resolve within ~2 min of expiry (the push feed prints about every 40 s).
 Low-level builders (`createMarketIx`, `resolveIx`, `pmDepositLiquidityIx`, decoders, PDAs) are in `client/layout.ts`.
 
 Notes for the keeper: the LP position belongs to whoever deposits (not the PDA), so liquidity recovery
@@ -87,10 +87,13 @@ Notes for the keeper: the LP position belongs to whoever deposits (not the PDA),
 
 ## Dev
 
+Devnet Agave 4.x (SIMD-0500) rejects SBPFv0 programs. Build with platform tools v1.57 as SBPFv3, and deploy with Solana CLI 4.3 or newer (on this box the CLI is at `/home/box/solana-sdk-4/solana-release/bin`).
+
 ```bash
 npm i
 npm run fixtures      # dumps pm_amm.so, mpl_token_metadata.so, mUSDC mint from devnet (gitignored)
-npm run build         # cargo build-sbf (set RUSTUP_TOOLCHAIN if no rustup default)
+npm run build         # cargo build-sbf --arch v3 --tools-version v1.57
+npm run build:test    # SBPFv0 artifact for LiteSVM (v3 cannot be loaded there)
 npm test              # LiteSVM: real pm-AMM + Metaplex binaries
 npm run deploy:devnet # keys default to ~/.config/solana/porps-devnet.json and porps-resolver-program.json
 npm run e2e:devnet    # create ~330 s market, wait, resolve, write e2e-runs/<ts>.json

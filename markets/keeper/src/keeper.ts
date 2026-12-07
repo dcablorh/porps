@@ -50,9 +50,14 @@ export function winner(settle: bigint, strike: string): 'yes' | 'no' {
   return settle >= BigInt(strike.replace('.', '')) ? 'yes' : 'no'
 }
 
+export interface LedgerEntry {
+  horizon: string; end: number; strike: string; open?: string; resolve?: string; winner?: string; recovered?: string[]
+  /** Missed the push-feed settle window; Hermes is tried at most once (and only when PYTH_API_KEY is set). */
+  missed?: boolean
+}
 export interface Ledger {
   /** market PDA -> tx signatures and facts, kept for reporting (the chain is the source of truth). */
-  markets: Record<string, { horizon: string; end: number; strike: string; open?: string; resolve?: string; winner?: string; recovered?: string[] }>
+  markets: Record<string, LedgerEntry>
 }
 
 export interface LedgerStore { load(): Ledger | null; save(l: Ledger): void }
@@ -62,6 +67,7 @@ export class Keeper {
   client: PmAmmClient
   ledger: Ledger = { markets: {} }
   lastFaucet = 0
+  private missedWindow = new Set<string>()
   /** Markets whose liquidity is already back (or that had nothing to claim), per process. */
   done = new Set<string>()
   /** porps_resolver status, refreshed every few minutes. */
@@ -71,6 +77,9 @@ export class Keeper {
   constructor(public kp: Keypair, private store?: LedgerStore) {
     this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, MUSDC_MINT)
     this.ledger = store?.load() || { markets: {} }
+    for (const [id, e] of Object.entries(this.ledger.markets)) {
+      if (e.missed && !e.resolve) this.missedWindow.add(id)
+    }
   }
   save() {
     this.store?.save(this.ledger)
@@ -198,15 +207,29 @@ export class Keeper {
   async resolveViaResolver(pda: PublicKey, m: MarketAccount, print: PythPrint) {
     const parsed = parseName(nameOf(m))
     if (!parsed) return
+    // Already marked missed (and LP withdrawn). Do not touch it again this process or after a ledger reload.
+    if (this.missedWindow.has(pda.toBase58())) return
     const rs = await this.resolver()
     const pm = await this.conn.getAccountInfo(R.porpsMarketPda(pda), 'confirmed')
     if (!pm || !rs.cfg) return
     const pmk = R.decodePorpsMarket(pm.data)
     const p = { feedId: print.feedIdHex, price: print.price, conf: print.conf, exponent: print.exponent, publishTime: print.publishTime, fullyVerified: print.verified }
+    // Trading has already ended (caller only settles expired markets). Withdraw LP even if the
+    // Pyth print is not yet in the window, or if the window was missed, so mUSDC is not stuck.
+    await this.withdrawBeforeResolve(pda)
     const why = R.checkSettlePrint(p, rs.cfg, pmk)
     if (why === 'PriceBeforeExpiry') return
-    if (why) { log(`resolver: cannot settle ${pda.toBase58()} yet (${why}); needs a print inside its settle window`); return }
-    await this.withdrawBeforeResolve(pda)
+    if (why) {
+      const id = pda.toBase58()
+      if (why === 'PriceOutsideSettleWindow') {
+        this.markMissed(id, parsed.horizon, m.endTs.toNumber(), parsed.strike)
+        return
+      }
+      if (!this.missedWindow.has(id)) {
+        log(`resolver: cannot settle ${id} yet (${why}); needs a print inside its settle window`)
+      }
+      return
+    }
     const a = parsed.asset
     const settle = toFixedDp(print.price, print.exponent, a.dp)
     // on chain: UP iff settle >= strike at full precision (exponents normalised)
@@ -231,6 +254,69 @@ export class Keeper {
     log(`resolved via porps_resolver ${nameOf(m)} settle=${record.s} -> ${record.w.toUpperCase()} audit=${record.audit} sig=${sig}`)
   }
 
+
+  /** Remember a missed window once (ledger + memory) so later ticks and restarts do not retry it. */
+  markMissed(id: string, horizon: string, end: number, strike: string) {
+    if (this.missedWindow.has(id)) return
+    this.missedWindow.add(id)
+    const e = (this.ledger.markets[id] ||= { horizon, end, strike })
+    e.missed = true
+    this.save()
+    const canHermes = !!(process.env.PYTH_API_KEY && process.env.PYTH_HERMES_URL)
+    if (!canHermes) {
+      log(`resolver: missed settle window for ${id}; Hermes skipped (no PYTH_API_KEY)`)
+      return
+    }
+    log(`resolver: missed settle window for ${id}; scheduling Hermes in the background`)
+    // Fire-and-forget. Never awaited by tick, so creation and push-feed settlement stay unblocked.
+    const rec = this.ledger.markets[id]
+    void this.runHermes(new PublicKey(id), rec.end, rec.strike, rec.horizon).catch((err) => log('Hermes fallback failed', id, short(err)))
+  }
+
+  /** One-shot Hermes settle with a hard timeout. Only called when PYTH_API_KEY is set. */
+  async runHermes(pda: PublicKey, endTs: number, strike: string, horizon: string) {
+    const id = pda.toBase58()
+    const ms = Number(process.env.HERMES_TIMEOUT_MS || 8_000)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const r = await Promise.race([
+        this.resolveViaHermes(pda, endTs),
+        new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`Hermes timed out after ${ms}ms`)), ms) }),
+      ])
+      const e = (this.ledger.markets[id] ||= { horizon, end: endTs, strike })
+      e.resolve = r.signature
+      e.winner = r.audit.outcome === 'up' ? 'yes' : 'no'
+      e.missed = true
+      this.save()
+      log(`resolved via Hermes ${id} source=${r.priceSource} settle=${r.audit.outcome} sig=${r.signature}`)
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
+
+  async resolveViaHermes(pda: PublicKey, endTs: number) {
+    const { resolveWithHermes, fetchPorpsMarket } = await import('../../resolver/client')
+    const m = await fetchPorpsMarket(this.conn, pda)
+    if (!m) throw new Error(`not a porps market: ${pda.toBase58()}`)
+    return resolveWithHermes(this.conn, this.kp, pda, endTs, m.feedId)
+  }
+
+  private async withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        p,
+        new Promise<T>((_, rej) => { timer = setTimeout(() => rej(new Error(`${label} timed out`)), ms) }),
+      ])
+    } catch (err) {
+      log(label, short(err))
+      return undefined
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
+
+
   /** After resolution: claim LP residuals if we still hold LP shares, then redeem any winning tokens. */
   async recover(pda: PublicKey, m: MarketAccount) {
     const key = pda.toBase58()
@@ -248,28 +334,7 @@ export class Keeper {
     if (sigs.length) log(`recovered liquidity from ${key} sigs=${sigs.join(',')}`)
   }
 
-  async tick() {
-    const t = now()
-    const rs = await this.resolver()
-    const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
-    const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
-
-    // 1. settle expired markets on the first print at or after close (or the latest one after the grace window)
-    for (const { pda, m, p, viaResolver } of porps) {
-      const end = m.endTs.toNumber()
-      if (m.resolved || end > t) continue
-      const print = prints.get(p!.asset.symbol)
-      if (!print) continue
-      if (viaResolver) { await this.resolveViaResolver(pda, m, print).catch((err) => log('resolver resolve failed', pda.toBase58(), short(err))); continue }
-      if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
-      else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
-    }
-    // 2. recover liquidity from markets resolved in the last 3 hours
-    for (const { pda, m } of porps) {
-      if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
-      await this.recover(pda, m).catch((err) => log('recover failed', pda.toBase58(), short(err)))
-    }
-    // 3. open the current window for each asset and horizon if it is missing
+  async openWindows(porps: { pda: PublicKey; m: MarketAccount; p: ReturnType<typeof parseName> }[], prints: Map<string, PythPrint>, rs: ResolverStatus, t: number) {
     let { sol } = await this.balances()
     for (const h of HORIZONS) {
       if (h.secs < 3600 && sol < ENABLE_15M_MIN_SOL) continue
@@ -287,6 +352,44 @@ export class Keeper {
         sol -= 0.03
       }
     }
+  }
+
+  async tick() {
+    const started = Date.now()
+    const t = now()
+    const rs = await this.resolver()
+    const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
+    const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
+
+    // 1. Open windows first so a slow settle/recover, or a Hermes import, can never starve creation.
+    await this.openWindows(porps, prints, rs, t)
+
+    // 2. Settle expired markets on the first print at or after close (or the latest one after the grace window).
+    //    Missed-window Hermes is background-only and never awaited here.
+    for (const { pda, m, p, viaResolver } of porps) {
+      const end = m.endTs.toNumber()
+      if (m.resolved || end > t) continue
+      const print = prints.get(p!.asset.symbol)
+      if (!print) continue
+      if (viaResolver) {
+        if (this.missedWindow.has(pda.toBase58())) continue
+        // Push-feed window is closed; mark once and skip RPCs. Hermes (if PYTH_API_KEY is set) runs in the background.
+        if (t - end > RESOLVE_GRACE_SECS) {
+          this.markMissed(pda.toBase58(), p!.horizon, end, p!.strike)
+          continue
+        }
+        await this.resolveViaResolver(pda, m, print).catch((err) => log('resolver resolve failed', pda.toBase58(), short(err)))
+        continue
+      }
+      if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
+      else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
+    }
+    // 3. Recover liquidity from markets resolved in the last 3 hours (per-market cap so one RPC hang cannot stall the next tick).
+    for (const { pda, m } of porps) {
+      if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
+      await this.withTimeout(this.recover(pda, m), 8_000, `recover ${pda.toBase58()}`)
+    }
+    log(`tick ${Date.now() - started}ms`)
   }
 }
 

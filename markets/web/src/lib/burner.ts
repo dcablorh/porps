@@ -2,7 +2,7 @@
  * Burner wallet: a devnet keypair kept in this browser, funded by the pm-AMM faucet (mUSDC)
  * and the Porps gas drip (a little devnet SOL for fees). Devnet play money only.
  */
-import { Connection, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js'
+import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js'
 import { AnchorProvider, type Wallet } from '@anchor-lang/core'
 import { getAssociatedTokenAddressSync } from '@solana/spl-token'
 import { PmAmmClient } from '@pm-amm/sdk'
@@ -23,10 +23,10 @@ export const exportBurner = () => localStorage.getItem(BURNER_KEY)
 export function resetBurner() { localStorage.removeItem(BURNER_KEY) }
 
 export interface Balances { sol: number; usdc: number }
-export async function getBalances(conn: Connection, kp: Keypair): Promise<Balances> {
+export async function getBalances(conn: Connection, owner: PublicKey): Promise<Balances> {
   const [lamports, usdc] = await Promise.all([
-    conn.getBalance(kp.publicKey),
-    conn.getTokenAccountBalance(getAssociatedTokenAddressSync(MUSDC_MINT, kp.publicKey)).then((r) => Number(r.value.uiAmount ?? 0)).catch(() => 0),
+    conn.getBalance(owner),
+    conn.getTokenAccountBalance(getAssociatedTokenAddressSync(MUSDC_MINT, owner)).then((r) => Number(r.value.uiAmount ?? 0)).catch(() => 0),
   ])
   return { sol: lamports / LAMPORTS_PER_SOL, usdc }
 }
@@ -34,8 +34,8 @@ export async function getBalances(conn: Connection, kp: Keypair): Promise<Balanc
 /** Ask the faucets for whatever is low. Returns a short status line for the UI.
  *  SOL comes from the Porps gas drip only when `gas` is set (right before a trade), so visits that never
  *  trade never spend sponsor SOL. */
-export async function ensureFunded(conn: Connection, kp: Keypair, b: Balances, gas = false): Promise<string | null> {
-  const wallet = kp.publicKey.toBase58()
+export async function ensureFunded(conn: Connection, owner: PublicKey, b: Balances, gas = false): Promise<string | null> {
+  const wallet = owner.toBase58()
   const notes: string[] = []
   if (b.usdc < 5) {
     const r = await fetch(FAUCET_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet, role: 'player' }) })

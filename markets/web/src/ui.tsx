@@ -41,7 +41,7 @@ export function OddsRow({ up, big = false }: { up: number; big?: boolean }) {
     <div className="col gap8">
       <div className="row between mono" style={{ fontSize: big ? 14 : 13, letterSpacing: '.06em' }}>
         <span className="row gap6 green"><Ico n="up" s={big ? 13 : 12} /> UP <span className="num">{Math.round(up * 100)}%</span></span>
-        <span className="label" style={{ fontSize: 10 }}>Market odds</span>
+        <span className="label">Market odds</span>
         <span className="row gap6 red"><span className="num">{Math.round(down * 100)}%</span> DOWN <Ico n="down" s={big ? 13 : 12} /></span>
       </div>
       <div className="odds"><i className="u" style={{ width: `${up * 100}%` }} /><i className="d" style={{ width: `${down * 100}%` }} /></div>
@@ -58,7 +58,7 @@ export function Lead({ m, print }: { m: PorpsMarket; print?: PythPrint }) {
 }
 
 export const Link = ({ children, href, small, onClick }: { children: ReactNode; href?: string; small?: boolean; onClick?: () => void }) => (
-  <a className="plink" style={small ? { fontSize: 12 } : undefined} href={href} onClick={onClick} target={href?.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{children} <Ico n="ext" s={small ? 10 : 12} /></a>
+  <a className="plink" style={small ? { fontSize: 13 } : undefined} href={href} onClick={onClick} target={href?.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{children} <Ico n="ext" s={small ? 10 : 12} /></a>
 )
 export const TxLink = ({ sig, children = 'View on Explorer', small = true }: { sig: string; children?: ReactNode; small?: boolean }) => <Link href={txUrl(sig)} small={small}>{children}</Link>
 export const AddrLink = ({ a, children, small = true }: { a: string; children?: ReactNode; small?: boolean }) => <Link href={addrUrl(a)} small={small}>{children || short(a)}</Link>
@@ -124,7 +124,7 @@ export function RoundChart({ asset, from, to, strike, print, height, id, kicker,
 }
 
 export const Foot = ({ m }: { m: boolean }) => (
-  <div className="footnote" style={{ textAlign: 'center', lineHeight: '18px', padding: m ? '8px 0 4px' : '36px 0 0' }}>
+  <div className="foot" style={{ marginTop: m ? 8 : 36 }}>
     Porps · Solana devnet · mock USDC with no cash value · live data from chain · not financial advice
   </div>
 )

@@ -14,6 +14,8 @@ import {
 } from '@solana/web3.js'
 import * as L from './layout'
 export * from './layout'
+import { resolveWithHermes, fetchHermesUpdate } from './hermes'
+export { resolveWithHermes, fetchHermesUpdate }
 
 const assertDevnet = (conn: Connection) => {
   if (/mainnet/i.test(conn.rpcEndpoint)) throw new Error('porps resolver client is devnet only')
@@ -159,37 +161,3 @@ export async function resolveMarket(conn: Connection, wallet: Keypair, pmMarket:
   return resolveWithHermes(conn, wallet, pmMarket, m.endTs, m.feedId, opts.hermesUrl)
 }
 
-/** Post the first Hermes SOL/USD update at/after end_ts and resolve against it in the same builder. */
-export async function resolveWithHermes(conn: Connection, wallet: Keypair, pmMarket: PublicKey, endTs: number, feedId: string, hermesUrl = process.env.PYTH_HERMES_URL): Promise<ResolveResult> {
-  // Public hermes.pyth.network now answers 401 without an API key; pass a keyed endpoint (e.g. Triton/QuickNode Hermes).
-  if (!hermesUrl) throw new Error('MissedSettleWindow: push feed has no print in [end_ts, end_ts+maxSettleDelay] and PYTH_HERMES_URL is not set')
-  const { HermesClient } = await import('@pythnetwork/hermes-client')
-  const { PythSolanaReceiver } = await import('@pythnetwork/pyth-solana-receiver')
-  const hermes = new HermesClient(hermesUrl, {})
-  const upd = await hermes.getPriceUpdatesAtTimestamp(endTs, [feedId], { encoding: 'base64' })
-  const pt = upd.parsed?.[0]?.price?.publish_time
-  if (pt === undefined || pt < endTs) throw new Error(`Hermes returned no print at/after ${endTs}`)
-  const anchorWallet = {
-    publicKey: wallet.publicKey,
-    payer: wallet,
-    signTransaction: async <T extends Transaction | import('@solana/web3.js').VersionedTransaction>(tx: T) => {
-      if ('version' in tx) (tx as any).sign([wallet]); else (tx as Transaction).partialSign(wallet)
-      return tx
-    },
-    signAllTransactions: async <T extends Transaction | import('@solana/web3.js').VersionedTransaction>(txs: T[]) => {
-      for (const tx of txs) { if ('version' in tx) (tx as any).sign([wallet]); else (tx as Transaction).partialSign(wallet) }
-      return txs
-    },
-  }
-  const receiver = new PythSolanaReceiver({ connection: conn, wallet: anchorWallet as any })
-  const builder = receiver.newTransactionBuilder({ closeUpdateAccounts: true })
-  await builder.addPostPriceUpdates(upd.binary.data)
-  await builder.addPriceConsumerInstructions(async (getPriceUpdateAccount: (id: string) => PublicKey) => [
-    { instruction: L.resolveIx(wallet.publicKey, pmMarket, getPriceUpdateAccount('0x' + feedId)), signers: [] },
-  ])
-  const txs = await builder.buildVersionedTransactions({ computeUnitPriceMicroLamports: 50_000, tightComputeBudget: false })
-  const sigs = await receiver.provider.sendAll(txs, { skipPreflight: false, commitment: 'confirmed' })
-  const audit = await fetchAudit(conn, pmMarket)
-  if (!audit) throw new Error(`resolve did not land; sigs=${sigs.join(',')}`)
-  return { signature: sigs[sigs.length - 1], postSignatures: sigs.slice(0, -1), priceSource: 'hermes-historical', audit }
-}

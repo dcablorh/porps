@@ -9,6 +9,7 @@ test-ledger/
 id.json
 .env
 .env.*
+!.env.example
 deploy/*.json
 !deploy/README.md
 state/

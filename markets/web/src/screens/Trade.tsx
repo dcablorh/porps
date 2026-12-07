@@ -6,12 +6,13 @@ import { HALT_SECS } from '../lib/config'
 import { poolValue } from '../lib/derive'
 import { AddrLink, AssetIcon, clock, Foot, hms, Ico, Lead, num, OddsRow, Ring, RoundChart, TF, tf, windowText, roundId } from '../ui'
 import { go } from '../router'
+import { PhoenixLine } from './Markets'
 
 const PRESETS = [5, 10, 25, 50, 100]
 
 /** The trade ticket: real quote from the pool (2% fee on the mUSDC leg, price impact vs the current price). */
 export function Ticket({ x, initialSide, compact = false, onClose }: { x: PorpsMarket; initialSide: 'up' | 'down'; compact?: boolean; onClose: () => void }) {
-  const { now, prints, balances, trade, client } = useAppState()
+  const { now, prints, balances, trade, client, mode, walletName } = useAppState()
   const [side, setSide] = useState(initialSide)
   const [amt, setAmt] = useState('25')
   const [busy, setBusy] = useState(false)
@@ -40,8 +41,8 @@ export function Ticket({ x, initialSide, compact = false, onClose }: { x: PorpsM
     return (
       <div className={`side ${k} ${on ? 'on' : ''}`} style={{ cursor: 'pointer' }} onClick={() => setSide(k)}>
         <div className="row between"><span className="row gap8 disp" style={{ fontSize: 22 }}><Ico n={k} s={18} /> {k === 'up' ? 'Up' : 'Down'}</span>
-          {on && (compact ? <span style={{ width: 24, height: 24, borderRadius: '50%', background: '#06110b', display: 'grid', placeItems: 'center' }}><Ico n="check" s={12} c={k === 'up' ? '#3dff9a' : '#ff4d4d'} /></span>
-            : <span className="ribbon matcha" style={{ borderColor: 'rgba(6,17,11,.25)', background: '#06110b', color: k === 'up' ? '#3dff9a' : '#ff4d4d' }}><Ico n="check" s={10} c={k === 'up' ? '#3dff9a' : '#ff4d4d'} /> Picked</span>)}</div>
+          {on && (compact ? <span style={{ width: 24, height: 24, borderRadius: '50%', background: '#312f27', display: 'grid', placeItems: 'center' }}><Ico n="check" s={12} c={k === 'up' ? '#ffc500' : '#f34646'} /></span>
+            : <span className="ribbon matcha" style={{ borderColor: 'rgba(6,17,11,.25)', background: '#312f27', color: k === 'up' ? '#ffc500' : '#f34646' }}><Ico n="check" s={10} c={k === 'up' ? '#ffc500' : '#f34646'} /> Picked</span>)}</div>
         <div className="row" style={{ alignItems: 'baseline', gap: 6, marginTop: 10 }}><span className="disp num" style={{ fontSize: 30, lineHeight: 1 }}>{p.toFixed(2)}</span><span className="mono" style={{ fontSize: 12, opacity: 0.75 }}>{compact ? '/ share' : 'mUSDC / share'}</span></div>
         <div className="sline">{k === 'up' ? `Pays if ${x.asset.symbol} ends at or above ${strike}` : `Pays if ${x.asset.symbol} ends below ${strike}`}</div>
       </div>
@@ -81,7 +82,7 @@ export function Ticket({ x, initialSide, compact = false, onClose }: { x: PorpsM
       <div className="confirm" style={{ cursor: can ? 'pointer' : 'not-allowed', opacity: can ? 1 : 0.5, ...(side === 'down' ? { background: 'var(--color-down)' } : {}) }} onClick={() => can && confirm()}>
         {halted ? 'Trading closed for this round' : busy ? 'Signing…' : stake > bal ? 'Not enough mUSDC' : <><Ico n={side} s={15} /> Confirm {side === 'up' ? 'Up' : 'Down'} <span style={{ opacity: 0.55 }}>·</span> <span className="num">{num(stake, 2)} <span style={{ textTransform: 'none' }}>mUSDC</span></span></>}
       </div>
-      <div className="row gap8 footnote" style={{ fontSize: 12, lineHeight: '17px', justifyContent: 'center', textAlign: 'center' }}><Ico n="wallet" s={13} /> {compact ? 'Burner wallet signs on devnet · no cash value' : 'Your burner wallet signs on devnet. Mock USDC, no cash value.'}</div>
+      <div className="row gap8 footnote" style={{ fontSize: 12, lineHeight: '17px', justifyContent: 'center', textAlign: 'center' }}><Ico n="wallet" s={13} /> {compact ? `${walletName} signs on devnet · no cash value` : mode === 'wallet' ? `${walletName} signs this trade on devnet. Mock USDC, no cash value.` : 'Your burner wallet signs on devnet. Mock USDC, no cash value.'}</div>
     </>
   )
 }
@@ -104,11 +105,11 @@ export function Trade({ pda, side, m }: { pda: string; side: 'up' | 'down' | nul
     <div className="plate detail">
       <div className="row between" style={{ alignItems: 'flex-start', gap: 12 }}>
         <div className="col gap10">
-          <div className="row gap8"><AssetIcon a={x.asset} size={24} /><TF h={x.horizon} /><span className="pill win"><span className="dot" style={{ background: '#06110b', boxShadow: 'none', width: 6, height: 6 }} />{left > 0 ? 'Live' : 'Settling'}</span></div>
+          <div className="row gap8"><AssetIcon a={x.asset} size={24} /><TF h={x.horizon} /><span className="pill win"><span className="dot" style={{ background: '#312f27', boxShadow: 'none', width: 6, height: 6 }} />{left > 0 ? 'Live' : 'Settling'}</span></div>
           <div className="disp" style={{ fontSize: m ? 28 : 40, lineHeight: 1 }}>{x.asset.symbol} up or down</div>
           <div className="mono dim num" style={{ fontSize: m ? 12 : 14, letterSpacing: '.04em' }}>{windowText(x)} · ROUND {roundId(x)} · settles on Pyth {x.asset.symbol}/USD at {hms(x.endTs)}</div>
         </div>
-        <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={m ? 64 : 84} left={left} total={total} text={clock(left)} /><span className="label" style={{ fontSize: 10 }}>Round closes</span></div>
+        <div className="col" style={{ alignItems: 'center', gap: 4 }}><Ring size={m ? 64 : 84} left={left} total={total} text={clock(left)} /><span className="label">Round closes</span></div>
       </div>
       <div className="facts">
         <div className="panel2 fact col gap6"><span className="label">Strike · Pyth open</span><span className="disp num" style={{ fontSize: 26, lineHeight: 1 }}>${num(x.strike, x.asset.dp)}</span></div>
@@ -116,6 +117,7 @@ export function Trade({ pda, side, m }: { pda: string; side: 'up' | 'down' | nul
         <div className="panel2 fact col gap6"><span className="label">Gap to strike</span><span className={`disp num row gap6 ${gap >= 0 ? 'green' : 'red'}`} style={{ fontSize: 26, lineHeight: 1 }}><Ico n={gap >= 0 ? 'up' : 'down'} s={14} />{num(Math.abs(gap), 2)}</span></div>
         <div className="panel2 fact col gap6"><span className="label">Volume · <span className="nu">mUSDC</span></span><span className="disp num" style={{ fontSize: 26, lineHeight: 1 }}>{num(st?.volume ?? 0, 2)}</span></div>
       </div>
+      <PhoenixLine symbol={x.asset.symbol} />
       <div style={{ position: 'relative' }}>
         <RoundChart asset={x.asset} from={x.startTs} to={x.endTs} strike={x.strike} print={print} height={m ? 220 : 330} id="big" padTop={52} kicker={<>{x.asset.symbol} / USD · since {windowText(x).slice(0, 5)} · chart: Coinbase 1m reference · strike and settle: Pyth</>} />
         <div style={{ position: 'absolute', right: 16, top: 12, zIndex: 2 }}><Lead m={x} print={print} /></div>

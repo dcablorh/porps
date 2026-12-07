@@ -15,16 +15,16 @@ function bars(vals: number[], labels: string[], w: number, h: number, m: boolean
   const mag = 10 ** Math.floor(Math.log10(max0)), max = Math.ceil(max0 / mag) * mag
   const cw = w - L - R, ch = h - T - B, n = Math.max(vals.length, 1), slot = cw / n, bw = Math.min(slot * 0.62, 60)
   let g = '', b = '', x = ''
-  ;[0, max / 3, (2 * max) / 3, max].forEach((v) => { const y = T + ch - (v / max) * ch; g += `<line x1="${L}" x2="${w - R}" y1="${y}" y2="${y}" stroke="rgba(233,255,243,.16)" stroke-dasharray="2 4"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-family="Chakra Petch" font-weight="600" font-size="11" fill="#8aa398">${v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : +v.toFixed(v < 10 ? 1 : 0)}</text>` })
+  ;[0, max / 3, (2 * max) / 3, max].forEach((v) => { const y = T + ch - (v / max) * ch; g += `<line x1="${L}" x2="${w - R}" y1="${y}" y2="${y}" stroke="#e6e6e6" stroke-dasharray="2 4"/><text x="${L - 8}" y="${y + 4}" text-anchor="end" font-family="Manrope" font-weight="600" font-size="13" fill="#5c6066">${v >= 1000 ? `${+(v / 1000).toFixed(1)}k` : +v.toFixed(v < 10 ? 1 : 0)}</text>` })
   vals.forEach((v, i) => {
     const bh = (v / max) * ch, bx = L + i * slot + (slot - bw) / 2, by = T + ch - bh, last = i === n - 1
-    b += `<rect x="${bx}" y="${by}" width="${bw}" height="${Math.max(bh, 1)}" rx="5" fill="${last ? '#ffd23a' : '#3dff9a'}" fill-opacity="${last ? 1 : 0.78}"/>`
-    if (!m || i % 2 === 0 || last) x += `<text x="${bx + bw / 2}" y="${h - 8}" text-anchor="middle" font-family="Chakra Petch" font-weight="600" font-size="${m ? 10 : 11}" fill="${last ? '#ffd23a' : '#8aa398'}">${labels[i]}</text>`
+    b += `<rect x="${bx}" y="${by}" width="${bw}" height="${Math.max(bh, 1)}" rx="5" fill="${last ? '#ff5e24' : '#ffc500'}" fill-opacity="${last ? 1 : 0.78}"/>`
+    if (!m || i % 2 === 0 || last) x += `<text x="${bx + bw / 2}" y="${h - 8}" text-anchor="middle" font-family="Manrope" font-weight="600" font-size="13" fill="${last ? '#ff5e24' : '#5c6066'}">${labels[i]}</text>`
   })
   if (vals.length) {
     const i = n - 1, bx = L + i * slot + slot / 2, by = T + ch - (vals[i] / max) * ch
     const tw = m ? 150 : 176, tx = Math.min(w - R - tw, Math.max(L, bx - tw / 2)), ty = Math.max(4, by - 52)
-    x += `<g><rect x="${tx}" y="${ty}" width="${tw}" height="40" rx="10" fill="#17201d" stroke="rgba(61,255,154,.45)"/><text x="${tx + 12}" y="${ty + 16}" font-family="Chakra Petch" font-weight="600" font-size="10.5" letter-spacing=".6" fill="#8aa398">${labels[i].toUpperCase()} · SO FAR</text><text x="${tx + 12}" y="${ty + 32}" font-family="Chakra Petch" font-weight="700" font-size="14" fill="#e9fff3">${num(vals[i], unit ? 2 : 0)} ${unit}</text></g>`
+    x += `<g><rect x="${tx}" y="${ty}" width="${tw}" height="40" rx="10" fill="#ffffff" stroke="#e6e6e6"/><text x="${tx + 12}" y="${ty + 16}" font-family="Manrope" font-weight="600" font-size="13" letter-spacing=".6" fill="#5c6066">${labels[i].toUpperCase()} · SO FAR</text><text x="${tx + 12}" y="${ty + 32}" font-family="Manrope" font-weight="700" font-size="14" fill="#312f27">${num(vals[i], unit ? 2 : 0)} ${unit}</text></g>`
   }
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="position:absolute;inset:0">${g}${b}${x}</svg>`
 }
@@ -77,15 +77,15 @@ export function StatsScreen({ m }: { m: boolean }) {
       <div className="chart" ref={(el) => { if (el && el.clientWidth !== w) setW(el.clientWidth) }} style={{ height: m ? 240 : 340, borderRadius: 16 }}>
         {days.length ? (w > 0 && <Html h={K.synth(w, (m ? 240 : 340) * 0.5, { id: 'vg', opacity: 0.14 }) + bars(vals, labels, w, m ? 240 : 340, m, metric === 'volume' ? 'mUSDC' : '')} />) : <div className="footnote" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center' }}>No outside trades yet. The first one shows up here within a minute.</div>}
       </div>
-      <div className="row gap16 footnote" style={{ fontSize: 13 }}><span className="row gap8"><i style={{ width: 12, height: 12, borderRadius: 4, background: '#3dff9a', display: 'inline-block' }} />{metric === 'volume' ? 'Volume, mUSDC' : metric === 'trades' ? 'Trades' : 'Unique wallets'}</span><span className="row gap8"><i style={{ width: 12, height: 12, borderRadius: 4, background: '#ffd23a', display: 'inline-block' }} />Today so far</span></div>
+      <div className="row gap16 footnote" style={{ fontSize: 13 }}><span className="row gap8"><i style={{ width: 12, height: 12, borderRadius: 4, background: '#ffc500', display: 'inline-block' }} />{metric === 'volume' ? 'Volume, mUSDC' : metric === 'trades' ? 'Trades' : 'Unique wallets'}</span><span className="row gap8"><i style={{ width: 12, height: 12, borderRadius: 4, background: '#ff5e24', display: 'inline-block' }} />Today so far</span></div>
     </div>
   )
   const side = (
     <div className="panel" style={{ padding: m ? 18 : 24, display: 'flex', flexDirection: 'column', gap: 22 }}>
       <div className="disp" style={{ fontSize: 22, lineHeight: 1 }}>Rounds</div>
       <div className="col" style={{ gap: 0 }}><div className="kv"><span className="dim">Markets created</span><span className="mono num">{n0(ms.length || stats.markets)}</span></div><div className="kv"><span className="dim">Resolved by Pyth</span><span className="mono num">{n0(resolved.length)}</span></div><div className="kv"><span className="dim">Open now</span><span className="mono num">{liveRounds(ms, now).length}</span></div></div>
-      {split('Outcomes', 'UP', upPct, '#3dff9a', 'DOWN', '#ff4d4d', resolved.length ? undefined : 'No resolved rounds yet')}
-      {split('Volume by round', '1H', hPct, '#ff8a3d', '15M', '#3dd8ff', h1 + m15 ? undefined : 'No outside volume yet')}
+      {split('Outcomes', 'UP', upPct, '#ffc500', 'DOWN', '#f34646', resolved.length ? undefined : 'No resolved rounds yet')}
+      {split('Volume by round', '1H', hPct, '#ffc500', '15M', '#466cf3', h1 + m15 ? undefined : 'No outside volume yet')}
       <div className="footnote" style={{ fontSize: 12.5, lineHeight: '18px' }}>Fees are the 2% pm-AMM fee paid on each trade's mUSDC leg, read from the transaction. Mock USDC has no cash value.</div>
     </div>
   )

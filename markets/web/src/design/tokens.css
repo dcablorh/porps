@@ -1,92 +1,103 @@
 /*
- * Porps design tokens.
- * Values are copied 1:1 from dcablorh's redesign (branch ui/redesign @ 6d64ef9):
- *   app/src/features/theme/pop-theme.ts (NEON, RADIUS, OUTLINE_W, PRESS_EDGE, POP_FONT)
- *   app/src/global.css (--color-lcd-* Uniwind tokens)
- *   app/src/features/porps/web/porps-web-home.tsx (CTA red, press edge)
- * The --color-lcd-* names match the repo's Tailwind/Uniwind classes (bg-lcd-panel, text-lcd-dim, ...).
- * Anything marked NEW is added by this design pass for the market screens.
+ * PORPS "arcade sketchpad" tokens for the markets site.
+ * Values follow docs/design/porps-arcade-sketchpad.md and
+ * app/src/features/theme/pop-theme.ts / app/src/global.css (ui/repolish).
+ * --color-lcd-* names are kept so existing classes resolve; only the values changed.
  */
-@font-face { font-family: 'Chakra Petch'; font-weight: 500; src: url('/fonts/ChakraPetch-Medium.ttf') format('truetype'); }
-@font-face { font-family: 'Chakra Petch'; font-weight: 600; src: url('/fonts/ChakraPetch-SemiBold.ttf') format('truetype'); }
-@font-face { font-family: 'Chakra Petch'; font-weight: 700; src: url('/fonts/ChakraPetch-Bold.ttf') format('truetype'); }
+@import url('https://fonts.googleapis.com/css2?family=Jersey+10&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
-  /* screen + page palette (pop-theme NEON == global.css lcd-*) */
-  --color-lcd: #080b0a;          /* POP.ground  : page background */
-  --color-lcd-panel: #101614;    /* POP.surface : cards, sheets, inputs */
-  --color-lcd-panel2: #17201d;   /* POP.surfaceTint : secondary cards, tracks, tags */
-  --color-lcd-line: rgba(233, 255, 243, 0.16); /* POP.outline : hairline glass edge */
-  --color-lcd-text: #e9fff3;     /* POP.ink */
-  --color-lcd-dim: #8aa398;      /* POP.inkMuted */
-  --color-lcd-blue: #3dff9a;     /* POP.brand (named blue for legacy classes) */
-  --color-on-brand: #04130b;     /* POP.onBrand */
-  --color-lcd-ink: #06110b;      /* POP.onBright : text on any neon fill */
-  --color-lcd-green: #3dff9a;    /* POP.lime : gains, buy, UP */
-  --color-lcd-red: #ff4d4d;      /* POP.ember : losses, sell, DOWN, errors */
-  --color-lcd-yellow: #ffd23a;   /* POP.sunburst : coins, highlights */
-  --color-lcd-orange: #ff8a3d;   /* POP.tangerine */
-  --color-lcd-pink: #ff4fd8;     /* POP.pink */
-  --color-lcd-sky: #3dd8ff;      /* POP.sky */
-  --color-lcd-mint: #2ee6c8;     /* POP.mint */
-  --color-press: #000000;        /* POP.press : hard bottom edge under keys */
+  /* Cloud Canvas, Paper White, Fog, Hairline, warm Carbon */
+  --color-lcd: #f2f2f2;
+  --color-lcd-panel: #ffffff;
+  --color-lcd-panel2: #efefef;
+  --color-lcd-line: #e6e6e6;
+  --color-lcd-text: #312f27;
+  --color-lcd-dim: #5c6066;
+  --color-lcd-blue: #ffc500;       /* Sunbeam — brand fill (legacy name kept) */
+  --color-on-brand: #312f27;
+  --color-lcd-ink: #312f27;
+  --color-lcd-green: #ffc500;      /* up / gain is yellow, never green */
+  --color-lcd-red: #f34646;        /* Annotation Red */
+  --color-lcd-yellow: #ffc500;
+  --color-lcd-orange: #ff5e24;     /* Signal Orange — LIVE / urgency only */
+  --color-lcd-pink: #ff8562;       /* Peach Wash */
+  --color-lcd-sky: #466cf3;        /* Signal Blue — charts */
+  --color-lcd-mint: #e3f1fe;       /* Sky Wash */
+  --color-press: #c9cccf;
 
-  /* web CTA (porps-web-home Button) */
-  --color-cta: #ff3b41;
-  --color-cta-edge: #b3151c;
+  --color-sky-wash: #e3f1fe;
+  --color-sand: #e9e4d9;
+  --color-fog: #efefef;
+  --color-paper: #ffffff;
+  --color-carbon: #312f27;
+  --color-graphite: #232629;
+  --color-ash: #989ea4;
+  --color-violet: #7700ff;         /* Electric Violet — interactive only */
+  --color-sunbeam: #ffc500;
+  --color-signal: #ff5e24;
+  --color-annotation: #f34646;
+  --color-signal-blue: #466cf3;
+  --color-peach: #ff8562;
+  --color-ember: #6c3200;
+  --color-cartridge: #ffc500;      /* Up/Down cartridge — the only markets mode */
 
-  /* NEW: side tints + edges for the Up / Down call keys and odds bar */
-  --color-up: var(--color-lcd-green);
-  --color-up-edge: #1a9e5c;
-  --color-up-tint: rgba(61, 255, 154, 0.10);
-  --color-up-line: rgba(61, 255, 154, 0.45);   /* same as PayoutStrip border */
-  --color-down: var(--color-lcd-red);
-  --color-down-edge: #a3262a;
-  --color-down-tint: rgba(255, 77, 77, 0.10);
-  --color-down-line: rgba(255, 77, 77, 0.45);
-  --color-scrim: rgba(4, 7, 6, 0.72);          /* NEW: behind sheets */
-  /* NEW (screens 1, 4, 5, 6) */
-  --color-sample-bg: rgba(255, 210, 58, 0.08);   /* 'sample data' banner (stats) */
-  --color-sample-line: rgba(255, 210, 58, 0.55);
-  --color-claim-glow: rgba(61, 255, 154, 0.12);  /* claim bar halo */
-  --color-lost-line: rgba(255, 77, 77, 0.28);    /* resolved-lost row border */
-  --color-verified: var(--color-lcd-green);      /* receipt checks + Verified pill */
+  --color-cta: #ffc500;
+  --color-cta-edge: #312f27;
+
+  /* UP = Sunbeam fill + Carbon ink; DOWN = Annotation Red + Paper White */
+  --color-up: var(--color-sunbeam);
+  --color-up-edge: #312f27;
+  --color-up-tint: #fff6cc;
+  --color-up-line: #ffc500;
+  --color-down: var(--color-annotation);
+  --color-down-edge: #b42323;
+  --color-down-tint: #ffe3e3;
+  --color-down-line: #f34646;
+  --color-scrim: rgba(49, 47, 39, 0.4);
+  --color-claim-glow: transparent;
+  --color-lost-line: #f34646;
+  --color-verified: var(--color-sunbeam);
   --radius-receipt: var(--radius-plate);
 
-  /* glows (pop-theme glow()) */
-  --glow-green: 0 0 24px rgba(61, 255, 154, 0.7);
-  --glow-green-soft: 0 0 12px rgba(61, 255, 154, 0.55);
-  --glow-yellow: 0 0 18px rgba(255, 210, 58, 0.55);
-  --glow-red: 0 0 14px rgba(255, 77, 77, 0.6);
+  /* No neon glows. Two elevations only (bible §4). */
+  --glow-green: none;
+  --glow-green-soft: none;
+  --glow-yellow: none;
+  --glow-red: none;
+  --shadow-card: 0 27px 11px rgba(15, 34, 52, 0.01), 0 15px 9px rgba(15, 34, 52, 0.02), 0 7px 7px rgba(15, 34, 52, 0.04), 0 2px 4px rgba(15, 34, 52, 0.04);
+  --shadow-float: 0 10px 10px -5px rgba(0, 0, 0, 0.2);
 
-  /* type (POP_FONT: Chakra Petch for everything) */
-  --font-display: 'Chakra Petch', system-ui, sans-serif; /* 700, uppercase headlines + big numbers */
-  --font-ui: 'Chakra Petch', system-ui, sans-serif;      /* 500, body */
-  --font-mono: 'Chakra Petch', system-ui, sans-serif;    /* 600, labels, numbers, tabular */
-  --w-display: 700; --w-ui: 500; --w-mono: 600;
-  --track-label: 0.06em;   /* mono micro labels, uppercase */
-  --track-kicker: 0.08em;
+  --font-display: 'Jersey 10', ui-monospace, monospace;
+  --font-ui: 'Manrope', system-ui, sans-serif;
+  --font-mono: 'Manrope', system-ui, sans-serif;
+  --font-cta: 'Manrope', system-ui, sans-serif;
+  --font-body: 'Manrope', system-ui, sans-serif;
+  --w-display: 400;
+  --w-ui: 500;
+  --w-mono: 600;
+  --track-label: 0.04em;
+  --track-kicker: 0.06em;
 
-  /* radii (pop-theme RADIUS + Plate 28 + Chip/sticker 6) */
-  --radius-chip: 6px;
-  --radius-sm: 14px;
-  --radius-stat: 20px;
-  --radius-md: 22px;
+  --radius-chip: 9999px;
+  --radius-sm: 16px;
+  --radius-stat: 28px;
+  --radius-md: 28px;
   --radius-plate: 28px;
   --radius-lg: 32px;
-  --radius-pill: 1600px;
+  --radius-pill: 9999px;
+  --radius-pixel: 8px;
 
-  /* lines + press */
-  --outline-w: 1.5px;  /* OUTLINE_W */
-  --outline-w-2: 2px;  /* chips, pills, segmented */
-  --press-edge: 5px;   /* web buttons: border-b-[5px] */
-  --press-edge-key: 4px; /* PRESS_EDGE */
+  --outline-w: 1px;
+  --outline-w-2: 2px;
+  --press-edge: 0px;
+  --press-edge-key: 0px;
 
-  /* layout */
-  /* NEW (multi-asset): original house tints for coin glyphs, not official brand colours */
-  --asset-sol: #c084fc;
-  --asset-btc: #ffd23a;
-  --asset-eth: #8ea0ff;
+  /* Asset glyphs use the existing four hues, not a fifth accent. */
+  --asset-sol: #7700ff;
+  --asset-btc: #ffc500;
+  --asset-eth: #466cf3;
 
-  --page-max: 1180px;  /* porps-web-home max-w-[1180px] */
+  --page-max: 1180px;
+  --grid-dot: #e6e6e6;
 }
