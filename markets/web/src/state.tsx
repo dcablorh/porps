@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { type Keypair, type PublicKey } from '@solana/web3.js'
+import { PublicKey, type Keypair } from '@solana/web3.js'
 import { useWallet } from '@solana/wallet-adapter-react'
 import type { PmAmmClient, SwapDirection } from '@pm-amm/sdk'
 import { HALT_SECS, POLL_MS, RPC_URL } from './lib/config'
@@ -67,7 +67,9 @@ function useApp() {
   useEffect(() => { setKp(loadOrCreateBurner()) }, [])
 
   const mode: 'wallet' | 'burner' = connected && extPk ? 'wallet' : 'burner'
-  const pubkey: PublicKey | null = mode === 'wallet' ? extPk! : kp?.publicKey ?? null
+  // Keypair.publicKey builds a NEW PublicKey on every access; key effects by the base58 string so they never re-fire per render.
+  const pkStr = mode === 'wallet' ? extPk!.toBase58() : kp ? kp.publicKey.toBase58() : null
+  const pubkey: PublicKey | null = useMemo(() => (pkStr ? new PublicKey(pkStr) : null), [pkStr])
   const walletName = mode === 'wallet' ? (wallet?.adapter.name || 'Wallet') : 'Burner'
 
   const client: PmAmmClient | null = useMemo(() => {
