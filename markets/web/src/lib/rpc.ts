@@ -1,7 +1,7 @@
 /**
- * Browser Solana RPC: prefer the same-origin /api/rpc proxy (avoids Safari/carrier
- * failures talking to api.devnet.solana.com), then fall back to the public devnet
- * endpoint, with retries and backoff.
+ * Browser Solana RPC: prefer the same-origin /api/rpc proxy (Vercel edge rewrite to
+ * devnet; avoids Safari/carrier failures talking to api.devnet.solana.com), then
+ * fall back to the public devnet endpoint, with a short retry and backoff.
  */
 const PROXY_PATH = '/api/rpc'
 const PUBLIC = 'https://api.devnet.solana.com'
@@ -29,18 +29,19 @@ export async function rpcFetch(input: RequestInfo | URL, init?: RequestInit): Pr
   const urls = [orig, ...FALLBACKS.filter((u) => u !== orig)]
   let last: unknown = new Error('Could not reach Solana devnet')
   for (const url of urls) {
-    for (let i = 0; i < 3; i++) {
+    // One retry on the current endpoint, then fall through to the next (proxy -> public).
+    for (let i = 0; i < 2; i++) {
       try {
         const r = await fetch(url, { ...init, cache: 'no-store' })
         if (r.status === 429 || r.status >= 500) {
           last = new Error(`rpc ${r.status}`)
-          await sleep(300 * 2 ** i)
+          await sleep(200 * 2 ** i)
           continue
         }
         return r
       } catch (e) {
         last = e
-        await sleep(300 * 2 ** i)
+        await sleep(200 * 2 ** i)
       }
     }
   }
