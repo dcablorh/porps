@@ -87,10 +87,13 @@ Notes for the keeper: the LP position belongs to whoever deposits (not the PDA),
 
 ## Dev
 
+Devnet Agave 4.x (SIMD-0500) rejects SBPFv0 programs. Build with platform tools v1.57 as SBPFv3, and deploy with Solana CLI 4.3 or newer (on this box the CLI is at `/home/box/solana-sdk-4/solana-release/bin`).
+
 ```bash
 npm i
 npm run fixtures      # dumps pm_amm.so, mpl_token_metadata.so, mUSDC mint from devnet (gitignored)
-npm run build         # cargo build-sbf (set RUSTUP_TOOLCHAIN if no rustup default)
+npm run build         # cargo build-sbf --arch v3 --tools-version v1.57
+npm run build:test    # SBPFv0 artifact for LiteSVM (v3 cannot be loaded there)
 npm test              # LiteSVM: real pm-AMM + Metaplex binaries
 npm run deploy:devnet # keys default to ~/.config/solana/porps-devnet.json and porps-resolver-program.json
 npm run e2e:devnet    # create ~330 s market, wait, resolve, write e2e-runs/<ts>.json

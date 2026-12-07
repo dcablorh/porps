@@ -1,8 +1,30 @@
 # Porps
 
-**Call crypto up or down.** Porps lists rolling 1 hour and 15 minute up/down markets on SOL, BTC and ETH. Each round opens at the live Pyth price, trades on a [pm-AMM](markets/docs/why-pm-amm.md) pool, and settles from Pyth when the clock runs out. Open the site and a burner wallet with 1,000 mock USDC is ready, no install.
+**Call crypto up or down.** Porps is a phone-first prediction market: rolling 1 hour and 15 minute up/down rounds on SOL, BTC and ETH. Each round opens at the live Pyth price, trades on a [pm-AMM](markets/docs/why-pm-amm.md) pool, and settles from Pyth when the clock runs out. Open the site in a browser and a burner wallet with 1,000 mock USDC (devnet test USDC) is ready — no install, no exchange account.
 
 Devnet only, play money only. **mUSDC has no cash value and cannot be bought or cashed out. Not financial advice.**
+
+Live app: **https://porps-markets.vercel.app**
+
+## Who it is for
+
+Porps is built by a student team in Accra, Ghana. Short up/down calls are how people already talk about crypto prices — will SOL be higher in an hour? — but most products that let you act on that are perpetual-futures screens or casino-style house games, and they assume you already have an exchange account or a funded wallet. From Accra, that setup is a high bar for someone who just wants to make a small, time-boxed call on a price they already watch on their phone. Porps is a phone-first web app: open the site, a burner wallet with 1,000 mock USDC (devnet test USDC, no cash value) is ready, and a round is already on. The app is not geofenced to Ghana; anyone can use it. We are not claiming users in Ghana or elsewhere yet. The live build is still on Solana devnet.
+
+## How a round works
+
+1. **Open.** On every hour (and every 15 minutes when the keeper wallet holds more than 2 SOL), the keeper reads the Pyth print for each asset, rejects prints older than 3 minutes, and opens a pm-AMM market named like `BTC ≥ $91234.56 · Dec 05 10:00 UTC · 1h`. The strike is that Pyth price. It seeds 200 mUSDC of liquidity (100 for 15 minute rounds) at 50/50. Market ids are derived from the window, so a second keeper cannot open a duplicate. For SOL and BTC, the open goes through `porps_resolver`, which reads the strike on chain and makes the authority PDA the market authority. For ETH, the keeper is the authority and writes an SPL Memo audit record with the create transaction.
+2. **Trade.** Players buy UP or DOWN shares with mUSDC. A winning share pays 1.00 mUSDC. Trading halts 60 seconds before close. The next round is shown as **Up next** but cannot be traded until it opens.
+3. **Settle.** After close, settlement uses a Pyth print published at or after close. **Up wins if the settle price is at or above the strike**, otherwise Down wins. The keeper withdraws its liquidity first. For SOL and BTC, anyone can then call `porps_resolver`'s permissionless `resolve`, which checks the print on chain and writes an Audit PDA. For ETH, and if the resolver path is not available, the keeper calls `resolveMarket` with a memo holding the feed account, feed ID, raw price, exponent, confidence and publish time. If no print arrives within 10 minutes on that fallback path, it uses the latest print and marks the record late.
+4. **Claim.** Winners claim from **My positions**. Every resolved round has a receipt page.
+
+## Why Solana
+
+- Short binary markets need liquidity that shrinks as expiry approaches. We use [pm-AMM](markets/docs/why-pm-amm.md) (Paradigm's uniform AMM for prediction markets, deployed on Solana by Predict) for that. An order book or a fixed-depth AMM does not fit a 15-minute window as well. We did not write that AMM; we built the product on it.
+- Strikes and settlement come from Pyth's on-chain `PriceUpdateV2` push accounts, not from a price we type in.
+- 15-minute and 1-hour rolling markets create, deposit, trade, resolve and claim many times an hour. That is only practical when fees are small and confirmation is fast.
+- `porps_resolver` uses a program-derived address as the pm-AMM market authority, so the keeper cannot pick the outcome. Resolve is permissionless. The Audit PDA is on chain and shown on the receipt.
+
+## What's live on devnet
 
 | | |
 | --- | --- |
@@ -12,8 +34,42 @@ Devnet only, play money only. **mUSDC has no cash value and cannot be bought or 
 | pm-AMM program (devnet) | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) |
 | Porps keeper wallet (creates and resolves every market) | [`AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet) |
 | Pyth push feeds (devnet) | SOL/USD [`7UVimf…jLiE`](https://explorer.solana.com/address/7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE?cluster=devnet) · BTC/USD [`4cSM2e…PSPo`](https://explorer.solana.com/address/4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo?cluster=devnet) · ETH/USD [`42amVS…FX6XC`](https://explorer.solana.com/address/42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC?cluster=devnet) |
-| Mock USDC mint | [`3WQ8hC…MEWZ`](https://explorer.solana.com/address/3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ?cluster=devnet) |
+| Mock USDC mint (devnet test USDC, no cash value) | [`3WQ8hC…MEWZ`](https://explorer.solana.com/address/3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ?cluster=devnet) |
 | porps_resolver (devnet) | [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) |
+| Resolver authority PDA | [`BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet) |
+
+## Try it in 2 minutes
+
+1. Open **https://porps-markets.vercel.app** on a phone or desktop browser.
+2. A burner wallet is created in this browser and funded with 1,000 mock USDC (devnet test USDC, no cash value) plus a small, capped devnet SOL drip for fees. Nothing to install.
+3. Open **Markets**, pick a live SOL, BTC or ETH round, press **Up** or **Down**, and confirm the quote (shares, price, fee and payout are shown first).
+4. After the round closes, open **My positions** and claim if you won. Every resolved round has a receipt you can check against Pyth and the on-chain audit.
+
+## Architecture
+
+```
+Browser (burner wallet)  --swap / claim-->  pm-AMM program (devnet)
+        |                                         ^
+        |                                    CPI resolve
+        v                                         |
+  markets/web on Vercel  --tick-->  porps_resolver (PDA is market authority)
+        |                                         ^
+        |                                   Pyth PriceUpdateV2
+  /api/keeper (same code as markets/keeper)
+        |
+        +-- opens SOL/BTC rounds through porps_resolver
+        +-- opens ETH rounds as keeper-authority (feed has been seen stale)
+        +-- withdraws LP, then settles; winners claim from the site
+```
+
+Code: [`markets/keeper`](markets/keeper), [`markets/web`](markets/web), [`markets/resolver`](markets/resolver), [`markets/docs/why-pm-amm.md`](markets/docs/why-pm-amm.md). Environment templates: [`markets/web/.env.example`](markets/web/.env.example), [`markets/keeper/.env.example`](markets/keeper/.env.example), [`markets/resolver/.env.example`](markets/resolver/.env.example).
+
+## Trust model
+
+pm-AMM resolution is authority-only. On Porps, that authority depends on how the market was opened.
+
+- **SOL and BTC (resolver path).** The market authority is the `porps_resolver` PDA [`BY3pVhc…R2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet). The keeper cannot pick the outcome. Resolve is permissionless and only accepts a fully verified Pyth `PriceUpdateV2` for the market's feed, inside the settle window, within the confidence cap. The program writes an Audit PDA. The receipt screen re-reads it and checks that the feed matches, that the settle transaction called `porps_resolver`, that the print is in the window, and that the outcome matches the on-chain result.
+- **ETH, and any market opened before the resolver was live.** The authority is the keeper wallet [`AoZNpDaj…TWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet). You trust it to report the Pyth price honestly. Open and resolve records are SPL Memo instructions inside the same transaction as the pm-AMM instruction. The receipt re-reads them and checks the feed, the signer, the publish time (or flags it late), and the at-or-above rule against the on-chain result. Anyone can compare the recorded price with Pyth's public history for that publish time.
 
 ## What's new in this hackathon (Dec 1 to 8)
 
@@ -43,43 +99,35 @@ What landed on 5 December, from the `feat/markets` git log:
 - Gas drip caps: one drip per wallet and per IP per 24 hours, plus hourly and daily caps (`609c979`).
 - Rename from SOLGO to Porps (`f8fc8bf`). Program IDs and the Android package of the earlier console were kept.
 
-Code: [`markets/keeper`](markets/keeper), [`markets/web`](markets/web), [`markets/resolver`](markets/resolver), [`markets/docs/why-pm-amm.md`](markets/docs/why-pm-amm.md).
-
-## How a round works
-
-1. **Open.** On every hour (and every 15 minutes when enabled), the keeper reads the Pyth print for each asset, rejects prints older than 3 minutes, and opens a pm-AMM market named like `BTC ≥ $91234.56 · Dec 05 10:00 UTC · 1h`. The strike is that Pyth price. It seeds 200 mUSDC of liquidity (100 for 15 minute rounds) at 50/50. Market ids are derived from the window, so a second keeper cannot open a duplicate. For SOL and BTC, the open goes through `porps_resolver`, which reads the strike on chain and makes the authority PDA the market authority. For ETH, the keeper is the authority and writes an SPL Memo audit record with the create transaction.
-2. **Trade.** Players buy UP or DOWN shares with mUSDC. A winning share pays 1.00 mUSDC. Trading halts 60 seconds before close. The next round is shown as **Up next** but cannot be traded until it opens.
-3. **Settle.** After close, settlement uses a Pyth print published at or after close. **Up wins if the settle price is at or above the strike**, otherwise Down wins. The keeper withdraws its liquidity first. For SOL and BTC, anyone can then call `porps_resolver`'s permissionless `resolve`, which checks the print on chain and writes an Audit PDA. For ETH, and if the resolver path is not available, the keeper calls `resolveMarket` with a memo holding the feed account, feed ID, raw price, exponent, confidence and publish time. If no print arrives within 10 minutes on that fallback path, it uses the latest print and marks the record late.
-4. **Claim.** Winners claim from **My positions**. Every resolved round has a receipt page.
-
-## Trust model
-
-pm-AMM resolution is authority-only. On Porps, that authority depends on how the market was opened.
-
-- **SOL and BTC (resolver path).** The market authority is the `porps_resolver` PDA [`BY3pVhc…R2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet). The keeper cannot pick the outcome. Resolve is permissionless and only accepts a fully verified Pyth `PriceUpdateV2` for the market's feed, inside the settle window, within the confidence cap. The program writes an Audit PDA. The receipt screen re-reads it and checks that the feed matches, that the settle transaction called `porps_resolver`, that the print is in the window, and that the outcome matches the on-chain result.
-- **ETH, and any market opened before the resolver was live.** The authority is the keeper wallet [`AoZNpDaj…TWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet). You trust it to report the Pyth price honestly. Open and resolve records are SPL Memo instructions inside the same transaction as the pm-AMM instruction. The receipt re-reads them and checks the feed, the signer, the publish time (or flags it late), and the at-or-above rule against the on-chain result. Anyone can compare the recorded price with Pyth's public history for that publish time.
-
 ## Run it
 
 ```bash
 # web app (Vite + React) and its API functions
 cd markets/web && npm install && npm run dev        # http://localhost:5173; /api/* runs on Vercel
+npm run typecheck
 
 # keeper (opens and settles markets on devnet)
-cd markets/keeper && npm install
+cd markets/keeper && npm install && npm run typecheck
 solana-keygen new -o /path/outside/repo/builder.json   # fund it with devnet SOL
 BUILDER_KEYPAIR=/path/outside/repo/builder.json npx tsx src/index.ts          # loop every 15s
 BUILDER_KEYPAIR=/path/outside/repo/builder.json npx tsx src/index.ts --once   # one tick
 ASSETS=SOL,BTC npx tsx src/index.ts                                           # choose assets
+
+# resolver program (SBPFv3; Devnet Agave 4.x rejects SBPFv0)
+cd markets/resolver && npm install && npm run build:test && npm test && npm run typecheck
+# needs Solana CLI 4.3+ (this box: /home/box/solana-sdk-4/solana-release/bin)
+# cargo build-sbf --arch v3 --tools-version v1.57
+npm run build
+npm run deploy:devnet
 ```
 
 The keeper runs in two places: a long-lived process, and the `/api/keeper` function that the web app pings while someone has Porps open. Both share the same code (`markets/web/scripts/sync-keeper.sh` copies it), and the deterministic market ids keep them from opening duplicates.
 
-Environment variables for the Vercel project (set as **sensitive**, never committed): `PORPS_BUILDER_KEY` (keeper wallet, base58), `PORPS_SPONSOR_KEY` (gas-drip wallet, base58). Optional: `PORPS_INTERNAL_WALLETS` (team test wallets left out of stats), `RPC_URL`, `ASSETS`.
+Environment variables for the Vercel project (set as **sensitive**, never committed): `PORPS_BUILDER_KEY` (keeper wallet, base58), `PORPS_SPONSOR_KEY` (gas-drip wallet, base58). Optional: `PORPS_INTERNAL_WALLETS` (team test wallets left out of stats), `RPC_URL`, `ASSETS`, `PORPS_RESOLVER`, `PYTH_HERMES_URL`. Templates: `markets/web/.env.example` and `markets/keeper/.env.example`.
 
 ## How Porps counts traction
 
-Each trade pays 1% of its mUSDC leg to the market creator, which is the keeper's mUSDC account. `/api/stats` reads that account's history, parses each trade (trader, side, amount, fee, market), maps the market to its asset and horizon by name, and leaves out keeper transactions and team test wallets. Nothing on the Stats page is a placeholder.
+Each trade pays 1% of its mUSDC leg to the market creator, which is the keeper's mUSDC account (or the resolver authority ATA for markets opened through `porps_resolver`). `/api/stats` reads that history, parses each trade (trader, side, amount, fee, market), maps the market to its asset and horizon by name, and leaves out keeper transactions and team test wallets. Nothing on the Stats page is a placeholder.
 
 ---
 

@@ -9,10 +9,11 @@
   "scripts": {
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc -p .",
-    "build": "cargo build-sbf --manifest-path programs/porps_resolver/Cargo.toml",
+    "build": "cargo build-sbf --arch v3 --tools-version v1.57 --manifest-path programs/porps_resolver/Cargo.toml",
     "fixtures": "bash scripts/fetch-fixtures.sh",
     "deploy:devnet": "bash scripts/deploy-devnet.sh",
-    "e2e:devnet": "tsx scripts/e2e-devnet.ts"
+    "e2e:devnet": "tsx scripts/e2e-devnet.ts",
+    "build:test": "cargo build-sbf --tools-version v1.57 --manifest-path programs/porps_resolver/Cargo.toml && mkdir -p target/test && cp target/sbpf-solana-solana/release/porps_resolver.so target/test/porps_resolver.so"
   },
   "type": "commonjs",
   "dependencies": {
