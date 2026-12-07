@@ -10,6 +10,7 @@ import { Html, AssetIcon, AssetTabs, clock, Foot, hm, hms, horizonSecs, Ico, Lea
 import { conn } from '../state'
 import { useSettle } from '../lib/settle'
 import { go } from '../router'
+import { usePhoenix } from '../lib/phoenix'
 
 export function useAssetFilter() {
   const [on, setOn] = useState(() => localStorage.getItem('porps-asset') || 'all')
@@ -33,10 +34,25 @@ export function PriceTicker({ compact = false }: { compact?: boolean }) {
             {mv != null
               ? <span className={`mv num ${mv >= 0 ? 'green' : 'red'}`} title={`Since the ${roundId(r!)} open`}><Ico n={mv >= 0 ? 'up' : 'down'} s={9} /> {mv >= 0 ? '+' : '−'}{num(Math.abs(mv), a.dp >= 4 ? 3 : 2)}</span>
               : <span className="mv num dim" title="Pyth confidence">±{p ? num(p.conf, 2) : '…'}</span>}
+            <PhoenixLine symbol={a.symbol} />
           </div>
         )
       })}
     </div>
+  )
+}
+
+/** Live Phoenix Eternal mid/spread, labeled mainnet. Not used to settle rounds. */
+export function PhoenixLine({ symbol }: { symbol: string }) {
+  const q = usePhoenix()
+  const b = q?.books[symbol]
+  if (!b) return null
+  const mid = Number.isFinite(b.mid) ? `$${num(b.mid, 2)}` : '…'
+  const sp = b.spreadBps != null ? `${num(b.spreadBps, 1)} bps wide` : 'live book'
+  return (
+    <a className="phx" href={q!.tradeUrl} target="_blank" rel="noreferrer" title={q!.label}>
+      Phoenix mid {mid} · {sp} · mainnet perps <Ico n="ext" s={10} />
+    </a>
   )
 }
 

@@ -10,5 +10,5 @@ export default defineConfig({
   define: { 'process.env': {} },
   resolve: { alias: { buffer: 'buffer/' } },
   build: { chunkSizeWarningLimit: 2000 },
-  server: { proxy: { '^/api/stats': { target: LIVE, changeOrigin: true } } },
+  server: { proxy: { '^/api/(stats|phoenix)': { target: LIVE, changeOrigin: true } } },
 })

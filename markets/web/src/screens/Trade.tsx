@@ -6,12 +6,13 @@ import { HALT_SECS } from '../lib/config'
 import { poolValue } from '../lib/derive'
 import { AddrLink, AssetIcon, clock, Foot, hms, Ico, Lead, num, OddsRow, Ring, RoundChart, TF, tf, windowText, roundId } from '../ui'
 import { go } from '../router'
+import { PhoenixLine } from './Markets'
 
 const PRESETS = [5, 10, 25, 50, 100]
 
 /** The trade ticket: real quote from the pool (2% fee on the mUSDC leg, price impact vs the current price). */
 export function Ticket({ x, initialSide, compact = false, onClose }: { x: PorpsMarket; initialSide: 'up' | 'down'; compact?: boolean; onClose: () => void }) {
-  const { now, prints, balances, trade, client } = useAppState()
+  const { now, prints, balances, trade, client, mode, walletName } = useAppState()
   const [side, setSide] = useState(initialSide)
   const [amt, setAmt] = useState('25')
   const [busy, setBusy] = useState(false)
@@ -81,7 +82,7 @@ export function Ticket({ x, initialSide, compact = false, onClose }: { x: PorpsM
       <div className="confirm" style={{ cursor: can ? 'pointer' : 'not-allowed', opacity: can ? 1 : 0.5, ...(side === 'down' ? { background: 'var(--color-down)' } : {}) }} onClick={() => can && confirm()}>
         {halted ? 'Trading closed for this round' : busy ? 'Signing…' : stake > bal ? 'Not enough mUSDC' : <><Ico n={side} s={15} /> Confirm {side === 'up' ? 'Up' : 'Down'} <span style={{ opacity: 0.55 }}>·</span> <span className="num">{num(stake, 2)} <span style={{ textTransform: 'none' }}>mUSDC</span></span></>}
       </div>
-      <div className="row gap8 footnote" style={{ fontSize: 12, lineHeight: '17px', justifyContent: 'center', textAlign: 'center' }}><Ico n="wallet" s={13} /> {compact ? 'Burner wallet signs on devnet · no cash value' : 'Your burner wallet signs on devnet. Mock USDC, no cash value.'}</div>
+      <div className="row gap8 footnote" style={{ fontSize: 12, lineHeight: '17px', justifyContent: 'center', textAlign: 'center' }}><Ico n="wallet" s={13} /> {compact ? `${walletName} signs on devnet · no cash value` : mode === 'wallet' ? `${walletName} signs this trade on devnet. Mock USDC, no cash value.` : 'Your burner wallet signs on devnet. Mock USDC, no cash value.'}</div>
     </>
   )
 }
@@ -116,6 +117,7 @@ export function Trade({ pda, side, m }: { pda: string; side: 'up' | 'down' | nul
         <div className="panel2 fact col gap6"><span className="label">Gap to strike</span><span className={`disp num row gap6 ${gap >= 0 ? 'green' : 'red'}`} style={{ fontSize: 26, lineHeight: 1 }}><Ico n={gap >= 0 ? 'up' : 'down'} s={14} />{num(Math.abs(gap), 2)}</span></div>
         <div className="panel2 fact col gap6"><span className="label">Volume · <span className="nu">mUSDC</span></span><span className="disp num" style={{ fontSize: 26, lineHeight: 1 }}>{num(st?.volume ?? 0, 2)}</span></div>
       </div>
+      <PhoenixLine symbol={x.asset.symbol} />
       <div style={{ position: 'relative' }}>
         <RoundChart asset={x.asset} from={x.startTs} to={x.endTs} strike={x.strike} print={print} height={m ? 220 : 330} id="big" padTop={52} kicker={<>{x.asset.symbol} / USD · since {windowText(x).slice(0, 5)} · chart: Coinbase 1m reference · strike and settle: Pyth</>} />
         <div style={{ position: 'absolute', right: 16, top: 12, zIndex: 2 }}><Lead m={x} print={print} /></div>

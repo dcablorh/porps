@@ -42,7 +42,7 @@ function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number })
 }
 
 export function Landing({ m }: { m: boolean }) {
-  const { markets, now, prints, stats, kp, balances } = useAppState()
+  const { markets, now, prints, stats, pubkey, mode, walletName, balances } = useAppState()
   const live = liveRounds(markets || [], now)
   // the device shows a BTC round when one is live (as in the design), else the first live round
   const first = live.find((x) => x.asset.symbol === 'BTC') || live[0]
@@ -106,12 +106,12 @@ export function Landing({ m }: { m: boolean }) {
         <div className="disp" style={{ fontSize: m ? 26 : 32, lineHeight: 1 }}>Trade with a burner wallet</div>
         <div className="dim" style={{ fontSize: 16, lineHeight: '23px' }}>Open the site and a throwaway wallet is made in your browser. No extension, no seed phrase to set up, no signup.</div>
         <div className="mini col" style={{ gap: 0, marginTop: 4 }}>
-          <div className="kv"><span className="dim">Wallet</span><span className="mono num">Burner · {kp ? short(kp.publicKey.toBase58(), 4) : '…'}</span></div>
+          <div className="kv"><span className="dim">Wallet</span><span className="mono num">{mode === 'wallet' ? walletName : 'Burner'} · {pubkey ? short(pubkey.toBase58(), 4) : '…'}</span></div>
           <div className="kv"><span className="dim">Network</span><span className="mono row gap8"><span className="dot" />Solana devnet</span></div>
           <div className="kv"><span className="dim">Balance</span><span className="mono num">{balances ? num(balances.usdc, 2) : '…'} <small className="dim">mUSDC</small></span></div>
           <div className="kv"><span className="dim">Starter funds</span><span className="mono num">1,000.00 <small className="dim">mUSDC from the faucet</small></span></div>
         </div>
-        <div className="footnote" style={{ fontSize: 13, lineHeight: '18px' }}>Burner wallets are for testing and live in this browser. Never send real funds to one.</div>
+        <div className="footnote" style={{ fontSize: 13, lineHeight: '18px' }}>The burner is the zero-setup path and lives in this browser. You can also connect Solflare, Phantom, or any Solana wallet. Never send real funds to a burner.</div>
       </div>
       <div className="panel feat">
         <span className="chip panel2" style={{ color: 'var(--color-lcd-yellow)' }}>$ Devnet and mUSDC</span>

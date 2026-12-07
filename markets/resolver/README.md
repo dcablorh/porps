@@ -78,7 +78,7 @@ const { signature, priceSource, audit } = await resolveMarket(conn, wallet, pmMa
 the settle window. It throws `WaitForPrint` while the feed hasn't printed past `end_ts` yet (retry on the next tick). If
 the window was missed, it fetches the Hermes update **at `end_ts`** (`getPriceUpdatesAtTimestamp`), posts it fully
 verified via `@pythnetwork/pyth-solana-receiver`, and resolves against it, so a market can never get stuck. **Note:** public `hermes.pyth.network` now returns 401 without an API key, so set
-`PYTH_HERMES_URL` to a keyed Hermes endpoint for this fallback; without it, resolve within ~2 min of expiry (the push feed prints about every 40 s).
+`PYTH_HERMES_URL` (and `PYTH_API_KEY` for the public Hermes host, which returns 401 without a Bearer token since August 2026) for this fallback; without it, resolve within ~2 min of expiry (the push feed prints about every 40 s).
 Low-level builders (`createMarketIx`, `resolveIx`, `pmDepositLiquidityIx`, decoders, PDAs) are in `client/layout.ts`.
 
 Notes for the keeper: the LP position belongs to whoever deposits (not the PDA), so liquidity recovery

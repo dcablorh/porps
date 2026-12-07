@@ -161,11 +161,13 @@ export async function resolveMarket(conn: Connection, wallet: Keypair, pmMarket:
 
 /** Post the first Hermes SOL/USD update at/after end_ts and resolve against it in the same builder. */
 export async function resolveWithHermes(conn: Connection, wallet: Keypair, pmMarket: PublicKey, endTs: number, feedId: string, hermesUrl = process.env.PYTH_HERMES_URL): Promise<ResolveResult> {
-  // Public hermes.pyth.network now answers 401 without an API key; pass a keyed endpoint (e.g. Triton/QuickNode Hermes).
+  // Public hermes.pyth.network answers 401 without an API key (since Aug 2026). Set PYTH_API_KEY
+  // (Bearer token from https://app.pyth.com) or point PYTH_HERMES_URL at a keyed Hermes endpoint.
   if (!hermesUrl) throw new Error('MissedSettleWindow: push feed has no print in [end_ts, end_ts+maxSettleDelay] and PYTH_HERMES_URL is not set')
   const { HermesClient } = await import('@pythnetwork/hermes-client')
   const { PythSolanaReceiver } = await import('@pythnetwork/pyth-solana-receiver')
-  const hermes = new HermesClient(hermesUrl, {})
+  const key = process.env.PYTH_API_KEY
+  const hermes = new HermesClient(hermesUrl, key ? { accessToken: key } : {})
   const upd = await hermes.getPriceUpdatesAtTimestamp(endTs, [feedId], { encoding: 'base64' })
   const pt = upd.parsed?.[0]?.price?.publish_time
   if (pt === undefined || pt < endTs) throw new Error(`Hermes returned no print at/after ${endTs}`)

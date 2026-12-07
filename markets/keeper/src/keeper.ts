@@ -211,9 +211,14 @@ export class Keeper {
     if (why === 'PriceBeforeExpiry') return
     if (why) {
       const id = pda.toBase58()
+      if (why === 'PriceOutsideSettleWindow' && !this.missedWindow.has(id)) {
+        this.missedWindow.add(id)
+        log(`resolver: missed settle window for ${id}; trying Hermes historical print`)
+        await this.resolveViaHermes(pda, m, pmk.feedId).catch((err) => log('Hermes fallback failed', id, short(err)))
+        return
+      }
       if (!this.missedWindow.has(id)) {
         log(`resolver: cannot settle ${id} yet (${why}); needs a print inside its settle window`)
-        if (why === 'PriceOutsideSettleWindow') this.missedWindow.add(id)
       }
       return
     }
@@ -239,6 +244,19 @@ export class Keeper {
     e.winner = record.w
     this.save()
     log(`resolved via porps_resolver ${nameOf(m)} settle=${record.s} -> ${record.w.toUpperCase()} audit=${record.audit} sig=${sig}`)
+  }
+
+
+  /** Post a Hermes historical print at end_ts and resolve against it (missed push-feed window). */
+  async resolveViaHermes(pda: PublicKey, m: MarketAccount, feedId: string) {
+    const { resolveWithHermes } = await import('../../resolver/client')
+    const r = await resolveWithHermes(this.conn, this.kp, pda, m.endTs.toNumber(), feedId)
+    const parsed = parseName(nameOf(m))
+    const e = (this.ledger.markets[pda.toBase58()] ||= { horizon: parsed?.horizon || '', end: m.endTs.toNumber(), strike: parsed?.strike || '' })
+    e.resolve = r.signature
+    e.winner = r.audit.outcome === 'up' ? 'yes' : 'no'
+    this.save()
+    log(`resolved via Hermes ${nameOf(m)} source=${r.priceSource} settle=${r.audit.outcome} sig=${r.signature}`)
   }
 
   /** After resolution: claim LP residuals if we still hold LP shares, then redeem any winning tokens. */

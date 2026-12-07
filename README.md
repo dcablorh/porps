@@ -37,18 +37,20 @@ Porps is built by a student team in Accra, Ghana. Short up/down calls are how pe
 | Mock USDC mint (devnet test USDC, no cash value) | [`3WQ8hC…MEWZ`](https://explorer.solana.com/address/3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ?cluster=devnet) |
 | porps_resolver (devnet) | [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) |
 | Resolver authority PDA | [`BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet) |
+| Wallets | Burner (zero-setup, in the browser) or any Solana wallet the browser has installed, via wallet-standard. Solflare is listed first. Phantom is also listed. Android and Seeker use Mobile Wallet Adapter. Mobile deep links open the site in Solflare or Phantom. Deposit mUSDC, buy, and claim on devnet. |
+| Phoenix book (mainnet, labeled) | Live SOL/BTC/ETH mid and spread from [Phoenix Eternal](https://www.phoenix.trade) on the ticker and trade screen. Shown next to the Pyth price. Not used to settle rounds. Endpoint: `/api/phoenix`. |
 
 ## Try it in 2 minutes
 
 1. Open **https://porps-markets.vercel.app** on a phone or desktop browser.
-2. A burner wallet is created in this browser and funded with 1,000 mock USDC (devnet test USDC, no cash value) plus a small, capped devnet SOL drip for fees. Nothing to install.
-3. Open **Markets**, pick a live SOL, BTC or ETH round, press **Up** or **Down**, and confirm the quote (shares, price, fee and payout are shown first).
+2. A burner wallet is created in this browser and funded with 1,000 mock USDC (devnet test USDC, no cash value) plus a small, capped devnet SOL drip for fees. Nothing to install. Or open the wallet menu and connect **Solflare**, Phantom, or any other detected Solana wallet (devnet). On a phone you can also open the site inside Solflare or Phantom.
+3. Open **Markets**, pick a live SOL, BTC or ETH round, press **Up** or **Down**, and confirm the quote (shares, price, fee and payout are shown first). The ticker also shows a live Phoenix Eternal mainnet mid and spread, labeled mainnet and not used to settle the round.
 4. After the round closes, open **My positions** and claim if you won. Every resolved round has a receipt you can check against Pyth and the on-chain audit.
 
 ## Architecture
 
 ```
-Browser (burner wallet)  --swap / claim-->  pm-AMM program (devnet)
+Browser (burner or connected wallet)  --swap / claim-->  pm-AMM program (devnet)
         |                                         ^
         |                                    CPI resolve
         v                                         |
@@ -85,7 +87,7 @@ This entry is **Porps Markets**, a new product in this repo. It is not a reskin 
 | Assets | SOL | SOL, BTC, ETH (config-driven; only Pyth devnet feeds verified fresh are listed; BNB and XRP chips stay hidden) |
 | Rounds | Per bet | Rolling 1 hour rounds, plus 15 minute rounds when the keeper wallet holds more than 2 SOL |
 | Pricing | Fixed 1.90× cap | Live odds from the pool, 2% fee on the mUSDC leg, price impact shown before you confirm |
-| Wallet | Mobile Wallet Adapter on Android | Burner wallet in the browser, auto-funded with 1,000 mUSDC from the pm-AMM faucet and a small, capped devnet SOL drip for fees |
+| Wallet | Mobile Wallet Adapter on Android | Burner wallet in the browser (zero-setup, auto-funded with 1,000 mUSDC and a capped devnet SOL drip), or any Solana wallet via wallet-standard (Solflare listed first, plus Phantom and any installed standard wallet). Android and Seeker also get Mobile Wallet Adapter. Mobile deep links open the site in Solflare or Phantom. |
 | Settlement | Anchor program reads Pyth | SOL and BTC rounds are opened and settled through [`porps_resolver`](markets/resolver) (`7JpuEK24…`). A PDA is the market authority. Resolve is permissionless and writes an Audit PDA. The receipt re-checks it. ETH rounds still use the keeper-authority path with a memo audit, because the ETH feed has been seen stale. |
 | Traction | None | Users, trades, volume and fees, read from chain. Team test wallets are left out. |
 
@@ -98,6 +100,8 @@ What landed on 5 December, from the `feat/markets` git log:
 - `porps_resolver` (Anchor program and TypeScript client), then keeper and web integration (`8e01327`, `78c5ef5`, `8f7a48d`, `83b2de1`). The program is live on devnet at `7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`, with the keeper as admin and SOL and BTC allowlisted.
 - Gas drip caps: one drip per wallet and per IP per 24 hours, plus hourly and daily caps (`609c979`).
 - Rename from SOLGO to Porps (`f8fc8bf`). Program IDs and the Android package of the earlier console were kept.
+- Wallet-standard connect on the markets site: Solflare (listed first), Phantom, and any other installed Solana wallet, plus Mobile Wallet Adapter on Android/Seeker and Solflare/Phantom mobile deep links. The burner stays the zero-setup path.
+- Live Phoenix Eternal mainnet SOL/BTC/ETH mid and spread on the ticker and trade screen, clearly labeled mainnet and not used to settle Porps rounds (those still use Pyth on devnet).
 
 ## Run it
 

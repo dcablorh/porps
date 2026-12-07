@@ -1,3 +1,22 @@
+import fs from 'node:fs'
+import path from 'node:path'
+/** Load markets/keeper/.env if present, without overwriting real env. */
+function loadDotEnv() {
+  const p = path.join(__dirname, '..', '.env')
+  if (!fs.existsSync(p)) return
+  for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+    const s = line.trim()
+    if (!s || s.startsWith('#')) continue
+    const i = s.indexOf('=')
+    if (i < 1) continue
+    const k = s.slice(0, i).trim()
+    let v = s.slice(i + 1).trim()
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1)
+    if (process.env[k] === undefined) process.env[k] = v
+  }
+}
+loadDotEnv()
+
 import { PublicKey } from '@solana/web3.js'
 
 /** Devnet only. The pm-AMM program has the same id on mainnet, so the mint and RPC below are what keep us on devnet. */
