@@ -6,6 +6,7 @@ import { fetchResolverMarkets, type ResolverMarket } from './resolver'
 import { assetOf, type AssetInfo } from './assets'
 import { marketState, type MarketState } from './pm-amm-helpers'
 import { collOf, type Coll } from './collateral'
+import { HORIZON_SECS } from '../ui'
 
 export interface PorpsMarket {
   pda: PublicKey
@@ -48,7 +49,11 @@ export async function fetchPorpsMarkets(client: PmAmmClient): Promise<PorpsMarke
       const p = parseName(name)
       const coll = collOf(account.collateralMint)
       if (!p || !coll) continue
-      out.push({ pda: publicKey, account, name, ...p, coll, startTs: account.startTs.toNumber(), endTs: account.endTs.toNumber(), state: marketState(account), viaResolver })
+      const endTs = account.endTs.toNumber()
+      // Short rounds are opened by the keeper up to ~90 s before their window, because pm-AMM needs the end to be
+      // at least 5 minutes after creation. The round's window starts at end - horizon, so hide it until then.
+      const nominal = endTs - (HORIZON_SECS[p.horizon] ?? 0)
+      out.push({ pda: publicKey, account, name, ...p, coll, startTs: Math.max(account.startTs.toNumber(), nominal), endTs, state: marketState(account), viaResolver })
     }
   }
   add(mine, false); add(viaPda, true)

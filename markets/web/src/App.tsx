@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { useEffect, StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppProvider, useAppState } from './state'
 import { WalletProviders } from './lib/wallets'
@@ -11,9 +11,8 @@ import { Markets } from './screens/Markets'
 import { Trade } from './screens/Trade'
 import { Positions } from './screens/Positions'
 import { Receipt, ResolvedList } from './screens/Resolved'
-import { StatsScreen } from './screens/Stats'
 
-const TABS: [string, string, string][] = [['/markets', 'Markets', 'grid'], ['/positions', 'My positions', 'ticket'], ['/resolved', 'Resolved', 'check'], ['/stats', 'Stats', 'stats']]
+const TABS: [string, string, string][] = [['/markets', 'Markets', 'grid'], ['/positions', 'My positions', 'ticket'], ['/resolved', 'Resolved', 'check']]
 
 const Bal = ({ small }: { small?: boolean }) => {
   const { balances, balErr, loadBalances, coll, setColl, c } = useAppState()
@@ -25,7 +24,15 @@ const Bal = ({ small }: { small?: boolean }) => {
 function Shell() {
   const m = useMedia()
   const { path, query } = useRoute()
-  const { status, setStatus, toast, setToast } = useAppState()
+  const { status, setStatus, toast, setToast, pubkey } = useAppState()
+  const pk = pubkey?.toBase58()
+  const showToast = toast && (!toast.wallet || toast.wallet === pk)
+  const showStatus = !!status
+  useEffect(() => {
+    if (!showToast && !showStatus) return
+    const id = setTimeout(() => { setToast(null); setStatus(null) }, 5_000)
+    return () => clearTimeout(id)
+  }, [showToast, showStatus, toast, status, setToast, setStatus])
   const seg = path.split('/').filter(Boolean)
   const active = seg[0] === 'trade' ? '/markets' : seg[0] === 'r' ? '/resolved' : `/${seg[0] || ''}`
   let screen
@@ -35,13 +42,12 @@ function Shell() {
   else if (seg[0] === 'positions') screen = <Positions m={m} />
   else if (seg[0] === 'resolved') screen = <ResolvedList m={m} />
   else if (seg[0] === 'r' && seg[1]) screen = <Receipt pda={seg[1]} m={m} />
-  else if (seg[0] === 'stats') screen = <StatsScreen m={m} />
   else screen = <Markets m={m} />
   const brand = <div className="brand" style={{ cursor: 'pointer', ...(m ? { padding: 0 } : {}) }} onClick={() => go('/')}><Coin size={m ? 30 : 32} /><b style={m ? { fontSize: 21 } : undefined}>PORPS</b></div>
-  const banner = (status || toast) && (
+  const banner = (showStatus || showToast) && (
     <div className="toasts">
-      {status && <div className="panel2 toastx" onClick={() => setStatus(null)}>{status}</div>}
-      {toast && <div className={`panel2 toastx ${toast.bad ? 'bad' : ''}`} onClick={() => setToast(null)}>{toast.text} {toast.sig && <a className="plink nu" href={txUrl(toast.sig)} target="_blank" rel="noreferrer">View tx <Ico n="ext" s={10} /></a>}</div>}
+      {showStatus && <div className="panel2 toastx" role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><span>{status}</span><span className="xbtn" style={{ cursor: 'pointer', marginLeft: 8 }} onClick={() => setStatus(null)} aria-label="Dismiss"><Ico n="close" s={12} /></span></div>}
+      {showToast && <div className={`panel2 toastx ${toast!.bad ? 'bad' : ''}`} role="status" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><span>{toast!.text} {toast!.sig && <a className="plink nu" href={txUrl(toast!.sig)} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>View tx <Ico n="ext" s={10} /></a>}</span><span className="xbtn" style={{ cursor: 'pointer', marginLeft: 8 }} onClick={() => setToast(null)} aria-label="Dismiss"><Ico n="close" s={12} /></span></div>}
     </div>
   )
   if (m) return (

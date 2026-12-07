@@ -39,8 +39,14 @@ export const WSOL_MINT = new PublicKey('So11111111111111111111111111111111111111
  */
 export interface Collateral { key: 'usdc' | 'sol'; sym: string; mint: PublicKey; decimals: number; idBase: number; liq: Record<string, number> }
 export const ALL_COLLATERALS: Collateral[] = [
-  { key: 'usdc', sym: 'USDC', mint: USDC_MINT, decimals: 6, idBase: 2_000_000_000_000, liq: { '15m': Number(env('USDC_LIQ_15M') || 50), '1h': Number(env('USDC_LIQ_1H') || 100) } },
-  { key: 'sol', sym: 'SOL', mint: WSOL_MINT, decimals: 9, idBase: 3_000_000_000_000, liq: { '15m': Number(env('SOL_LIQ_15M') || 0.1), '1h': Number(env('SOL_LIQ_1H') || 0.2) } },
+  // Per-round house liquidity. Short rounds run more often, so they get less; with all five timeframes,
+  // three assets and both tokens the house has at most 30 rounds open, about 870 USDC and 0.57 SOL in pools.
+  { key: 'usdc', sym: 'USDC', mint: USDC_MINT, decimals: 6, idBase: 2_000_000_000_000, liq: {
+    '5m': Number(env('USDC_LIQ_5M') || 15), '15m': Number(env('USDC_LIQ_15M') || 25), '30m': Number(env('USDC_LIQ_30M') || 30),
+    '45m': Number(env('USDC_LIQ_45M') || 35), '1h': Number(env('USDC_LIQ_1H') || 40) } },
+  { key: 'sol', sym: 'SOL', mint: WSOL_MINT, decimals: 9, idBase: 3_000_000_000_000, liq: {
+    '5m': Number(env('SOL_LIQ_5M') || 0.01), '15m': Number(env('SOL_LIQ_15M') || 0.02), '30m': Number(env('SOL_LIQ_30M') || 0.03),
+    '45m': Number(env('SOL_LIQ_45M') || 0.03), '1h': Number(env('SOL_LIQ_1H') || 0.04) } },
 ]
 export const COLLATERALS = ALL_COLLATERALS.filter((c) => (env('PORPS_COLLATERALS') || 'usdc,sol').split(',').includes(c.key))
 /** SOL the builder always keeps for rent and fees, on top of any SOL it puts into SOL markets. */
@@ -78,12 +84,23 @@ export interface Horizon {
 
 /** Rolling windows. pm-AMM needs at least 300 s per market. */
 export const HORIZONS: Horizon[] = [
+  { label: '5m', secs: 5 * 60 },
   { label: '15m', secs: 15 * 60 },
+  { label: '30m', secs: 30 * 60 },
+  { label: '45m', secs: 45 * 60 },
   { label: '1h', secs: 60 * 60 },
-].filter((h) => (env('HORIZONS') || '15m,1h').split(',').includes(h.label))
+].filter((h) => (env('HORIZONS') || '5m,15m,30m,45m,1h').split(',').includes(h.label))
 
-/** 15m markets only run while the builder holds at least this much devnet SOL (1h markets always run). */
-export const ENABLE_15M_MIN_SOL = Number(env('ENABLE_15M_MIN_SOL') || 2)
+/**
+ * Short rounds (under an hour) run while the builder's spendable SOL (native SOL above SOL_FEE_RESERVE, plus
+ * wrapped SOL it can unwrap) is at least this much. The old rule looked at native SOL only and required 2 SOL,
+ * so wrapping SOL into SOL-market liquidity silently switched 15m rounds off.
+ */
+export const SHORT_ROUNDS_MIN_SOL = Number(env('SHORT_ROUNDS_MIN_SOL') || 0.3)
+/** pm-AMM rejects a market whose end is less than 5 minutes after creation. */
+export const PM_AMM_MIN_DURATION_SECS = 300
+/** Short rounds are opened this long before their window starts, so a 5m round still has >= 5 minutes to its end. */
+export const PREOPEN_LEAD_SECS = Number(env('PREOPEN_LEAD_SECS') || 90)
 
 export const MIN_DURATION_SECS = 300
 /** A market is created only if its window still has at least this long to run. */

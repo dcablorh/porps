@@ -6,7 +6,7 @@ import { marketState } from '../lib/pm-amm-helpers'
 import type { PorpsMarket } from '../lib/markets'
 import { HALT_SECS } from '../lib/config'
 import { K } from '../design/kit'
-import { Html, AssetIcon, AssetTabs, clock, Foot, hm, hms, horizonSecs, Ico, Lead, num, OddsRow, Ring, RoundChart, roundId, TF, windowText } from '../ui'
+import { Html, AssetIcon, AssetTabs, clock, Foot, hm, hms, horizonSecs, HORIZON_ORDER, Ico, Lead, nextWindowPhrase, num, OddsRow, Ring, RoundChart, roundId, tf, TF, windowText } from '../ui'
 import { conn } from '../state'
 import { useSettle } from '../lib/settle'
 import { go } from '../router'
@@ -138,7 +138,7 @@ export function ResolvedRow({ x, m }: { x: PorpsMarket; m: boolean }) {
     <div className={m ? 'mrow' : 'rrow'} style={{ cursor: 'pointer' }} onClick={() => go(`/r/${x.pda.toBase58()}`)}>
       <span className={`avatar ${up ? 'up' : 'down'}`} style={{ width: m ? 38 : 40, height: m ? 38 : 40 }}><Ico n={up ? 'up' : 'down'} s={14} c="#312f27" /></span>
       <div className="f1 col gap4">
-        <span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: m ? 14 : 15 }}>{x.asset.symbol} · {x.horizon === '1h' ? '1H' : '15M'} · {windowText(x, false)}</span>{m ? null : <span className="footnote num" style={{ fontSize: 12 }}>{roundId(x)}</span>}</span>
+        <span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: m ? 14 : 15 }}>{x.asset.symbol} · {tf(x.horizon)} · {windowText(x, false)}</span>{m ? null : <span className="footnote num" style={{ fontSize: 12 }}>{roundId(x)}</span>}</span>
         <span className="footnote num">{r?.s ? `$${num(x.strike, 2)} to $${num(Number(r.s), 2)}` : `Strike $${num(x.strike, 2)}`}{!m ? ` · ${num(vol ?? 0, 2)} ${x.coll.sym}` : ''}</span>
       </div>
       <span className={`pill ${up ? 'win' : 'lose'}`}><Ico n={up ? 'up' : 'down'} s={9} /> {up ? 'Up' : 'Down'}</span>
@@ -149,7 +149,7 @@ export function ResolvedRow({ x, m }: { x: PorpsMarket; m: boolean }) {
 export function Markets({ m }: { m: boolean }) {
   const { markets, now, prints, coll, setColl, c } = useAppState()
   const [asset, setAsset] = useAssetFilter()
-  const [hz, setHz] = useState<'all' | '15m' | '1h'>('all')
+  const [hz, setHz] = useState<'all' | (typeof HORIZON_ORDER)[number]>('all')
   const pick = (x: PorpsMarket) => (asset === 'all' || x.asset.symbol === asset) && (hz === 'all' || x.horizon === hz)
   const live = liveRounds(markets || [], now).filter(pick)
   const next = live.map((x) => ({ a: x.asset, h: x.horizon, start: x.endTs })).sort((a, b) => a.start - b.start)
@@ -165,7 +165,7 @@ export function Markets({ m }: { m: boolean }) {
         <div className="col gap16 f1">
           <span className="chip yellow">Devnet USDC & SOL · Solana devnet</span>
           <div className="disp" style={{ fontSize: m ? 40 : 64, lineHeight: 0.95 }}>Crypto up<br /><span className="green glow-g">or down.</span></div>
-          <div className="dim" style={{ maxWidth: 540, fontSize: m ? 15 : 18, lineHeight: m ? '22px' : '27px' }}>Rolling 1 hour rounds on {ASSETS.map((a) => a.symbol).join(', ')}, with 15 minute rounds when the keeper is topped up. Pick <Ico n="up" s={13} c="#312f27" /> Up or <Ico n="down" s={13} c="#f34646" /> Down, and a live Pyth price settles it.</div>
+          <div className="dim" style={{ maxWidth: 540, fontSize: m ? 15 : 18, lineHeight: m ? '22px' : '27px' }}>Rolling 5, 15, 30 and 45 minute and 1 hour rounds on {ASSETS.map((a) => a.symbol).join(', ')}. Pick <Ico n="up" s={13} c="#312f27" /> Up or <Ico n="down" s={13} c="#f34646" /> Down, and a live Pyth price settles it.</div>
           <div className="row gap8" role="radiogroup" aria-label="Trade with">
             {(['usdc', 'sol'] as const).map((k) => (
               <span key={k} role="radio" aria-checked={coll === k} className={`chip ${coll === k ? 'yellow' : 'panel2'}`} style={{ cursor: 'pointer' }} onClick={() => setColl(k)}>Trade with {k === 'usdc' ? 'USDC' : 'SOL'}</span>
@@ -187,7 +187,7 @@ export function Markets({ m }: { m: boolean }) {
       {hero}
       <div className="toolbar">
         <div className={m ? 'col gap10' : 'row gap16'} style={m ? undefined : { alignItems: 'center' }}>
-          <div className="seg">{(['all', '15m', '1h'] as const).map((k) => <span key={k} className={hz === k ? 'on' : ''} onClick={() => setHz(k)}>{k === 'all' ? 'All' : k.toUpperCase()}</span>)}</div>
+          <div className="seg">{(['all', ...HORIZON_ORDER] as const).map((k) => <span key={k} className={hz === k ? 'on' : ''} onClick={() => setHz(k)}>{k === 'all' ? 'All' : k.toUpperCase()}</span>)}</div>
           {m ? null : <span className="footnote">A winning share pays 1.00 {c.sym}. Prices move with the pm-AMM.</span>}
         </div>
         {m ? <span className="footnote">Prices in {c.sym}</span> : <span className="chip panel2" style={{ color: 'var(--color-lcd-green)' }}><Ico n="wallet" s={14} /> Burner wallet ready · no install</span>}
@@ -196,7 +196,7 @@ export function Markets({ m }: { m: boolean }) {
         <div className="sec-h"><div><div className="kicker">Trading now</div><h2 className="disp">Live rounds</h2></div><span className="footnote">{m ? 'Win share pays 1.00' : 'Trading closes 1 minute before the clock hits 0:00'}</span></div>
         {markets === null ? <div className="panel footnote" style={{ padding: 24 }}>Reading markets from Solana devnet…</div>
           : live.length ? <div className="live-grid">{live.map((x, i) => <LiveCard key={x.pda.toBase58()} x={x} m={m} i={i} />)}</div>
-            : <div className="panel footnote" style={{ padding: 24 }}>The next round is opening. New rounds appear here within a minute of the hour.</div>}
+            : <div className="panel footnote" style={{ padding: 24 }}>The next round is opening. New rounds appear here within a minute of {nextWindowPhrase(hz)}.</div>}
       </div>
       {next.length > 0 && (m ? (
         <>
@@ -218,7 +218,7 @@ export function Markets({ m }: { m: boolean }) {
           {awaiting.map((x) => (
             <div key={x.pda.toBase58()} className={m ? 'mrow' : 'rrow'}>
               <span className="avatar" style={{ width: 40, height: 40, background: 'var(--color-lcd-panel2)' }}><Ico n="clock" s={14} c="#ff5e24" /></span>
-              <div className="f1 col gap4"><span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: 15 }}>{x.asset.symbol} · {x.horizon === '1h' ? '1H' : '15M'} · {windowText(x, false)}</span></span>
+              <div className="f1 col gap4"><span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: 15 }}>{x.asset.symbol} · {tf(x.horizon)} · {windowText(x, false)}</span></span>
                 <span className="footnote">Closed {hm(x.endTs)} UTC. Settling on the first Pyth print at or after close (latest print after 10 minutes, marked late).</span></div>
               <span className="pill band">Settling</span>
             </div>

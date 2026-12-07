@@ -4,7 +4,7 @@ import { createAssociatedTokenAccountIdempotentInstruction, createSyncNativeInst
 import { SystemProgram } from '@solana/web3.js'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
-  ALL_ASSETS, ASSETS, COLLATERALS, ENABLE_15M_MIN_SOL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
+  ALL_ASSETS, ASSETS, COLLATERALS, SHORT_ROUNDS_MIN_SOL, PM_AMM_MIN_DURATION_SECS, PREOPEN_LEAD_SECS, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
   MIN_SOL_TO_CREATE, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL, SOL_FEE_RESERVE, USDC_MINT, WSOL_MINT,
   type Asset, type Collateral, type Horizon,
 } from './config'
@@ -29,7 +29,9 @@ export const log = (...a: unknown[]) => console.log(new Date().toISOString(), ..
  */
 export function marketIdFor(a: Asset, h: Horizon, endTs: number, c: Collateral) {
   const ai = ALL_ASSETS.findIndex((x) => x.symbol === a.symbol)
-  return c.idBase + Math.floor(endTs / 60) * 100 + ai * 10 + (h.label === '1h' ? 2 : 1)
+  // Horizon code in the ones digit (15m = 1 and 1h = 2 are unchanged so existing markets keep their ids).
+  const code: Record<string, number> = { '15m': 1, '1h': 2, '5m': 3, '30m': 4, '45m': 5 }
+  return c.idBase + Math.floor(endTs / 60) * 100 + ai * 10 + (code[h.label] ?? 1)
 }
 
 /** Market name, at most 64 bytes: "SOL ≥ $142.3150 · Dec 05 09:15 UTC · 15m". */
@@ -362,25 +364,42 @@ export class Keeper {
   }
 
   async openWindows(porps: { pda: PublicKey; m: MarketAccount; p: ReturnType<typeof parseName> }[], prints: Map<string, PythPrint>, rs: ResolverStatus, t: number) {
-    let { sol } = await this.balances()
+    const b0 = await this.balances()
+    // Fee/rent budget: native SOL above the reserve, plus wrapped SOL the builder can unwrap (it is still its SOL).
+    let feeSol = Math.max(0, b0.sol - SOL_FEE_RESERVE) + b0.wsol
+    let nativeSol = b0.sol
     for (const h of HORIZONS) {
-      if (h.secs < 3600 && sol < ENABLE_15M_MIN_SOL) continue
-      const end = Math.floor(t / h.secs) * h.secs + h.secs
-      const remaining = end - t
-      if (remaining < Math.max(MIN_DURATION_SECS, Math.min(MIN_CREATE_REMAINING_SECS, h.secs - 60))) continue
-      for (const a of ASSETS) {
-        const print = prints.get(a.symbol)
-        if (!print || t - print.publishTime > MAX_OPEN_PRINT_AGE_SECS) { log(`${a.symbol} print is stale, not opening ${h.label}`); continue }
-        for (const c of COLLATERALS) {
-          const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol && m.collateralMint.equals(c.mint))
-          if (exists) continue
-          if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label} ${c.sym}`); continue }
-          const liq = c.liq[h.label]
-          if (!(await this.canFund(c, liq))) { this.warnOnce(`fund-${c.key}-${h.label}`, `house vault cannot fund ${liq} ${c.sym} for ${h.label} ${c.sym} markets; skipping until topped up`); continue }
-          // porps_resolver's config is pinned to the retired mUSDC mint, so USDC/SOL markets use the direct path
-          // (the keeper resolves from the Pyth print and writes an audit memo).
-          await this.createMarket(a, h, end, print, c, false).catch((err) => log('create failed', a.symbol, h.label, c.sym, short(err)))
-          sol -= c.key === 'sol' ? 0.03 + liq : 0.03
+      if (h.secs < 3600 && feeSol < SHORT_ROUNDS_MIN_SOL) { this.warnOnce(`short-${h.label}`, `spendable SOL ${feeSol.toFixed(3)} < ${SHORT_ROUNDS_MIN_SOL}, not opening ${h.label} rounds`); continue }
+      // Clock-aligned windows. pm-AMM rejects a market ending < 5 min after creation, so a 5m window can only be
+      // created before it starts: 5m (and 15m/30m/45m near their boundary) pre-open the next window PREOPEN_LEAD_SECS
+      // ahead. The web hides a pre-opened round until its window starts (start = end - horizon).
+      const curEnd = Math.floor(t / h.secs) * h.secs + h.secs
+      const ends: number[] = []
+      if (h.secs > PM_AMM_MIN_DURATION_SECS) ends.push(curEnd)
+      if (h.secs < 3600 && curEnd - t <= PREOPEN_LEAD_SECS) ends.push(curEnd + h.secs)
+      for (const end of ends) {
+        const remaining = end - t
+        const minRemaining = end === curEnd ? Math.max(PM_AMM_MIN_DURATION_SECS, Math.min(MIN_CREATE_REMAINING_SECS, h.secs - 60))
+          : PM_AMM_MIN_DURATION_SECS
+        if (remaining < minRemaining) continue
+        // Allow a slightly older print on 30m+ / 1h (ETH's sponsored devnet feed has been 8–15 min stale).
+        const maxAge = h.secs <= 300 ? Math.min(MAX_OPEN_PRINT_AGE_SECS, 120) : h.secs <= 900 ? Math.max(MAX_OPEN_PRINT_AGE_SECS, 300) : Math.max(MAX_OPEN_PRINT_AGE_SECS, 900)
+        for (const a of ASSETS) {
+          const print = prints.get(a.symbol)
+          const age = print ? t - print.publishTime : Infinity
+          if (!print || age > maxAge) { this.warnOnce(`stale-${a.symbol}-${h.label}`, `${a.symbol} print is stale (${Number.isFinite(age) ? age + 's' : 'missing'}), not opening ${h.label}`); continue }
+          for (const c of COLLATERALS) {
+            const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol && m.collateralMint.equals(c.mint))
+            if (exists) continue
+            if (nativeSol < MIN_SOL_TO_CREATE) { this.warnOnce('lowsol', `low SOL for rent (${nativeSol.toFixed(4)} native), not creating ${a.symbol} ${h.label} ${c.sym}`); continue }
+            const liq = c.liq[h.label] ?? 0
+            if (!(liq > 0)) continue
+            if (!(await this.canFund(c, liq))) { this.warnOnce(`fund-${c.key}-${h.label}`, `house vault cannot fund ${liq} ${c.sym} for ${h.label} ${c.sym} markets; skipping until topped up`); continue }
+            // porps_resolver's config is pinned to the retired mUSDC mint, so USDC/SOL markets use the direct path
+            // (the keeper resolves from the Pyth print and writes an audit memo).
+            const ok = await this.createMarket(a, h, end, print, c, false).then(() => true).catch((err) => { log('create failed', a.symbol, h.label, c.sym, short(err)); return false })
+            if (ok) { nativeSol -= 0.03; feeSol -= 0.03 + (c.key === 'sol' ? liq : 0) }
+          }
         }
       }
     }
