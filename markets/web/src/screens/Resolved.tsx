@@ -36,9 +36,9 @@ export function ResolvedList({ m }: { m: boolean }) {
 interface Signer { payer: string; programs: string[]; slot: number; blockTime: number | null }
 
 export function Receipt({ pda, m }: { pda: string; m: boolean }) {
-  const { markets, claim } = useAppState()
+  const { markets, allMarkets, claim } = useAppState()
   const positions = usePositions()
-  const x = markets?.find((k) => k.pda.toBase58() === pda)
+  const x = (allMarkets || markets)?.find((k) => k.pda.toBase58() === pda)
   const [audit, setAudit] = useState<AuditRecord[] | null>(null)
   const [signer, setSigner] = useState<Signer | null>(null)
   const [ra, setRa] = useState<ResolverAudit | null>(null)

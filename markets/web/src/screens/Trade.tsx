@@ -91,8 +91,8 @@ export function Ticket({ x, initialSide, compact = false, onClose }: { x: PorpsM
 }
 
 export function Trade({ pda, side, m }: { pda: string; side: 'up' | 'down' | null; m: boolean }) {
-  const { markets, now, prints, stats } = useAppState()
-  const x = markets?.find((k) => k.pda.toBase58() === pda)
+  const { markets, allMarkets, now, prints, stats } = useAppState()
+  const x = (allMarkets || markets)?.find((k) => k.pda.toBase58() === pda)
   const [sheet, setSheet] = useState<'up' | 'down' | null>(side)
   useEffect(() => setSheet(side), [side])
   if (!markets) return <div className="panel footnote" style={{ padding: 24, marginTop: 24 }}>Reading the round from Solana devnet…</div>
