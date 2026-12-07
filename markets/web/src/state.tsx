@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { PublicKey, type Keypair } from '@solana/web3.js'
+import { COLLS, fmt, loadColl, saveColl, unit, type CollKey } from './lib/collateral'
+import { unwrapIx, wrapIxs, wsolAta } from './lib/wsol'
 import { useWallet } from '@solana/wallet-adapter-react'
 import type { PmAmmClient, SwapDirection } from '@pm-amm/sdk'
 import { HALT_SECS, POLL_MS, RPC_URL } from './lib/config'
 import { PorpsConnection } from './lib/rpc'
-import { burnerClient, ensureFunded, dripInfo, getBalances, loadOrCreateBurner, readOnlyClient, type Balances } from './lib/burner'
+import { burnerClient, ensureFunded, grantInfo, grantUsedHere, getBalances, loadOrCreateBurner, readOnlyClient, type Balances } from './lib/burner'
 import { walletClient } from './lib/wallets'
 import { fetchHoldings, fetchPorpsMarkets, type Holding, type PorpsMarket } from './lib/markets'
 import { readPrints, type PythPrint } from './lib/pyth'
@@ -52,9 +54,12 @@ function useApp() {
   const [balances, setBalances] = useState<Balances | null>(null)
   /** Balance read failed after retries (never leave the UI on "…"). */
   const [balErr, setBalErr] = useState(false)
-  /** Shared pm-AMM faucet refused today; `drip` is what the Porps backup sends (from the server). */
-  const [fundInfo, setFundInfo] = useState<{ capped: boolean; drip: number | null; dripAvailable: boolean }>({ capped: false, drip: null, dripAvailable: true })
-  const [markets, setMarkets] = useState<PorpsMarket[] | null>(null)
+  /** One-time signup grant: whether this wallet used it, the grant amount, and whether the grant wallet can pay it now. */
+  const [fundInfo, setFundInfo] = useState<{ used: boolean; grant: number | null; available: boolean }>({ used: false, grant: null, available: true })
+  /** Which token the player trades with: USDC or SOL. */
+  const [coll, setCollState] = useState<CollKey>(loadColl())
+  const setColl = useCallback((k: CollKey) => { saveColl(k); setCollState(k) }, [])
+  const [allMarkets, setMarkets] = useState<PorpsMarket[] | null>(null)
   const [holdings, setHoldings] = useState<Holding[]>([])
   const [history, setHistory] = useState<UserEvent[]>([])
   const [prints, setPrints] = useState<Record<string, PythPrint>>({})
@@ -112,7 +117,8 @@ function useApp() {
     const i = setInterval(() => { if (document.visibilityState !== 'hidden' && !tradingLock.current) loadBalances() }, 8000)
     return () => clearInterval(i)
   }, [loadBalances])
-  useEffect(() => { dripInfo().then((d) => d && setFundInfo((f) => ({ ...f, drip: d.usdc, dripAvailable: d.available }))) }, [])
+  useEffect(() => { grantInfo().then((d) => d && setFundInfo((f) => ({ ...f, grant: d.usdc, available: d.available }))) }, [])
+  useEffect(() => { if (pkStr) setFundInfo((f) => ({ ...f, used: grantUsedHere(pkStr) })) }, [pkStr])
 
   // Live Pyth prices tick faster than the market list.
   useEffect(() => { const i = setInterval(() => { if (document.visibilityState !== 'hidden' && !tradingLock.current) readPrints(conn).then(setPrints).catch(() => {}) }, 5000); return () => clearInterval(i) }, [])
@@ -126,12 +132,12 @@ function useApp() {
     return () => { clearInterval(a); clearInterval(b) }
   }, [])
 
-  // Fund a new address once, as soon as its balance is known: the shared pm-AMM faucet, else the Porps backup drip.
+  // Fund a new address once in its lifetime with the signup grant (real devnet USDC; the server enforces once-only on chain).
   // Fee SOL is requested only when the wallet first trades (see needGas), so page views never spend sponsor SOL.
   const fundedFor = useRef<string | null>(null)
   const tradingLock = useRef(false)
   const applyFund = useCallback((r: Awaited<ReturnType<typeof ensureFunded>>) => {
-    setFundInfo((f) => ({ ...f, capped: r.capped || f.capped }))
+    setFundInfo((f) => ({ ...f, used: r.used || r.got > 0 || f.used }))
     return r.note
   }, [])
   useEffect(() => {
@@ -139,15 +145,15 @@ function useApp() {
     const id = pubkey.toBase58()
     if (fundedFor.current === id) return
     fundedFor.current = id
-    if (balances.usdc >= 5) return
-    setStatus(mode === 'burner' ? 'Setting up your devnet play wallet…' : `Requesting mock USDC for ${walletName}…`)
+    if (balances.usdc >= 1 || grantUsedHere(id)) return
+    setStatus(mode === 'burner' ? 'Setting up your devnet wallet…' : `Requesting your one-time USDC grant for ${walletName}…`)
     ensureFunded(conn, pubkey, balances).then((r) => { setStatus(applyFund(r)); loadBalances(); refresh() }).catch((e) => setStatus(errText(e)))
   }, [pubkey, balances, refresh, mode, walletName, loadBalances, applyFund])
 
   /** The wallet-menu button. Works even if the balance has not loaded yet (reads it fresh). */
   const fund = useCallback(async () => {
     if (!pubkey) return
-    setStatus('Getting play mUSDC…')
+    setStatus('Checking your one-time USDC grant…')
     try {
       const b = balances || (await loadBalances()) || { usdc: 0, sol: 0 }
       const r = await ensureFunded(conn, pubkey, { usdc: b.usdc, sol: b.sol }, true)
@@ -178,11 +184,13 @@ function useApp() {
     try {
       await needGas()
       setToast({ text: `Calling ${side === 'up' ? 'Up' : 'Down'}…` })
-      const raw = Math.round(stake * 1e6)
+      const raw = Math.round(stake * unit(m.coll))
       const run = async () => {
         const fresh = await client.fetchMarket(m.pda)
         if (!fresh) throw new Error('market not found')
         const q = quoteSwap(fresh, dir, raw)
+        // SOL markets: wrap exactly the stake into this wallet's wSOL account first.
+        if (m.coll.key === 'sol' && pubkey) await client.sendIxs(wrapIxs(pubkey, raw))
         const sig = await client.send.swap(m.pda, dir, raw, minOutput(q))
         return { sig, q }
       }
@@ -190,12 +198,13 @@ function useApp() {
         run(),
         new Promise<never>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
       ])
-      setToast({ text: `${side === 'up' ? 'Up' : 'Down'} for ${stake.toFixed(2)} mUSDC: ${(q.out / 1e6).toFixed(2)} shares, pays ${(q.out / 1e6).toFixed(2)} mUSDC if right`, sig })
+      const u = unit(m.coll)
+      setToast({ text: `${side === 'up' ? 'Up' : 'Down'} for ${fmt(m.coll, stake)}: ${(q.out / u).toFixed(m.coll.dp)} shares, pays ${fmt(m.coll, q.out / u)} if right`, sig })
       refresh(); loadBalances()
       return true
     } catch (e) { setToast({ text: errText(e), bad: true }); return false }
     finally { tradingLock.current = false }
-  }, [client, refresh, needGas, loadBalances])
+  }, [client, refresh, needGas, loadBalances, pubkey])
 
   const sell = useCallback(async (h: Holding) => {
     if (!client) return
@@ -204,7 +213,8 @@ function useApp() {
       await needGas()
       setToast({ text: 'Selling…' })
       const dir: SwapDirection = h.yes > 0 ? 'yesToUsdc' : 'noToUsdc'
-      const raw = Math.floor((h.yes > 0 ? h.yes : h.no) * 1e6)
+      const u = unit(h.market.coll)
+      const raw = Math.floor((h.yes > 0 ? h.yes : h.no) * u)
       const run = async () => {
         const fresh = await client.fetchMarket(h.market.pda)
         if (!fresh) throw new Error('market not found')
@@ -216,11 +226,12 @@ function useApp() {
         run(),
         new Promise<never>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
       ])
-      setToast({ text: `Sold for ${(q.out / 1e6).toFixed(2)} mUSDC`, sig })
+      if (h.market.coll.key === 'sol' && pubkey) await client.sendIxs([unwrapIx(pubkey)]).catch(() => {})
+      setToast({ text: `Sold for ${fmt(h.market.coll, q.out / u)}`, sig })
       refresh(); loadBalances()
     } catch (e) { setToast({ text: errText(e), bad: true }) }
     finally { tradingLock.current = false }
-  }, [client, refresh, needGas, loadBalances])
+  }, [client, refresh, needGas, loadBalances, pubkey])
 
   const claim = useCallback(async (hs: Holding[]) => {
     if (!client) return
@@ -231,14 +242,17 @@ function useApp() {
         await needGas()
         setToast({ text: 'Claiming…' })
         const sig = await client.send.claimWinnings(h.market.pda)
-        setToast({ text: 'Claimed to your wallet.', sig })
+        if (h.market.coll.key === 'sol' && pubkey && (await conn.getAccountInfo(wsolAta(pubkey)))) await client.sendIxs([unwrapIx(pubkey)]).catch(() => {})
+        setToast({ text: `Claimed to your wallet (paid from the market vault, in ${h.market.coll.sym}).`, sig })
       } catch (e) { setToast({ text: errText(e), bad: true }) }
     }
     refresh(); loadBalances()
     } finally { tradingLock.current = false }
-  }, [client, refresh, needGas, loadBalances])
+  }, [client, refresh, needGas, loadBalances, pubkey])
 
-  return { kp, pubkey, mode, walletName, client, ro, balances, balErr, loadBalances, fundInfo, markets, holdings, history, prints, stats, status, setStatus, toast, setToast, now, refresh, fund, trade, sell, claim }
+  // Screens show the rounds for the token the player picked (USDC or SOL).
+  const markets = useMemo(() => allMarkets ? allMarkets.filter((m) => m.coll.key === coll) : null, [allMarkets, coll])
+  return { kp, pubkey, mode, walletName, client, ro, balances, balErr, loadBalances, fundInfo, coll, setColl, c: COLLS[coll], allMarkets, markets, holdings, history, prints, stats, status, setStatus, toast, setToast, now, refresh, fund, trade, sell, claim }
 }
 
 export type AppState = ReturnType<typeof useApp>

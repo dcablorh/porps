@@ -19,7 +19,8 @@ import {
 import { AnchorProvider, type Wallet } from '@anchor-lang/core'
 import { Connection, PublicKey, type Transaction, type VersionedTransaction } from '@solana/web3.js'
 import { PmAmmClient } from '@pm-amm/sdk'
-import { MUSDC_MINT, PM_AMM_PROGRAM_ID, RPC_URL } from './config'
+import { PM_AMM_PROGRAM_ID, RPC_URL } from './config'
+import { USDC_MINT } from './collateral'
 import { rpcFetch } from './rpc'
 
 export const APP_URL = 'https://porps-markets.vercel.app'
@@ -72,7 +73,7 @@ export function walletClient(conn: Connection, w: SignerWallet) {
     signTransaction: <T extends Transaction | VersionedTransaction>(tx: T) => w.signTransaction(tx),
     signAllTransactions: <T extends Transaction | VersionedTransaction>(txs: T[]) => w.signAllTransactions(txs),
   }
-  return PmAmmClient.fromProvider(new AnchorProvider(conn, wrap as Wallet, { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, MUSDC_MINT)
+  return PmAmmClient.fromProvider(new AnchorProvider(conn, wrap as Wallet, { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, USDC_MINT)
 }
 
 export function WalletProviders({ children }: { children: ReactNode }) {

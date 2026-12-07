@@ -1,18 +1,24 @@
 // GENERATED from markets/keeper/src/keeper.ts by scripts/sync-keeper.sh. Edit the original.
 import { ComputeBudgetProgram, Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, TransactionInstruction } from '@solana/web3.js'
 import { AnchorProvider, BN, Wallet } from '@anchor-lang/core'
-import { getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { createAssociatedTokenAccountIdempotentInstruction, createSyncNativeInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { SystemProgram } from '@solana/web3.js'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
-  ALL_ASSETS, ASSETS, ENABLE_15M_MIN_SOL, FAUCET_URL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
-  MIN_SOL_TO_CREATE, MUSDC_MINT, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL,
-  type Asset, type Horizon,
+  ALL_ASSETS, ASSETS, COLLATERALS, ENABLE_15M_MIN_SOL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
+  MIN_SOL_TO_CREATE, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL, SOL_FEE_RESERVE, USDC_MINT, WSOL_MINT,
+  type Asset, type Collateral, type Horizon,
 } from './config.js'
 import { formatFixed, readPrints, toFixedDp, type PythPrint } from './pyth.js'
 import { memoIx, type OpenRecord, type ResolveRecord } from './audit.js'
 import { R, RESOLVER_AUTHORITY, resolverStatus, useResolverFor, type ResolverStatus } from './resolver.js'
 
 const MARKET_SIZE = 443
+/** Shape of markets/resolver/client used for missed-window Hermes settles (loaded at runtime, box keeper only). */
+interface HermesClient {
+  fetchPorpsMarket(conn: Connection, pda: PublicKey): Promise<{ feedId: string } | null>
+  resolveWithHermes(conn: Connection, kp: Keypair, pda: PublicKey, endTs: number, feedId: string): Promise<{ signature: string; priceSource: string; audit: { outcome: 'up' | 'down' } }>
+}
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const now = () => Math.floor(Date.now() / 1000)
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -22,9 +28,9 @@ export const log = (...a: unknown[]) => console.log(new Date().toISOString(), ..
  * Deterministic market id per (horizon, window end): the box keeper and the serverless keeper can
  * both try to open a window, and only the first create lands (the PDA already exists for the second).
  */
-export function marketIdFor(a: Asset, h: Horizon, endTs: number) {
+export function marketIdFor(a: Asset, h: Horizon, endTs: number, c: Collateral) {
   const ai = ALL_ASSETS.findIndex((x) => x.symbol === a.symbol)
-  return 1_000_000_000_000 + Math.floor(endTs / 60) * 100 + ai * 10 + (h.label === '1h' ? 2 : 1)
+  return c.idBase + Math.floor(endTs / 60) * 100 + ai * 10 + (h.label === '1h' ? 2 : 1)
 }
 
 /** Market name, at most 64 bytes: "SOL ≥ $142.3150 · Dec 05 09:15 UTC · 15m". */
@@ -51,9 +57,16 @@ export function winner(settle: bigint, strike: string): 'yes' | 'no' {
   return settle >= BigInt(strike.replace('.', '')) ? 'yes' : 'no'
 }
 
+export interface LedgerEntry {
+  horizon: string; end: number; strike: string; open?: string; resolve?: string; winner?: string; recovered?: string[]
+  /** Missed the push-feed settle window; Hermes is tried at most once (and only when PYTH_API_KEY is set). */
+  missed?: boolean
+}
 export interface Ledger {
   /** market PDA -> tx signatures and facts, kept for reporting (the chain is the source of truth). */
-  markets: Record<string, { horizon: string; end: number; strike: string; open?: string; resolve?: string; winner?: string; recovered?: string[] }>
+  markets: Record<string, LedgerEntry>
+  /** Shared pm-AMM faucet: last successful claim per wallet and when the daily cap lifts. */
+  faucet?: { capUntil?: number; last?: Record<string, { at: number; sig?: string }> }
 }
 
 export interface LedgerStore { load(): Ledger | null; save(l: Ledger): void }
@@ -63,6 +76,8 @@ export class Keeper {
   client: PmAmmClient
   ledger: Ledger = { markets: {} }
   lastFaucet = 0
+  private warned = new Map<string, number>()
+  warnOnce(k: string, msg: string) { if (Date.now() - (this.warned.get(k) || 0) > 30 * 60_000) { this.warned.set(k, Date.now()); log(msg) } }
   private missedWindow = new Set<string>()
   /** Markets whose liquidity is already back (or that had nothing to claim), per process. */
   done = new Set<string>()
@@ -71,8 +86,11 @@ export class Keeper {
   rsAt = 0
 
   constructor(public kp: Keypair, private store?: LedgerStore) {
-    this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, MUSDC_MINT)
+    this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, USDC_MINT)
     this.ledger = store?.load() || { markets: {} }
+    for (const [id, e] of Object.entries(this.ledger.markets)) {
+      if (e.missed && !e.resolve) this.missedWindow.add(id)
+    }
   }
   save() {
     this.store?.save(this.ledger)
@@ -106,17 +124,30 @@ export class Keeper {
     const sol = (await this.conn.getBalance(this.me)) / LAMPORTS_PER_SOL
     let usdc = 0
     try {
-      usdc = Number((await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(MUSDC_MINT, this.me))).value.uiAmount)
+      usdc = Number((await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(USDC_MINT, this.me))).value.uiAmount)
     } catch { /* no account yet */ }
-    return { sol, usdc }
+    let wsol = 0
+    try {
+      wsol = Number((await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(WSOL_MINT, this.me))).value.uiAmount)
+    } catch { /* no account yet */ }
+    return { sol, usdc, wsol }
   }
 
-  async topUpUsdc(need: number) {
-    const { usdc } = await this.balances()
-    if (usdc >= need || Date.now() - this.lastFaucet < 61 * 60_000) return
-    this.lastFaucet = Date.now()
-    const res = await fetch(FAUCET_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: this.me.toBase58() }) })
-    log('faucet', res.status, JSON.stringify(await res.json().catch(() => null)))
+  /** The house vault can fund a new market in this token without dipping into the SOL kept for rent and fees. */
+  async canFund(c: Collateral, amount: number) {
+    const b = await this.balances()
+    if (c.key === 'usdc') return b.usdc >= amount
+    return b.wsol + Math.max(0, b.sol - SOL_FEE_RESERVE) >= amount
+  }
+
+  /** SOL markets take wrapped SOL: wrap just the shortfall into the builder's wSOL account. */
+  async wrapSol(amount: number) {
+    const { wsol } = await this.balances()
+    const need = Math.ceil((amount - wsol) * 1e9)
+    if (need <= 0) return
+    const ata = getAssociatedTokenAddressSync(WSOL_MINT, this.me)
+    const sig = await this.send([createAssociatedTokenAccountIdempotentInstruction(this.me, ata, this.me, WSOL_MINT), SystemProgram.transfer({ fromPubkey: this.me, toPubkey: ata, lamports: need }), createSyncNativeInstruction(ata)])
+    log(`wrapped ${need / 1e9} SOL for SOL-market liquidity sig=${sig}`)
   }
 
   async send(ixs: TransactionInstruction[]) {
@@ -124,10 +155,11 @@ export class Keeper {
   }
 
   /** Create the market for window [start, start + h) with strike = the current Pyth print. */
-  async createMarket(a: Asset, h: Horizon, endTs: number, print: PythPrint, viaResolver = false) {
+  async createMarket(a: Asset, h: Horizon, endTs: number, print: PythPrint, c: Collateral, viaResolver = false) {
     const strike = toFixedDp(print.price, print.exponent, a.dp)
     const name = marketName(a, strike, endTs, h)
-    const marketId = marketIdFor(a, h, endTs)
+    const marketId = marketIdFor(a, h, endTs, c)
+    const liq = c.liq[h.label]
     const market = this.client.marketPda(marketId)
     const record: OpenRecord = {
       p: 'porps', v: 1, t: 'open', a: a.symbol, m: market.toBase58(), h: h.label,
@@ -135,7 +167,8 @@ export class Keeper {
       px: print.price.toString(), ex: print.exponent, pt: print.publishTime, c: print.conf.toString(), k: formatFixed(strike, a.dp), end: endTs,
     }
     if (viaResolver) record.r = R.RESOLVER_PROGRAM_ID.toBase58()
-    const deposit = await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(h.liquidity * 1_000_000) })
+    if (c.key === 'sol') await this.wrapSol(liq)
+    const deposit = await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(Math.round(liq * 10 ** c.decimals)), collateralMint: c.mint })
     const cu = () => ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 })
     let sig: string
     if (viaResolver) {
@@ -147,11 +180,11 @@ export class Keeper {
       log(`resolver create_market ${market.toBase58()} sig=${create}`)
       sig = await this.send([cu(), deposit, memoIx(record, this.me)])
     } else {
-      sig = await this.send([cu(), await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000 }), deposit, memoIx(record, this.me)])
+      sig = await this.send([cu(), await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000, collateralMint: c.mint }), deposit, memoIx(record, this.me)])
     }
     this.ledger.markets[market.toBase58()] = { horizon: h.label, end: endTs, strike: record.k, open: sig }
     this.save()
-    log(`created ${a.symbol} ${h.label} ${name}${viaResolver ? ' via porps_resolver' : ''} market=${market.toBase58()} sig=${sig}`)
+    log(`created ${a.symbol} ${h.label} ${c.sym} (house liquidity ${liq} ${c.sym}) ${name}${viaResolver ? ' via porps_resolver' : ''} market=${market.toBase58()} sig=${sig}`)
     return { market, sig }
   }
 
@@ -200,7 +233,7 @@ export class Keeper {
   async resolveViaResolver(pda: PublicKey, m: MarketAccount, print: PythPrint) {
     const parsed = parseName(nameOf(m))
     if (!parsed) return
-    // Already marked missed (and LP withdrawn). The Vercel function never loads Hermes.
+    // Already marked missed (and LP withdrawn). Do not touch it again this process or after a ledger reload.
     if (this.missedWindow.has(pda.toBase58())) return
     const rs = await this.resolver()
     const pm = await this.conn.getAccountInfo(R.porpsMarketPda(pda), 'confirmed')
@@ -214,9 +247,12 @@ export class Keeper {
     if (why === 'PriceBeforeExpiry') return
     if (why) {
       const id = pda.toBase58()
+      if (why === 'PriceOutsideSettleWindow') {
+        this.markMissed(id, parsed.horizon, m.endTs.toNumber(), parsed.strike)
+        return
+      }
       if (!this.missedWindow.has(id)) {
         log(`resolver: cannot settle ${id} yet (${why}); needs a print inside its settle window`)
-        if (why === 'PriceOutsideSettleWindow') this.missedWindow.add(id)
       }
       return
     }
@@ -244,6 +280,71 @@ export class Keeper {
     log(`resolved via porps_resolver ${nameOf(m)} settle=${record.s} -> ${record.w.toUpperCase()} audit=${record.audit} sig=${sig}`)
   }
 
+
+  /** Remember a missed window once (ledger + memory) so later ticks and restarts do not retry it. */
+  markMissed(id: string, horizon: string, end: number, strike: string) {
+    if (this.missedWindow.has(id)) return
+    this.missedWindow.add(id)
+    const e = (this.ledger.markets[id] ||= { horizon, end, strike })
+    e.missed = true
+    this.save()
+    const canHermes = !!(process.env.PYTH_API_KEY && process.env.PYTH_HERMES_URL)
+    if (!canHermes) {
+      log(`resolver: missed settle window for ${id}; Hermes skipped (no PYTH_API_KEY)`)
+      return
+    }
+    log(`resolver: missed settle window for ${id}; scheduling Hermes in the background`)
+    // Fire-and-forget. Never awaited by tick, so creation and push-feed settlement stay unblocked.
+    const rec = this.ledger.markets[id]
+    void this.runHermes(new PublicKey(id), rec.end, rec.strike, rec.horizon).catch((err) => log('Hermes fallback failed', id, short(err)))
+  }
+
+  /** One-shot Hermes settle with a hard timeout. Only called when PYTH_API_KEY is set. */
+  async runHermes(pda: PublicKey, endTs: number, strike: string, horizon: string) {
+    const id = pda.toBase58()
+    const ms = Number(process.env.HERMES_TIMEOUT_MS || 8_000)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const r = await Promise.race([
+        this.resolveViaHermes(pda, endTs),
+        new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error(`Hermes timed out after ${ms}ms`)), ms) }),
+      ])
+      const e = (this.ledger.markets[id] ||= { horizon, end: endTs, strike })
+      e.resolve = r.signature
+      e.winner = r.audit.outcome === 'up' ? 'yes' : 'no'
+      e.missed = true
+      this.save()
+      log(`resolved via Hermes ${id} source=${r.priceSource} settle=${r.audit.outcome} sig=${r.signature}`)
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
+
+  async resolveViaHermes(pda: PublicKey, endTs: number) {
+    // Box keeper only: the serverless copy has no resolver client, so this import fails there and the window stays missed.
+    const path = '../../resolver/client'
+    const { resolveWithHermes, fetchPorpsMarket } = (await import(path)) as HermesClient
+    const m = await fetchPorpsMarket(this.conn, pda)
+    if (!m) throw new Error(`not a porps market: ${pda.toBase58()}`)
+    return resolveWithHermes(this.conn, this.kp, pda, endTs, m.feedId)
+  }
+
+  private async withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T | undefined> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        p,
+        new Promise<T>((_, rej) => { timer = setTimeout(() => rej(new Error(`${label} timed out`)), ms) }),
+      ])
+    } catch (err) {
+      log(label, short(err))
+      return undefined
+    } finally {
+      if (timer) clearTimeout(timer)
+    }
+  }
+
+
   /** After resolution: claim LP residuals if we still hold LP shares, then redeem any winning tokens. */
   async recover(pda: PublicKey, m: MarketAccount) {
     const key = pda.toBase58()
@@ -261,14 +362,7 @@ export class Keeper {
     if (sigs.length) log(`recovered liquidity from ${key} sigs=${sigs.join(',')}`)
   }
 
-  async tick() {
-    const started = Date.now()
-    const t = now()
-    const rs = await this.resolver()
-    const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
-    const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
-
-    // 1. Open windows first so a slow settle/recover cannot starve creation. No Hermes on this function.
+  async openWindows(porps: { pda: PublicKey; m: MarketAccount; p: ReturnType<typeof parseName> }[], prints: Map<string, PythPrint>, rs: ResolverStatus, t: number) {
     let { sol } = await this.balances()
     for (const h of HORIZONS) {
       if (h.secs < 3600 && sol < ENABLE_15M_MIN_SOL) continue
@@ -278,16 +372,33 @@ export class Keeper {
       for (const a of ASSETS) {
         const print = prints.get(a.symbol)
         if (!print || t - print.publishTime > MAX_OPEN_PRINT_AGE_SECS) { log(`${a.symbol} print is stale, not opening ${h.label}`); continue }
-        const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol)
-        if (exists) continue
-        if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label}`); continue }
-        await this.topUpUsdc(h.liquidity + 10)
-        await this.createMarket(a, h, end, print, useResolverFor(rs, a.symbol, t - print.publishTime)).catch((err) => log('create failed', a.symbol, h.label, short(err)))
-        sol -= 0.03
+        for (const c of COLLATERALS) {
+          const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol && m.collateralMint.equals(c.mint))
+          if (exists) continue
+          if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label} ${c.sym}`); continue }
+          const liq = c.liq[h.label]
+          if (!(await this.canFund(c, liq))) { this.warnOnce(`fund-${c.key}-${h.label}`, `house vault cannot fund ${liq} ${c.sym} for ${h.label} ${c.sym} markets; skipping until topped up`); continue }
+          // porps_resolver's config is pinned to the retired mUSDC mint, so USDC/SOL markets use the direct path
+          // (the keeper resolves from the Pyth print and writes an audit memo).
+          await this.createMarket(a, h, end, print, c, false).catch((err) => log('create failed', a.symbol, h.label, c.sym, short(err)))
+          sol -= c.key === 'sol' ? 0.03 + liq : 0.03
+        }
       }
     }
+  }
 
-    // 2. settle expired markets on the first print at or after close (or the latest one after the grace window)
+  async tick() {
+    const started = Date.now()
+    const t = now()
+    const rs = await this.resolver()
+    const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
+    const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
+
+    // 1. Open windows first so a slow settle/recover, or a Hermes import, can never starve creation.
+    await this.openWindows(porps, prints, rs, t)
+
+    // 2. Settle expired markets on the first print at or after close (or the latest one after the grace window).
+    //    Missed-window Hermes is background-only and never awaited here.
     for (const { pda, m, p, viaResolver } of porps) {
       const end = m.endTs.toNumber()
       if (m.resolved || end > t) continue
@@ -295,13 +406,9 @@ export class Keeper {
       if (!print) continue
       if (viaResolver) {
         if (this.missedWindow.has(pda.toBase58())) continue
-        // Push-feed window is closed. The Vercel function never loads Hermes; mark once and skip RPCs.
+        // Push-feed window is closed; mark once and skip RPCs. Hermes (if PYTH_API_KEY is set) runs in the background.
         if (t - end > RESOLVE_GRACE_SECS) {
-          const id = pda.toBase58()
-          if (!this.missedWindow.has(id)) {
-            this.missedWindow.add(id)
-            log(`resolver: missed settle window for ${id}; no Hermes on the Vercel keeper`)
-          }
+          this.markMissed(pda.toBase58(), p!.horizon, end, p!.strike)
           continue
         }
         await this.resolveViaResolver(pda, m, print).catch((err) => log('resolver resolve failed', pda.toBase58(), short(err)))
@@ -310,10 +417,10 @@ export class Keeper {
       if (print.publishTime >= end) await this.resolve(pda, m, print, false).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
       else if (t - end > RESOLVE_GRACE_SECS) await this.resolve(pda, m, print, true).catch((err) => log('resolve failed', pda.toBase58(), short(err)))
     }
-    // 3. recover liquidity from markets resolved in the last 3 hours
+    // 3. Recover liquidity from markets resolved in the last 3 hours (per-market cap so one RPC hang cannot stall the next tick).
     for (const { pda, m } of porps) {
       if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
-      await this.recover(pda, m).catch((err) => log('recover failed', pda.toBase58(), short(err)))
+      await this.withTimeout(this.recover(pda, m), 8_000, `recover ${pda.toBase58()}`)
     }
     log(`tick ${Date.now() - started}ms`)
   }

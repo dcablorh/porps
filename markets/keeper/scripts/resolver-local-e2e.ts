@@ -72,7 +72,7 @@ async function main() {
 
     // the keeper, unchanged (env set before import)
     const { Keeper } = await import('../src/keeper')
-    const { ALL_ASSETS } = await import('../src/config')
+    const { ALL_ASSETS, ALL_COLLATERALS, MUSDC_MINT } = await import('../src/config')
     const { readPrints } = await import('../src/pyth')
     const { useResolverFor, RESOLVER_AUTHORITY } = await import('../src/resolver')
     const k = new Keeper(admin)
@@ -83,7 +83,7 @@ async function main() {
     const pA = (await readPrints(k.conn, [SOL])).get('SOL')!
     const via = useResolverFor(rs, 'SOL', now() - pA.publishTime)
     out.useResolverFor = via
-    const { market, sig: createSig } = await k.createMarket(SOL, { label: '15m', secs: 900, liquidity: 100 }, END, pA, via)
+    const { market, sig: createSig } = await k.createMarket(SOL, { label: '15m', secs: 900 }, END, pA, { ...ALL_COLLATERALS[0], mint: MUSDC_MINT }, via)
     const pm = (await k.client.fetchMarket(market)) as unknown as { authority: PublicKey }
     out.create = { market: market.toBase58(), depositMemoSig: createSig, authority: pm.authority.toBase58(), authorityIsResolverPda: pm.authority.equals(RESOLVER_AUTHORITY) }
     const pmk = L.decodePorpsMarket((await conn.getAccountInfo(L.porpsMarketPda(market)))!.data)

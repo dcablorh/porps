@@ -88,13 +88,13 @@ export function LiveCard({ x, m, i }: { x: PorpsMarket; m: boolean; i: number })
       <RoundChart asset={x.asset} from={x.startTs} to={x.endTs} strike={x.strike} print={print} height={m ? 124 : 168} id={`lc${i}`} padTop={8} labelSide="left" />
       <OddsRow up={s.price} big={!m} />
       <div className="row between">
-        <Stat icon="bars" label="Volume" value={num(st?.volume ?? 0, 2)} unit="mUSDC" />
+        <Stat icon="bars" label="Volume" value={num(st?.volume ?? 0, 2)} unit={x.coll.sym} />
         <Stat icon="users" label="Traders" value={String(st?.users ?? 0)} />
-        <Stat icon="pool" label="Liquidity" value={num(poolValue(x, now), 0)} unit="mUSDC" />
+        <Stat icon="pool" label="Liquidity" value={num(poolValue(x, now), 0)} unit={x.coll.sym} />
       </div>
       <div className="row gap10">
-        <div className={`key up f1 ${halted ? 'off' : ''}`} style={{ height: 52 }} onClick={(e) => { e.stopPropagation(); if (!halted) open('up') }}><span className="row gap8"><Ico n="up" s={14} /> Up</span><span className="px num">{s.price.toFixed(2)}{m ? null : <small>mUSDC</small>}</span></div>
-        <div className={`key down f1 ${halted ? 'off' : ''}`} style={{ height: 52 }} onClick={(e) => { e.stopPropagation(); if (!halted) open('down') }}><span className="row gap8"><Ico n="down" s={14} /> Down</span><span className="px num">{(1 - s.price).toFixed(2)}{m ? null : <small>mUSDC</small>}</span></div>
+        <div className={`key up f1 ${halted ? 'off' : ''}`} style={{ height: 52 }} onClick={(e) => { e.stopPropagation(); if (!halted) open('up') }}><span className="row gap8"><Ico n="up" s={14} /> Up</span><span className="px num">{s.price.toFixed(2)}{m ? null : <small>{x.coll.sym}</small>}</span></div>
+        <div className={`key down f1 ${halted ? 'off' : ''}`} style={{ height: 52 }} onClick={(e) => { e.stopPropagation(); if (!halted) open('down') }}><span className="row gap8"><Ico n="down" s={14} /> Down</span><span className="px num">{(1 - s.price).toFixed(2)}{m ? null : <small>{x.coll.sym}</small>}</span></div>
       </div>
     </div>
   )
@@ -139,7 +139,7 @@ export function ResolvedRow({ x, m }: { x: PorpsMarket; m: boolean }) {
       <span className={`avatar ${up ? 'up' : 'down'}`} style={{ width: m ? 38 : 40, height: m ? 38 : 40 }}><Ico n={up ? 'up' : 'down'} s={14} c="#312f27" /></span>
       <div className="f1 col gap4">
         <span className="row gap8"><AssetIcon a={x.asset} size={18} /><span className="mono num" style={{ fontSize: m ? 14 : 15 }}>{x.asset.symbol} · {x.horizon === '1h' ? '1H' : '15M'} · {windowText(x, false)}</span>{m ? null : <span className="footnote num" style={{ fontSize: 12 }}>{roundId(x)}</span>}</span>
-        <span className="footnote num">{r?.s ? `$${num(x.strike, 2)} to $${num(Number(r.s), 2)}` : `Strike $${num(x.strike, 2)}`}{!m ? ` · ${num(vol ?? 0, 2)} mUSDC` : ''}</span>
+        <span className="footnote num">{r?.s ? `$${num(x.strike, 2)} to $${num(Number(r.s), 2)}` : `Strike $${num(x.strike, 2)}`}{!m ? ` · ${num(vol ?? 0, 2)} ${x.coll.sym}` : ''}</span>
       </div>
       <span className={`pill ${up ? 'win' : 'lose'}`}><Ico n={up ? 'up' : 'down'} s={9} /> {up ? 'Up' : 'Down'}</span>
     </div>
@@ -147,7 +147,7 @@ export function ResolvedRow({ x, m }: { x: PorpsMarket; m: boolean }) {
 }
 
 export function Markets({ m }: { m: boolean }) {
-  const { markets, now, prints } = useAppState()
+  const { markets, now, prints, coll, setColl, c } = useAppState()
   const [asset, setAsset] = useAssetFilter()
   const [hz, setHz] = useState<'all' | '15m' | '1h'>('all')
   const pick = (x: PorpsMarket) => (asset === 'all' || x.asset.symbol === asset) && (hz === 'all' || x.horizon === hz)
@@ -163,9 +163,14 @@ export function Markets({ m }: { m: boolean }) {
       <Html h={K.synth('100%', m ? 140 : 200, { id: 'hg', opacity: 0.2 })} />
       <div className={m ? 'col gap12' : 'row between'} style={{ position: 'relative', alignItems: m ? 'stretch' : 'flex-end', gap: m ? 12 : 28, width: '100%' }}>
         <div className="col gap16 f1">
-          <span className="chip yellow">Mock USDC · Solana devnet</span>
+          <span className="chip yellow">Devnet USDC & SOL · Solana devnet</span>
           <div className="disp" style={{ fontSize: m ? 40 : 64, lineHeight: 0.95 }}>Crypto up<br /><span className="green glow-g">or down.</span></div>
           <div className="dim" style={{ maxWidth: 540, fontSize: m ? 15 : 18, lineHeight: m ? '22px' : '27px' }}>Rolling 1 hour rounds on {ASSETS.map((a) => a.symbol).join(', ')}, with 15 minute rounds when the keeper is topped up. Pick <Ico n="up" s={13} c="#312f27" /> Up or <Ico n="down" s={13} c="#f34646" /> Down, and a live Pyth price settles it.</div>
+          <div className="row gap8" role="radiogroup" aria-label="Trade with">
+            {(['usdc', 'sol'] as const).map((k) => (
+              <span key={k} role="radio" aria-checked={coll === k} className={`chip ${coll === k ? 'yellow' : 'panel2'}`} style={{ cursor: 'pointer' }} onClick={() => setColl(k)}>Trade with {k === 'usdc' ? 'USDC' : 'SOL'}</span>
+            ))}
+          </div>
           <AssetTabs on={asset} setOn={setAsset} counts={counts} />
         </div>
         <div className="pricecard" style={m ? { width: '100%' } : undefined}>
@@ -183,9 +188,9 @@ export function Markets({ m }: { m: boolean }) {
       <div className="toolbar">
         <div className={m ? 'col gap10' : 'row gap16'} style={m ? undefined : { alignItems: 'center' }}>
           <div className="seg">{(['all', '15m', '1h'] as const).map((k) => <span key={k} className={hz === k ? 'on' : ''} onClick={() => setHz(k)}>{k === 'all' ? 'All' : k.toUpperCase()}</span>)}</div>
-          {m ? null : <span className="footnote">A winning share pays 1.00 mUSDC. Prices move with the pm-AMM.</span>}
+          {m ? null : <span className="footnote">A winning share pays 1.00 {c.sym}. Prices move with the pm-AMM.</span>}
         </div>
-        {m ? <span className="footnote">Prices in mUSDC</span> : <span className="chip panel2" style={{ color: 'var(--color-lcd-green)' }}><Ico n="wallet" s={14} /> Burner wallet ready · no install</span>}
+        {m ? <span className="footnote">Prices in {c.sym}</span> : <span className="chip panel2" style={{ color: 'var(--color-lcd-green)' }}><Ico n="wallet" s={14} /> Burner wallet ready · no install</span>}
       </div>
       <div className="sec" style={{ marginTop: m ? 4 : 24 }}>
         <div className="sec-h"><div><div className="kicker">Trading now</div><h2 className="disp">Live rounds</h2></div><span className="footnote">{m ? 'Win share pays 1.00' : 'Trading closes 1 minute before the clock hits 0:00'}</span></div>

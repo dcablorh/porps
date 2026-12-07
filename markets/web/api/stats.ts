@@ -11,7 +11,8 @@ import { getAssociatedTokenAddressSync } from '@solana/spl-token'
 
 const RPC = process.env.RPC_URL || 'https://api.devnet.solana.com'
 const PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
-const MUSDC = '3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ'
+// Stats count the USDC markets (SOL-collateral volume is not included yet).
+const MUSDC = process.env.PORPS_USDC_MINT || '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU'
 const BUILDER = process.env.PORPS_BUILDER || 'AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre'
 const DAO = '4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph'
 const RESOLVER_ID = new PublicKey(process.env.PORPS_RESOLVER_PROGRAM_ID || '7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s')

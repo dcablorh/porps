@@ -2,8 +2,6 @@ import { PublicKey } from '@solana/web3.js'
 
 export { RPC_URL } from './rpc'
 export const PM_AMM_PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
-export const MUSDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
-export const FAUCET_URL = 'https://pm-amm-devnet.vercel.app/api/faucet'
 /** The Porps keeper wallet: it creates and resolves every Porps market. */
 export const BUILDER = new PublicKey((import.meta.env.VITE_BUILDER as string | undefined) || 'AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre')
 export const PYTH_SOL_USD = new PublicKey('7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE')

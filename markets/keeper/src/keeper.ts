@@ -1,17 +1,23 @@
 import { ComputeBudgetProgram, Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, TransactionInstruction } from '@solana/web3.js'
 import { AnchorProvider, BN, Wallet } from '@anchor-lang/core'
-import { getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { createAssociatedTokenAccountIdempotentInstruction, createSyncNativeInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { SystemProgram } from '@solana/web3.js'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
-  ALL_ASSETS, ASSETS, ENABLE_15M_MIN_SOL, FAUCET_DRIP_WALLET, FAUCET_REFILL_BUILDER_BELOW, FAUCET_URL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
-  MIN_SOL_TO_CREATE, MUSDC_MINT, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL,
-  type Asset, type Horizon,
+  ALL_ASSETS, ASSETS, COLLATERALS, ENABLE_15M_MIN_SOL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
+  MIN_SOL_TO_CREATE, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL, SOL_FEE_RESERVE, USDC_MINT, WSOL_MINT,
+  type Asset, type Collateral, type Horizon,
 } from './config'
 import { formatFixed, readPrints, toFixedDp, type PythPrint } from './pyth'
 import { memoIx, type OpenRecord, type ResolveRecord } from './audit'
 import { R, RESOLVER_AUTHORITY, resolverStatus, useResolverFor, type ResolverStatus } from './resolver'
 
 const MARKET_SIZE = 443
+/** Shape of markets/resolver/client used for missed-window Hermes settles (loaded at runtime, box keeper only). */
+interface HermesClient {
+  fetchPorpsMarket(conn: Connection, pda: PublicKey): Promise<{ feedId: string } | null>
+  resolveWithHermes(conn: Connection, kp: Keypair, pda: PublicKey, endTs: number, feedId: string): Promise<{ signature: string; priceSource: string; audit: { outcome: 'up' | 'down' } }>
+}
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const now = () => Math.floor(Date.now() / 1000)
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -21,9 +27,9 @@ export const log = (...a: unknown[]) => console.log(new Date().toISOString(), ..
  * Deterministic market id per (horizon, window end): the box keeper and the serverless keeper can
  * both try to open a window, and only the first create lands (the PDA already exists for the second).
  */
-export function marketIdFor(a: Asset, h: Horizon, endTs: number) {
+export function marketIdFor(a: Asset, h: Horizon, endTs: number, c: Collateral) {
   const ai = ALL_ASSETS.findIndex((x) => x.symbol === a.symbol)
-  return 1_000_000_000_000 + Math.floor(endTs / 60) * 100 + ai * 10 + (h.label === '1h' ? 2 : 1)
+  return c.idBase + Math.floor(endTs / 60) * 100 + ai * 10 + (h.label === '1h' ? 2 : 1)
 }
 
 /** Market name, at most 64 bytes: "SOL ≥ $142.3150 · Dec 05 09:15 UTC · 15m". */
@@ -69,6 +75,8 @@ export class Keeper {
   client: PmAmmClient
   ledger: Ledger = { markets: {} }
   lastFaucet = 0
+  private warned = new Map<string, number>()
+  warnOnce(k: string, msg: string) { if (Date.now() - (this.warned.get(k) || 0) > 30 * 60_000) { this.warned.set(k, Date.now()); log(msg) } }
   private missedWindow = new Set<string>()
   /** Markets whose liquidity is already back (or that had nothing to claim), per process. */
   done = new Set<string>()
@@ -77,7 +85,7 @@ export class Keeper {
   rsAt = 0
 
   constructor(public kp: Keypair, private store?: LedgerStore) {
-    this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, MUSDC_MINT)
+    this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, USDC_MINT)
     this.ledger = store?.load() || { markets: {} }
     for (const [id, e] of Object.entries(this.ledger.markets)) {
       if (e.missed && !e.resolve) this.missedWindow.add(id)
@@ -115,77 +123,30 @@ export class Keeper {
     const sol = (await this.conn.getBalance(this.me)) / LAMPORTS_PER_SOL
     let usdc = 0
     try {
-      usdc = Number((await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(MUSDC_MINT, this.me))).value.uiAmount)
+      usdc = Number((await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(USDC_MINT, this.me))).value.uiAmount)
     } catch { /* no account yet */ }
-    return { sol, usdc }
+    let wsol = 0
+    try {
+      wsol = Number((await this.conn.getTokenAccountBalance(getAssociatedTokenAddressSync(WSOL_MINT, this.me))).value.uiAmount)
+    } catch { /* no account yet */ }
+    return { sol, usdc, wsol }
   }
 
-  /** Hours/minutes in a 429 body are floored, so "5 h" means the cap lifts sometime in the next 5–6 hours. */
-  private faucetRetryMs(status: number, body: { error?: string }) {
-    if (status !== 429) return null
-    const m = /try again in (\d+)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i.exec(body.error || '')
-    if (!m) return 15 * 60_000
-    const n = Number(m[1])
-    const hour = /^h/i.test(m[2])
-    return (hour ? n * 3600 + 60 : n * 60 + 30) * 1000
+  /** The house vault can fund a new market in this token without dipping into the SOL kept for rent and fees. */
+  async canFund(c: Collateral, amount: number) {
+    const b = await this.balances()
+    if (c.key === 'usdc') return b.usdc >= amount
+    return b.wsol + Math.max(0, b.sol - SOL_FEE_RESERVE) >= amount
   }
 
-  private alreadyClaimed(wallet: string, windowMs = 20 * 3600_000) {
-    const at = this.ledger.faucet?.last?.[wallet]?.at || 0
-    return at > 0 && Date.now() - at < windowMs
-  }
-
-  /**
-   * Claim the shared pm-AMM faucet into an existing wallet (builder or drip). One claim per wallet
-   * per cap window. On a 429 (daily cap or per-wallet cooldown) we back off until the stated time.
-   * Never creates a new wallet.
-   */
-  async claimFaucet(label: string, wallet: PublicKey): Promise<'ok' | 'capped' | 'skip' | 'error'> {
-    const id = wallet.toBase58()
-    const capUntil = this.ledger.faucet?.capUntil || 0
-    if (Date.now() < capUntil) return 'capped'
-    if (this.alreadyClaimed(id)) return 'skip'
-    const res = await fetch(FAUCET_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: id, role: 'player' }) })
-    const body = await res.json().catch(() => ({})) as { signature?: string; error?: string; amount?: number }
-    if (res.ok && body.signature) {
-      this.lastFaucet = Date.now()
-      this.ledger.faucet = this.ledger.faucet || {}
-      this.ledger.faucet.last = { ...(this.ledger.faucet.last || {}), [id]: { at: Date.now(), sig: body.signature } }
-      this.save()
-      log('faucet claimed', label, id, body.signature, body.amount != null ? `${body.amount} mUSDC` : '')
-      await this.conn.confirmTransaction(body.signature, 'confirmed').catch(() => {})
-      return 'ok'
-    }
-    const wait = this.faucetRetryMs(res.status, body)
-    if (wait != null) {
-      this.ledger.faucet = this.ledger.faucet || {}
-      this.ledger.faucet.capUntil = Date.now() + wait
-      this.save()
-      log('faucet capped', label, body.error || res.status, `next try after ${new Date(this.ledger.faucet.capUntil).toISOString()} (Africa/Accra UTC+0)`)
-      return 'capped'
-    }
-    log('faucet', label, res.status, JSON.stringify(body).slice(0, 200))
-    return 'error'
-  }
-
-  /** Once per cap window: refill the drip wallet; also the builder if it is below the threshold. */
-  async refillFromFaucet() {
-    const capUntil = this.ledger.faucet?.capUntil || 0
-    if (Date.now() < capUntil) return
-    const jobs: { label: string; wallet: PublicKey }[] = []
-    if (FAUCET_DRIP_WALLET) jobs.push({ label: 'drip', wallet: FAUCET_DRIP_WALLET })
-    const { usdc } = await this.balances()
-    if (usdc < FAUCET_REFILL_BUILDER_BELOW) jobs.push({ label: 'builder', wallet: this.me })
-    for (const job of jobs) {
-      const r = await this.claimFaucet(job.label, job.wallet)
-      if (r === 'capped') return
-    }
-  }
-
-  async topUpUsdc(need: number) {
-    const { usdc } = await this.balances()
-    if (usdc >= need) return
-    await this.claimFaucet('builder', this.me)
+  /** SOL markets take wrapped SOL: wrap just the shortfall into the builder's wSOL account. */
+  async wrapSol(amount: number) {
+    const { wsol } = await this.balances()
+    const need = Math.ceil((amount - wsol) * 1e9)
+    if (need <= 0) return
+    const ata = getAssociatedTokenAddressSync(WSOL_MINT, this.me)
+    const sig = await this.send([createAssociatedTokenAccountIdempotentInstruction(this.me, ata, this.me, WSOL_MINT), SystemProgram.transfer({ fromPubkey: this.me, toPubkey: ata, lamports: need }), createSyncNativeInstruction(ata)])
+    log(`wrapped ${need / 1e9} SOL for SOL-market liquidity sig=${sig}`)
   }
 
   async send(ixs: TransactionInstruction[]) {
@@ -193,10 +154,11 @@ export class Keeper {
   }
 
   /** Create the market for window [start, start + h) with strike = the current Pyth print. */
-  async createMarket(a: Asset, h: Horizon, endTs: number, print: PythPrint, viaResolver = false) {
+  async createMarket(a: Asset, h: Horizon, endTs: number, print: PythPrint, c: Collateral, viaResolver = false) {
     const strike = toFixedDp(print.price, print.exponent, a.dp)
     const name = marketName(a, strike, endTs, h)
-    const marketId = marketIdFor(a, h, endTs)
+    const marketId = marketIdFor(a, h, endTs, c)
+    const liq = c.liq[h.label]
     const market = this.client.marketPda(marketId)
     const record: OpenRecord = {
       p: 'porps', v: 1, t: 'open', a: a.symbol, m: market.toBase58(), h: h.label,
@@ -204,7 +166,8 @@ export class Keeper {
       px: print.price.toString(), ex: print.exponent, pt: print.publishTime, c: print.conf.toString(), k: formatFixed(strike, a.dp), end: endTs,
     }
     if (viaResolver) record.r = R.RESOLVER_PROGRAM_ID.toBase58()
-    const deposit = await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(h.liquidity * 1_000_000) })
+    if (c.key === 'sol') await this.wrapSol(liq)
+    const deposit = await this.client.ix.depositLiquidity({ signer: this.me, market, amount: new BN(Math.round(liq * 10 ** c.decimals)), collateralMint: c.mint })
     const cu = () => ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 })
     let sig: string
     if (viaResolver) {
@@ -216,11 +179,11 @@ export class Keeper {
       log(`resolver create_market ${market.toBase58()} sig=${create}`)
       sig = await this.send([cu(), deposit, memoIx(record, this.me)])
     } else {
-      sig = await this.send([cu(), await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000 }), deposit, memoIx(record, this.me)])
+      sig = await this.send([cu(), await this.client.ix.initializeMarket({ authority: this.me, marketId, endTs, name, initialPriceBps: 5000, collateralMint: c.mint }), deposit, memoIx(record, this.me)])
     }
     this.ledger.markets[market.toBase58()] = { horizon: h.label, end: endTs, strike: record.k, open: sig }
     this.save()
-    log(`created ${a.symbol} ${h.label} ${name}${viaResolver ? ' via porps_resolver' : ''} market=${market.toBase58()} sig=${sig}`)
+    log(`created ${a.symbol} ${h.label} ${c.sym} (house liquidity ${liq} ${c.sym}) ${name}${viaResolver ? ' via porps_resolver' : ''} market=${market.toBase58()} sig=${sig}`)
     return { market, sig }
   }
 
@@ -357,7 +320,9 @@ export class Keeper {
   }
 
   async resolveViaHermes(pda: PublicKey, endTs: number) {
-    const { resolveWithHermes, fetchPorpsMarket } = await import('../../resolver/client')
+    // Box keeper only: the serverless copy has no resolver client, so this import fails there and the window stays missed.
+    const path = '../../resolver/client'
+    const { resolveWithHermes, fetchPorpsMarket } = (await import(path)) as HermesClient
     const m = await fetchPorpsMarket(this.conn, pda)
     if (!m) throw new Error(`not a porps market: ${pda.toBase58()}`)
     return resolveWithHermes(this.conn, this.kp, pda, endTs, m.feedId)
@@ -406,12 +371,17 @@ export class Keeper {
       for (const a of ASSETS) {
         const print = prints.get(a.symbol)
         if (!print || t - print.publishTime > MAX_OPEN_PRINT_AGE_SECS) { log(`${a.symbol} print is stale, not opening ${h.label}`); continue }
-        const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol)
-        if (exists) continue
-        if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label}`); continue }
-        await this.topUpUsdc(h.liquidity + 10)
-        await this.createMarket(a, h, end, print, useResolverFor(rs, a.symbol, t - print.publishTime)).catch((err) => log('create failed', a.symbol, h.label, short(err)))
-        sol -= 0.03
+        for (const c of COLLATERALS) {
+          const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol && m.collateralMint.equals(c.mint))
+          if (exists) continue
+          if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label} ${c.sym}`); continue }
+          const liq = c.liq[h.label]
+          if (!(await this.canFund(c, liq))) { this.warnOnce(`fund-${c.key}-${h.label}`, `house vault cannot fund ${liq} ${c.sym} for ${h.label} ${c.sym} markets; skipping until topped up`); continue }
+          // porps_resolver's config is pinned to the retired mUSDC mint, so USDC/SOL markets use the direct path
+          // (the keeper resolves from the Pyth print and writes an audit memo).
+          await this.createMarket(a, h, end, print, c, false).catch((err) => log('create failed', a.symbol, h.label, c.sym, short(err)))
+          sol -= c.key === 'sol' ? 0.03 + liq : 0.03
+        }
       }
     }
   }
@@ -419,7 +389,6 @@ export class Keeper {
   async tick() {
     const started = Date.now()
     const t = now()
-    await this.withTimeout(this.refillFromFaucet(), 10_000, 'faucet refill').catch((err) => log('faucet refill failed', short(err)))
     const rs = await this.resolver()
     const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
     const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)

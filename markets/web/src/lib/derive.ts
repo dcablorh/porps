@@ -12,10 +12,10 @@ export function liveRounds(markets: PorpsMarket[], now: number) {
   return [...seen.values()]
 }
 
-/** Pool value at the current price, in mUSDC. */
+/** Pool value at the current price, in the market's collateral (USDC or SOL). */
 export function poolValue(m: PorpsMarket, now: number) {
   const s = marketState(m.account, now)
-  return (s.x * s.price + s.y * (1 - s.price)) / 1e6
+  return (s.x * s.price + s.y * (1 - s.price)) / 10 ** m.coll.decimals
 }
 
 export const resolvedRounds = (markets: PorpsMarket[]) => markets.filter((m) => m.account.resolved).sort((a, b) => b.endTs - a.endTs)
