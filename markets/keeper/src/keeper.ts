@@ -3,7 +3,7 @@ import { AnchorProvider, BN, Wallet } from '@anchor-lang/core'
 import { getAssociatedTokenAddressSync } from '@solana/spl-token'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
-  ALL_ASSETS, ASSETS, ENABLE_15M_MIN_SOL, FAUCET_URL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
+  ALL_ASSETS, ASSETS, ENABLE_15M_MIN_SOL, FAUCET_DRIP_WALLET, FAUCET_REFILL_BUILDER_BELOW, FAUCET_URL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
   MIN_SOL_TO_CREATE, MUSDC_MINT, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL,
   type Asset, type Horizon,
 } from './config'
@@ -58,6 +58,8 @@ export interface LedgerEntry {
 export interface Ledger {
   /** market PDA -> tx signatures and facts, kept for reporting (the chain is the source of truth). */
   markets: Record<string, LedgerEntry>
+  /** Shared pm-AMM faucet: last successful claim per wallet and when the daily cap lifts. */
+  faucet?: { capUntil?: number; last?: Record<string, { at: number; sig?: string }> }
 }
 
 export interface LedgerStore { load(): Ledger | null; save(l: Ledger): void }
@@ -118,12 +120,72 @@ export class Keeper {
     return { sol, usdc }
   }
 
+  /** Hours/minutes in a 429 body are floored, so "5 h" means the cap lifts sometime in the next 5–6 hours. */
+  private faucetRetryMs(status: number, body: { error?: string }) {
+    if (status !== 429) return null
+    const m = /try again in (\d+)\s*(hours?|hrs?|h|minutes?|mins?|m)\b/i.exec(body.error || '')
+    if (!m) return 15 * 60_000
+    const n = Number(m[1])
+    const hour = /^h/i.test(m[2])
+    return (hour ? n * 3600 + 60 : n * 60 + 30) * 1000
+  }
+
+  private alreadyClaimed(wallet: string, windowMs = 20 * 3600_000) {
+    const at = this.ledger.faucet?.last?.[wallet]?.at || 0
+    return at > 0 && Date.now() - at < windowMs
+  }
+
+  /**
+   * Claim the shared pm-AMM faucet into an existing wallet (builder or drip). One claim per wallet
+   * per cap window. On a 429 (daily cap or per-wallet cooldown) we back off until the stated time.
+   * Never creates a new wallet.
+   */
+  async claimFaucet(label: string, wallet: PublicKey): Promise<'ok' | 'capped' | 'skip' | 'error'> {
+    const id = wallet.toBase58()
+    const capUntil = this.ledger.faucet?.capUntil || 0
+    if (Date.now() < capUntil) return 'capped'
+    if (this.alreadyClaimed(id)) return 'skip'
+    const res = await fetch(FAUCET_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: id, role: 'player' }) })
+    const body = await res.json().catch(() => ({})) as { signature?: string; error?: string; amount?: number }
+    if (res.ok && body.signature) {
+      this.lastFaucet = Date.now()
+      this.ledger.faucet = this.ledger.faucet || {}
+      this.ledger.faucet.last = { ...(this.ledger.faucet.last || {}), [id]: { at: Date.now(), sig: body.signature } }
+      this.save()
+      log('faucet claimed', label, id, body.signature, body.amount != null ? `${body.amount} mUSDC` : '')
+      await this.conn.confirmTransaction(body.signature, 'confirmed').catch(() => {})
+      return 'ok'
+    }
+    const wait = this.faucetRetryMs(res.status, body)
+    if (wait != null) {
+      this.ledger.faucet = this.ledger.faucet || {}
+      this.ledger.faucet.capUntil = Date.now() + wait
+      this.save()
+      log('faucet capped', label, body.error || res.status, `next try after ${new Date(this.ledger.faucet.capUntil).toISOString()} (Africa/Accra UTC+0)`)
+      return 'capped'
+    }
+    log('faucet', label, res.status, JSON.stringify(body).slice(0, 200))
+    return 'error'
+  }
+
+  /** Once per cap window: refill the drip wallet; also the builder if it is below the threshold. */
+  async refillFromFaucet() {
+    const capUntil = this.ledger.faucet?.capUntil || 0
+    if (Date.now() < capUntil) return
+    const jobs: { label: string; wallet: PublicKey }[] = []
+    if (FAUCET_DRIP_WALLET) jobs.push({ label: 'drip', wallet: FAUCET_DRIP_WALLET })
+    const { usdc } = await this.balances()
+    if (usdc < FAUCET_REFILL_BUILDER_BELOW) jobs.push({ label: 'builder', wallet: this.me })
+    for (const job of jobs) {
+      const r = await this.claimFaucet(job.label, job.wallet)
+      if (r === 'capped') return
+    }
+  }
+
   async topUpUsdc(need: number) {
     const { usdc } = await this.balances()
-    if (usdc >= need || Date.now() - this.lastFaucet < 61 * 60_000) return
-    this.lastFaucet = Date.now()
-    const res = await fetch(FAUCET_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wallet: this.me.toBase58() }) })
-    log('faucet', res.status, JSON.stringify(await res.json().catch(() => null)))
+    if (usdc >= need) return
+    await this.claimFaucet('builder', this.me)
   }
 
   async send(ixs: TransactionInstruction[]) {
@@ -357,6 +419,7 @@ export class Keeper {
   async tick() {
     const started = Date.now()
     const t = now()
+    await this.withTimeout(this.refillFromFaucet(), 10_000, 'faucet refill').catch((err) => log('faucet refill failed', short(err)))
     const rs = await this.resolver()
     const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
     const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)

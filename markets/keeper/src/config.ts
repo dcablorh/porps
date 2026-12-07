@@ -28,6 +28,11 @@ export const PM_AMM_PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3G
 /** Devnet mock USDC (mUSDC), 6 decimals. */
 export const MUSDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
 export const FAUCET_URL = 'https://pm-amm-devnet.vercel.app/api/faucet'
+/** Existing drip wallet the keeper may claim into when the shared faucet cap lifts. Public key only; never a new wallet. */
+const dripWallet = env('PORPS_DRIP_WALLET')
+export const FAUCET_DRIP_WALLET = dripWallet === '' ? null : new PublicKey(dripWallet || '4wKZRwK99NZg9dvVnnVss5S4h6YmyLc3jQDjVELF4B7A')
+/** Claim the builder's faucet allowance only when its mUSDC is below this. */
+export const FAUCET_REFILL_BUILDER_BELOW = Number(env('FAUCET_REFILL_BUILDER_BELOW') || 600)
 
 export interface Asset {
   symbol: string
