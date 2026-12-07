@@ -16,8 +16,10 @@ import { StatsScreen } from './screens/Stats'
 const TABS: [string, string, string][] = [['/markets', 'Markets', 'grid'], ['/positions', 'My positions', 'ticket'], ['/resolved', 'Resolved', 'check'], ['/stats', 'Stats', 'stats']]
 
 const Bal = ({ small }: { small?: boolean }) => {
-  const { balances } = useAppState()
-  return <span className="bal"><Coin size={small ? 24 : 26} label="$" cls="sky" /><span className="num">{balances ? num(balances.usdc, 2) : '…'}</span><small>mUSDC</small></span>
+  const { balances, balErr, loadBalances, coll, setColl, c } = useAppState()
+  const v = balances ? (coll === 'sol' ? balances.sol : balances.usdc) : null
+  // Tap the pill to switch the trading token (USDC <-> SOL); on a read error it retries instead.
+  return <span className="bal" title={`Trading with ${c.sym}. Tap to switch.`} onClick={() => (balErr && !balances ? loadBalances() : setColl(coll === 'sol' ? 'usdc' : 'sol'))} style={{ cursor: 'pointer' }}><Coin size={small ? 24 : 26} label={coll === 'sol' ? '◎' : '$'} cls="sky" /><span className="num">{v != null ? num(v, coll === 'sol' ? 3 : 2) : balErr ? '—' : '…'}</span><small>{balErr && !balances ? 'tap to retry' : c.sym}</small></span>
 }
 
 function Shell() {

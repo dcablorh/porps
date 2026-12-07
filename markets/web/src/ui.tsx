@@ -125,6 +125,6 @@ export function RoundChart({ asset, from, to, strike, print, height, id, kicker,
 
 export const Foot = ({ m }: { m: boolean }) => (
   <div className="foot" style={{ marginTop: m ? 8 : 36 }}>
-    Porps · Solana devnet · mock USDC with no cash value · live data from chain · not financial advice
+    Porps · Solana devnet · devnet USDC and SOL with no cash value · live data from chain · not financial advice
   </div>
 )

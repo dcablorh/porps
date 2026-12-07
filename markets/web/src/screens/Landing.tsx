@@ -8,7 +8,8 @@ import { AssetIcon, clock, Foot, Html, Ico, Lead, num, OddsRow, RoundChart, Sec,
 import { go } from '../router'
 import { PriceTicker } from './Markets'
 
-const STAKE = 25
+import { unit, type Coll } from '../lib/collateral'
+const stakeOf = (c?: Coll) => (c ? c.stakes[2] : 25)
 
 /** The device render with a live Porps round on its screen (590x1246 base art, scaled). */
 function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number }) {
@@ -18,13 +19,13 @@ function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number })
   const print = prints[a.symbol]
   const st = x ? marketState(x.account, now) : null
   let shares = 0
-  try { if (x && x.endTs - now > 60) shares = quoteSwap(x.account, 'usdcToYes', STAKE * 1e6, now).out / 1e6 } catch { /* closed */ }
+  try { if (x && x.endTs - now > 60) shares = quoteSwap(x.account, 'usdcToYes', stakeOf(x.coll) * unit(x.coll), now).out / unit(x.coll) } catch { /* closed */ }
   const lead = x && print ? print.usd >= x.strike : true
   return (
     <div className="device" style={{ width: w, height: h, transform: `rotate(${rot}deg)` }}><div className="dev-in" style={{ transform: `scale(${s})` }}>
       <img src="/device-porps.jpg" width={590} height={1246} alt="" />
       <div className="lcd">
-        <div className="row between" style={{ padding: '2px 4px 0' }}><span className="row gap8 mono dim" style={{ fontSize: 13, letterSpacing: '.08em' }}><span className="dot" />SOLANA DEVNET</span><span className="chip yellow" style={{ fontSize: 11, padding: '3px 10px' }}>mUSDC</span></div>
+        <div className="row between" style={{ padding: '2px 4px 0' }}><span className="row gap8 mono dim" style={{ fontSize: 13, letterSpacing: '.08em' }}><span className="dot" />SOLANA DEVNET</span><span className="chip yellow" style={{ fontSize: 11, padding: '3px 10px' }}>USDC</span></div>
         <div className="row between" style={{ marginTop: 12 }}><span className="disp" style={{ fontSize: 36, lineHeight: 1 }}>UP / DOWN</span>
           <span className="seg" style={{ padding: 3 }}>{['1h', '15m'].map((k) => <span key={k} className={x?.horizon === k ? 'on' : ''} style={{ height: 34, minWidth: 58, padding: '0 12px', fontSize: 12 }}>{k.toUpperCase()}</span>)}</span></div>
         <div style={{ marginTop: 14, position: 'relative' }}>
@@ -32,17 +33,17 @@ function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number })
           <div style={{ position: 'absolute', left: 16, top: 12, zIndex: 2 }}><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.08em' }}>{a.symbol}/USD · PYTH</div><div className="disp num glow-gs" style={{ fontSize: print && print.usd >= 1000 ? 40 : 52, lineHeight: 1.05 }}>{print ? `$${num(print.usd, 2)}` : '…'}</div></div>
           <div style={{ position: 'absolute', right: 14, top: 16, zIndex: 2 }}><span className={`ribbon ${lead ? 'matcha' : 'red'}`} style={{ fontSize: 13, padding: '4px 12px' }}><Ico n={lead ? 'up' : 'down'} s={11} /> {lead ? 'UP LEADS' : 'DOWN LEADS'}</span></div>
         </div>
-        <div className="payout"><div><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.1em' }}>STAKE · {STAKE} mUSDC</div><div className="disp num" style={{ fontSize: 36, lineHeight: 1.1 }}>{st ? st.price.toFixed(2) : '0.50'}<span className="mono dim" style={{ fontSize: 14 }}> / share</span></div></div><div style={{ textAlign: 'right' }}><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.1em' }}>PAYS IF UP</div><div className="disp num green glow-g" style={{ fontSize: 36, lineHeight: 1.1 }}>{shares ? num(shares, 2) : '—'}</div></div></div>
-        <div className="mono dim" style={{ textAlign: 'center', fontSize: 12, letterSpacing: '.08em', marginTop: 12 }}>PYTH PRICE DECIDES · MOCK USDC · DEVNET ONLY</div>
+        <div className="payout"><div><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.1em' }}>STAKE · {stakeOf(x?.coll)} {x?.coll.sym ?? 'USDC'}</div><div className="disp num" style={{ fontSize: 36, lineHeight: 1.1 }}>{st ? st.price.toFixed(2) : '0.50'}<span className="mono dim" style={{ fontSize: 14 }}> / share</span></div></div><div style={{ textAlign: 'right' }}><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.1em' }}>PAYS IF UP</div><div className="disp num green glow-g" style={{ fontSize: 36, lineHeight: 1.1 }}>{shares ? num(shares, 2) : '—'}</div></div></div>
+        <div className="mono dim" style={{ textAlign: 'center', fontSize: 12, letterSpacing: '.08em', marginTop: 12 }}>PYTH PRICE DECIDES · DEVNET USDC OR SOL · DEVNET ONLY</div>
       </div>
-      <div className="lcd2"><div style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600 }}>Press ▲ or ▼ to call {a.symbol} in {x ? tf(x.horizon) : '1H'}.</div><div className="row gap12" style={{ marginTop: 34 }}><span className="chip live">LIVE</span><span className="mono dim" style={{ fontSize: 13, lineHeight: '18px', letterSpacing: '.04em' }}>STAKE {STAKE} mUSDC = {shares ? num(shares, 2) : '—'} SHARES<br />DEVNET · NO CASH VALUE</span></div></div>
+      <div className="lcd2"><div style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600 }}>Press ▲ or ▼ to call {a.symbol} in {x ? tf(x.horizon) : '1H'}.</div><div className="row gap12" style={{ marginTop: 34 }}><span className="chip live">LIVE</span><span className="mono dim" style={{ fontSize: 13, lineHeight: '18px', letterSpacing: '.04em' }}>STAKE {stakeOf(x?.coll)} {x?.coll.sym ?? 'USDC'} = {shares ? num(shares, 2) : '—'} SHARES<br />DEVNET · NO CASH VALUE</span></div></div>
       <div className="redkey" style={{ cursor: 'pointer' }} onClick={() => go(x ? `/trade/${x.pda.toBase58()}?side=up` : '/markets')}>TRADE</div>
     </div></div>
   )
 }
 
 export function Landing({ m }: { m: boolean }) {
-  const { markets, now, prints, stats, pubkey, mode, walletName, balances } = useAppState()
+  const { markets, now, prints, stats, pubkey, mode, walletName, balances, balErr } = useAppState()
   const live = liveRounds(markets || [], now)
   // the device shows a BTC round when one is live (as in the design), else the first live round
   const first = live.find((x) => x.asset.symbol === 'BTC') || live[0]
@@ -50,9 +51,9 @@ export function Landing({ m }: { m: boolean }) {
   const cta = (t: string) => <span className="btn" style={{ cursor: 'pointer', ...(m ? { width: '100%' } : {}) }} onClick={() => go('/markets')}>{t} <Ico n="ext" s={12} c="#312f27" /></span>
   const hero = (
     <div className="plate hero land">
-      <Html h={K.synth('100%', m ? 150 : 240, { id: 'hg', opacity: 0.22 })} />
+      <Html h={K.synth('100%', m ? 120 : 180, { id: 'hg', opacity: 0.28, fade: '#e3f1fe' })} />
       <div className={`col ${m ? '' : 'gap20'}`} style={{ position: 'relative', ...(m ? { alignItems: 'stretch', width: '100%', gap: 16 } : {}) }}>
-        <span className="chip yellow">Mock USDC · Solana devnet</span>
+        <span className="chip yellow">Devnet USDC & SOL · Solana devnet</span>
         <div className="disp h1">Call crypto<br /><span className="mark">up or down.</span></div>
         <div className="dim" style={{ maxWidth: 520, fontSize: m ? 16 : 18, lineHeight: m ? '24px' : '27px' }}>Rolling 1 hour and 15 minute rounds on {ASSETS.map((a) => a.symbol).join(', ')}. Press <Ico n="up" s={13} c="#312f27" /> Up or <Ico n="down" s={13} c="#f34646" /> Down, see your payout first, and a live Pyth price settles the round. No install, no wallet setup.</div>
         <div className="footnote" style={{ maxWidth: 520, fontSize: 13, lineHeight: '19px' }}>Built in Accra, Ghana. A phone-first way to call a price you already watch, without an exchange account. The app is not limited to Ghana. Devnet play money only.</div>
@@ -64,10 +65,10 @@ export function Landing({ m }: { m: boolean }) {
           </div>
         </div>
       </div>
-      <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', ...(m ? { marginTop: 36, paddingBottom: 6 } : {}) }}><Device w={m ? 280 : 340} x={first} rot={4} /></div>
+      <div className="device-slot"><Device w={m ? 260 : 320} x={first} rot={3} /></div>
     </div>
   )
-  const ticker = [ASSETS.map((a) => a.symbol).join(' · '), '▲ Up or ▼ Down', '15M and 1H rounds', 'Burner wallet · no install', 'Pyth settles', 'Mock USDC · no cash value', 'Devnet only']
+  const ticker = [ASSETS.map((a) => a.symbol).join(' · '), '▲ Up or ▼ Down', '15M and 1H rounds', 'Burner wallet · no install', 'Pyth settles', 'Devnet tokens · no cash value', 'Devnet only']
   const cols = ['var(--color-lcd-green)', 'var(--color-lcd-orange)', 'var(--color-lcd-sky)', 'var(--color-lcd-yellow)', 'var(--color-lcd-pink)', 'var(--color-lcd-yellow)', 'var(--color-lcd-green)']
   const ru = last?.account.winningSide === 1
   const steps = (
@@ -84,7 +85,7 @@ export function Landing({ m }: { m: boolean }) {
           <div className="col gap6"><div className="mono" style={{ fontSize: 20 }}>Make the call</div><div className="dim" style={{ fontSize: 16, lineHeight: '23px' }}>Press Up or Down, set an amount, and see shares, price, fee and payout before you confirm.</div></div>
           {first && <div className="mini col gap10">
             <div className="row gap10"><div className="key up fill f1" style={{ height: 44 }}><span className="row gap8"><Ico n="up" s={13} /> Up</span><span className="px num">{marketState(first.account, now).price.toFixed(2)}</span></div><div className="key down f1" style={{ height: 44 }}><span className="row gap8"><Ico n="down" s={13} /> Down</span><span className="px num">{(1 - marketState(first.account, now).price).toFixed(2)}</span></div></div>
-            <div className="row between"><span className="label">{STAKE} mUSDC on Up pays</span><span className="mono num green">{(() => { try { return num(quoteSwap(first.account, 'usdcToYes', STAKE * 1e6, now).out / 1e6, 2) } catch { return '—' } })()} <small className="dim">mUSDC</small></span></div>
+            <div className="row between"><span className="label">{stakeOf(first.coll)} {first.coll.sym} on Up pays</span><span className="mono num green">{(() => { try { return num(quoteSwap(first.account, 'usdcToYes', stakeOf(first.coll) * unit(first.coll), now).out / unit(first.coll), 2) } catch { return '—' } })()} <small className="dim">USDC</small></span></div>
           </div>}
         </div>
         <div className="panel step">
@@ -108,16 +109,16 @@ export function Landing({ m }: { m: boolean }) {
         <div className="mini col" style={{ gap: 0, marginTop: 4 }}>
           <div className="kv"><span className="dim">Wallet</span><span className="mono num">{mode === 'wallet' ? walletName : 'Burner'} · {pubkey ? short(pubkey.toBase58(), 4) : '…'}</span></div>
           <div className="kv"><span className="dim">Network</span><span className="mono row gap8"><span className="dot" />Solana devnet</span></div>
-          <div className="kv"><span className="dim">Balance</span><span className="mono num">{balances ? num(balances.usdc, 2) : '…'} <small className="dim">mUSDC</small></span></div>
-          <div className="kv"><span className="dim">Starter funds</span><span className="mono num">1,000.00 <small className="dim">mUSDC from the faucet</small></span></div>
+          <div className="kv"><span className="dim">Balance</span><span className="mono num">{balances ? num(balances.usdc, 2) : balErr ? '—' : '…'} <small className="dim">USDC</small></span></div>
+          <div className="kv"><span className="dim">Starter funds</span><span className="mono num">One-time <small className="dim">USDC grant on first open</small></span></div>
         </div>
         <div className="footnote" style={{ fontSize: 13, lineHeight: '18px' }}>The burner is the zero-setup path and lives in this browser. You can also connect Solflare, Phantom, or any Solana wallet. Never send real funds to a burner.</div>
       </div>
       <div className="panel feat">
-        <span className="chip panel2" style={{ color: 'var(--color-lcd-yellow)' }}>$ Devnet and mUSDC</span>
+        <span className="chip panel2" style={{ color: 'var(--color-lcd-yellow)' }}>$ Devnet USDC and SOL</span>
         <div className="disp" style={{ fontSize: m ? 26 : 28, lineHeight: 1 }}>Play money on devnet</div>
-        <div className="dim" style={{ fontSize: 16, lineHeight: '23px' }}>Every amount is mock USDC (mUSDC) on Solana devnet. It has no cash value and cannot be bought or cashed out.</div>
-        <div className="col" style={{ gap: 0, marginTop: 'auto' }}><div className="kv"><span className="dim">Network</span><span className="mono">Devnet</span></div><div className="kv"><span className="dim">Currency</span><span className="mono">mUSDC</span></div><div className="kv"><span className="dim">Cash value</span><span className="mono">None</span></div></div>
+        <div className="dim" style={{ fontSize: 16, lineHeight: '23px' }}>Every amount is real Circle devnet USDC or devnet SOL on Solana devnet. It has no cash value and cannot be bought or cashed out.</div>
+        <div className="col" style={{ gap: 0, marginTop: 'auto' }}><div className="kv"><span className="dim">Network</span><span className="mono">Devnet</span></div><div className="kv"><span className="dim">Currency</span><span className="mono">USDC</span></div><div className="kv"><span className="dim">Cash value</span><span className="mono">None</span></div></div>
       </div>
       <div className="panel feat">
         <span className="chip panel2" style={{ color: 'var(--color-lcd-pink)' }}><Ico n="oracle" s={14} /> Pyth settlement</span>
@@ -134,7 +135,7 @@ export function Landing({ m }: { m: boolean }) {
       <div style={{ display: 'grid', gridTemplateColumns: m ? '1fr' : '1fr 1fr', gap: 16 }}>{live.slice(0, 4).map((x) => (
         <div className="panel round" key={x.pda.toBase58()} style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, cursor: 'pointer' }} onClick={() => go(`/trade/${x.pda.toBase58()}`)}>
           <div className="row between"><span className="row gap8"><AssetIcon a={x.asset} size={22} /><TF h={x.horizon} /><span className="mono num dim" style={{ fontSize: 13 }}>{x.asset.symbol} · {windowText(x, false)}</span></span><Lead m={x} print={prints[x.asset.symbol]} /></div>
-          <div className="row between"><div className="col gap4"><span className="label">Strike</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>${num(x.strike, 2)}</span></div><div className="col gap4" style={{ alignItems: 'center' }}><span className="label">Closes in</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{clock(x.endTs - now)}</span></div><div className="col gap4" style={{ alignItems: 'flex-end' }}><span className="label">Volume · <span className="nu">mUSDC</span></span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{num(stats?.byMarket?.[x.pda.toBase58()]?.volume ?? 0, 2)}</span></div></div>
+          <div className="row between"><div className="col gap4"><span className="label">Strike</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>${num(x.strike, 2)}</span></div><div className="col gap4" style={{ alignItems: 'center' }}><span className="label">Closes in</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{clock(x.endTs - now)}</span></div><div className="col gap4" style={{ alignItems: 'flex-end' }}><span className="label">Volume · <span className="nu">USDC</span></span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{num(stats?.byMarket?.[x.pda.toBase58()]?.volume ?? 0, 2)}</span></div></div>
           <OddsRow up={marketState(x.account, now).price} />
         </div>))}
         {!live.length && <div className="panel footnote" style={{ padding: 20 }}>{markets ? 'The next rounds open on the hour.' : 'Reading markets…'}</div>}
@@ -143,8 +144,8 @@ export function Landing({ m }: { m: boolean }) {
   )
   const safe = (
     <div className="panel" style={{ padding: m ? 22 : 32, borderRadius: 'var(--radius-lg)', display: 'flex', ...(m ? { flexDirection: 'column', gap: 18 } : { alignItems: 'center', gap: 40 }) }}>
-      <div className="f1"><div className="disp" style={{ fontSize: m ? 28 : 40, lineHeight: 1 }}>Play money. Devnet only.</div><div className="dim" style={{ fontSize: 16, lineHeight: '24px', marginTop: 12 }}>Porps runs on Solana devnet with mock USDC. Nothing here can be bought, sold or cashed out, and no round promises a return. Check the Pyth receipt on any result.</div></div>
-      <div className="row gap8" style={{ flexWrap: 'wrap', ...(m ? {} : { width: 380 }) }}>{['No cash value', 'Devnet only', 'Mock USDC', 'Burner wallets', 'Pyth settled', 'Not financial advice'].map((t) => <span key={t} className="chip panel2">{t}</span>)}</div>
+      <div className="f1"><div className="disp" style={{ fontSize: m ? 28 : 40, lineHeight: 1 }}>Play money. Devnet only.</div><div className="dim" style={{ fontSize: 16, lineHeight: '24px', marginTop: 12 }}>Porps runs on Solana devnet with devnet USDC (Circle) or devnet SOL. Nothing here can be bought, sold or cashed out, and no round promises a return. Check the Pyth receipt on any result.</div></div>
+      <div className="row gap8" style={{ flexWrap: 'wrap', ...(m ? {} : { width: 380 }) }}>{['No cash value', 'Devnet only', 'Devnet USDC & SOL', 'Burner wallets', 'Pyth settled', 'Not financial advice'].map((t) => <span key={t} className="chip panel2">{t}</span>)}</div>
     </div>
   )
   const final = (

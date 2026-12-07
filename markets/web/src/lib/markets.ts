@@ -5,6 +5,7 @@ import { BUILDER, RESOLVER_AUTHORITY } from './config'
 import { fetchResolverMarkets, type ResolverMarket } from './resolver'
 import { assetOf, type AssetInfo } from './assets'
 import { marketState, type MarketState } from './pm-amm-helpers'
+import { collOf, type Coll } from './collateral'
 
 export interface PorpsMarket {
   pda: PublicKey
@@ -17,6 +18,8 @@ export interface PorpsMarket {
   startTs: number
   endTs: number
   state: MarketState
+  /** Trading token for this market (USDC or SOL). Markets on any other mint (the retired USDC) are skipped. */
+  coll: Coll
   /** Opened through porps_resolver: settled by its permissionless resolve, with an Audit PDA. */
   viaResolver?: boolean
   resolver?: ResolverMarket
@@ -43,8 +46,9 @@ export async function fetchPorpsMarkets(client: PmAmmClient): Promise<PorpsMarke
     for (const { publicKey, account } of list) {
       const name = nameOf(account)
       const p = parseName(name)
-      if (!p) continue
-      out.push({ pda: publicKey, account, name, ...p, startTs: account.startTs.toNumber(), endTs: account.endTs.toNumber(), state: marketState(account), viaResolver })
+      const coll = collOf(account.collateralMint)
+      if (!p || !coll) continue
+      out.push({ pda: publicKey, account, name, ...p, coll, startTs: account.startTs.toNumber(), endTs: account.endTs.toNumber(), state: marketState(account), viaResolver })
     }
   }
   add(mine, false); add(viaPda, true)

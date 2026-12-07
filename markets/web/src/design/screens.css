@@ -8,8 +8,12 @@ body.m { padding: 0; }
 /* landing */
 .hero { position: relative; overflow: hidden; border-radius: var(--radius-lg); background: var(--color-sky-wash); }
 .hero .floor { position: absolute; left: 0; bottom: 0; }
-.d .hero.land { margin-top: 24px; padding: 56px 64px 48px; display: grid; grid-template-columns: 1fr 380px; gap: 40px; align-items: center; }
-.m .hero.land { padding: 24px 20px 28px; display: flex; flex-direction: column; align-items: center; }
+.d .hero.land { margin-top: 24px; padding: 48px 56px 40px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 0.95fr); gap: 28px 56px; align-items: start; }
+.d .hero.land .device-slot { display: flex; justify-content: center; align-items: flex-start; padding: 4px 28px 8px 8px; min-width: 0; }
+.m .hero.land { padding: 24px 20px 32px; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
+.m .hero.land .device-slot { display: flex; justify-content: center; margin-top: 28px; padding: 0 8px 8px; }
+/* Keep the perspective grid, but don't paint a Cloud Canvas shelf through the keys. */
+.hero.land > .floor { width: 100%; height: auto; pointer-events: none; opacity: 0.9; }
 .h1 { font-size: 84px; line-height: .95; } .m .h1 { font-size: 46px; line-height: 1; }
 .ticker { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 14px; border: 1.5px solid var(--color-lcd-line); background: var(--color-lcd-panel); border-radius: 14px; }
 .m .ticker { gap: 8px; padding: 12px; }

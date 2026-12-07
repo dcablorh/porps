@@ -2,13 +2,22 @@ import { useState } from 'react'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { WalletReadyState } from '@solana/wallet-adapter-base'
 import { useAppState } from '../state'
+import { COLLS } from '../lib/collateral'
 import { exportBurner } from '../lib/burner'
 import { addrUrl } from '../lib/config'
 import { browseDeepLink, isMobileBrowser, sortWallets } from '../lib/wallets'
 import { Ico, num, short } from '../ui'
 
+/** One-time grant button, shown only while this wallet can still get it. */
+function grantLabel(f: { used: boolean; grant: number | null; available: boolean }) {
+  if (f.used || f.grant == null) return null
+  return f.available ? `Get your one-time ${f.grant} USDC` : null
+}
+const linkBtn = { padding: '10px 14px', fontSize: 12, cursor: 'pointer', textDecoration: 'none', textAlign: 'center' as const }
+
 export function WalletMenu() {
-  const { pubkey, mode, walletName, balances, fund } = useAppState()
+  const { pubkey, mode, walletName, balances, balErr, loadBalances, fund, fundInfo, coll, setColl } = useAppState()
+  const [copied, setCopied] = useState(false)
   const { wallets, select, disconnect, connecting, connected } = useWallet()
   const [open, setOpen] = useState(false)
   const [pick, setPick] = useState(false)
@@ -35,9 +44,19 @@ export function WalletMenu() {
         <div className="panel walletmenu">
           <div className="label">{mode === 'wallet' ? `${walletName} · connected · devnet` : 'Burner wallet · this browser · devnet'}</div>
           <a className="plink nu" href={addrUrl(a)} target="_blank" rel="noreferrer">{short(a, 8)} <Ico n="ext" s={10} /></a>
-          <div className="kv"><span className="dim">mUSDC</span><span className="mono num">{balances ? num(balances.usdc, 2) : '…'}</span></div>
-          <div className="kv"><span className="dim">SOL for fees</span><span className="mono num">{balances ? balances.sol.toFixed(4) : '…'}</span></div>
-          <span className="btn" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { fund(); setOpen(false) }}>Get 1,000 mUSDC</span>
+          <div className="kv"><span className="dim">USDC</span><span className="mono num">{balances ? num(balances.usdc, 2) : balErr ? '—' : '…'}</span></div>
+          <div className="kv"><span className="dim">SOL</span><span className="mono num">{balances ? balances.sol.toFixed(4) : balErr ? '—' : '…'}</span></div>
+          {balErr && !balances && <span className="footnote" style={{ fontSize: 12, cursor: 'pointer' }} onClick={() => loadBalances()}>Couldn't read your balance. Tap to retry.</span>}
+          <div className="row gap8" role="radiogroup" aria-label="Trade with">
+            {(['usdc', 'sol'] as const).map((k) => (
+              <span key={k} role="radio" aria-checked={coll === k} className={`btn ${coll === k ? '' : 'ghost'} f1`} style={{ padding: '8px 10px', fontSize: 12, cursor: 'pointer' }} onClick={() => setColl(k)}>Trade with {COLLS[k].sym}</span>
+            ))}
+          </div>
+          {grantLabel(fundInfo) && <span className="btn" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { fund(); setOpen(false) }}>{grantLabel(fundInfo)}</span>}
+          {!grantLabel(fundInfo) && <span className="footnote" style={{ fontSize: 12, lineHeight: '17px' }}>{fundInfo.used ? 'Your one-time welcome grant has been used.' : 'The welcome grant is not available right now.'} Get more devnet USDC from Circle, or devnet SOL from the Solana faucet, with this address:</span>}
+          <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { navigator.clipboard.writeText(a).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }) }}>{copied ? 'Address copied' : 'Copy my address'}</span>
+          <a className="btn" style={linkBtn} href={COLLS.usdc.faucet} target="_blank" rel="noreferrer">Get more USDC · faucet.circle.com <Ico n="ext" s={10} /></a>
+          <a className="btn ghost" style={linkBtn} href={COLLS.sol.faucet} target="_blank" rel="noreferrer">Get devnet SOL · faucet.solana.com <Ico n="ext" s={10} /></a>
           {mode === 'burner' && (
             <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { navigator.clipboard.writeText(exportBurner() || ''); alert('Secret key copied. Devnet only, never send real funds.') }}>Copy secret key</span>
           )}

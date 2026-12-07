@@ -36,9 +36,9 @@ export function ResolvedList({ m }: { m: boolean }) {
 interface Signer { payer: string; programs: string[]; slot: number; blockTime: number | null }
 
 export function Receipt({ pda, m }: { pda: string; m: boolean }) {
-  const { markets, claim } = useAppState()
+  const { markets, allMarkets, claim } = useAppState()
   const positions = usePositions()
-  const x = markets?.find((k) => k.pda.toBase58() === pda)
+  const x = (allMarkets || markets)?.find((k) => k.pda.toBase58() === pda)
   const [audit, setAudit] = useState<AuditRecord[] | null>(null)
   const [signer, setSigner] = useState<Signer | null>(null)
   const [ra, setRa] = useState<ResolverAudit | null>(null)
@@ -104,10 +104,10 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
         <RoundChart asset={a} from={x.startTs} to={x.endTs} strike={strike} height={m ? 190 : 400} id="rc" padTop={44} kicker={<>{a.symbol} / USD · {windowText(x, false)} · chart: Coinbase 1m reference · Pyth settled</>} />
         <div className="row between mono num" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 8 }}><span className="row gap6"><span className="dot yellow" />OPEN {hms(x.startTs)}</span><span className="row gap6">CLOSE {hms(x.endTs)}<span className="dot yellow" /></span></div>
       </div>
-      <div className="panel2 row gap12" style={{ padding: '14px 16px', borderRadius: 16, alignItems: 'flex-start' }}><Ico n="info" s={18} c="#5c6066" /><div className="footnote" style={{ fontSize: 14, lineHeight: '20px' }}><span style={{ color: 'var(--color-lcd-text)' }}>How it was decided.</span> Up wins when the close price is at or above the strike. {r ? <>Here ${num(settle, a.dp)} is {settle >= strike ? 'at or above' : 'below'} ${r.k}, so every {up ? 'Up' : 'Down'} share pays 1.00 mUSDC and {up ? 'Down' : 'Up'} pays 0.</> : null}</div></div>
+      <div className="panel2 row gap12" style={{ padding: '14px 16px', borderRadius: 16, alignItems: 'flex-start' }}><Ico n="info" s={18} c="#5c6066" /><div className="footnote" style={{ fontSize: 14, lineHeight: '20px' }}><span style={{ color: 'var(--color-lcd-text)' }}>How it was decided.</span> Up wins when the close price is at or above the strike. {r ? <>Here ${num(settle, a.dp)} is {settle >= strike ? 'at or above' : 'below'} ${r.k}, so every {up ? 'Up' : 'Down'} share pays 1.00 USDC and {up ? 'Down' : 'Up'} pays 0.</> : null}</div></div>
       {mine.map((q) => (
         <div key={q.side} className="row between" style={{ padding: '16px 18px', borderRadius: 16, background: q.kind === 'lost' ? 'var(--color-down-tint)' : 'var(--color-up-tint)', border: `1.5px solid ${q.kind === 'lost' ? 'var(--color-down-line)' : 'var(--color-up-line)'}`, gap: 14, ...(m ? { flexDirection: 'column', alignItems: 'stretch' } : {}) }}>
-          <div className="row gap12"><span className={`avatar ${q.side}`} style={{ width: 42, height: 42 }}><Ico n={q.side} s={15} c="#312f27" /></span><div className="col gap4"><span className="mono" style={{ fontSize: 15 }}>You called {q.side === 'up' ? 'Up' : 'Down'} · {num(q.cost, 2)} mUSDC</span><span className="footnote num" style={{ fontSize: 13 }}>{num(q.bought, 2)} shares · {q.kind === 'lost' ? 'payout 0.00' : `payout ${num(q.kind === 'claimed' ? q.paid : q.shares, 2)} mUSDC`}</span></div></div>
+          <div className="row gap12"><span className={`avatar ${q.side}`} style={{ width: 42, height: 42 }}><Ico n={q.side} s={15} c="#312f27" /></span><div className="col gap4"><span className="mono" style={{ fontSize: 15 }}>You called {q.side === 'up' ? 'Up' : 'Down'} · {num(q.cost, 2)} USDC</span><span className="footnote num" style={{ fontSize: 13 }}>{num(q.bought, 2)} shares · {q.kind === 'lost' ? 'payout 0.00' : `payout ${num(q.kind === 'claimed' ? q.paid : q.shares, 2)} USDC`}</span></div></div>
           {q.kind === 'won' ? <div className="cbtn" style={{ cursor: 'pointer', ...(m ? {} : { width: 190 }) }} onClick={() => q.holding && claim([q.holding])}><Ico n="check" s={14} /> Claim {num(q.shares, 2)}</div> : q.kind === 'claimed' ? <div className="cdone" style={m ? undefined : { width: 190 }}><Ico n="check" s={14} /> Claimed</div> : <div className="cdone" style={{ color: 'var(--color-lcd-dim)', ...(m ? {} : { width: 190 }) }}>Nothing to claim</div>}
         </div>
       ))}

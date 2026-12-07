@@ -78,7 +78,7 @@ function Title({ p, sub }: { p: Pos; sub?: string }) {
 }
 
 export function Positions({ m }: { m: boolean }) {
-  const { kp, balances, now, prints, claim, sell, history } = useAppState()
+  const { kp, balances, now, prints, claim, sell, history, c, coll } = useAppState()
   const all = usePositions()
   const [f, setF] = useState<'all' | 'open' | 'resolved'>('all')
   const open = all.filter((p) => p.kind === 'open' || p.kind === 'settling')
@@ -97,9 +97,9 @@ export function Positions({ m }: { m: boolean }) {
   )
   const sgrid = (
     <div className="sgrid">
-      <div className="panel stat-card"><span className="label">Open value</span><span className="big num">{num(openValue, 2)}</span><span className="footnote num">mUSDC · mark price</span></div>
+      <div className="panel stat-card"><span className="label">Open value</span><span className="big num">{num(openValue, 2)}</span><span className="footnote num">{c.sym} · mark price</span></div>
       <div className="panel stat-card"><span className="label">Open positions</span><span className="big num">{open.length}</span><span className="footnote">{[...new Set(open.map((p) => `${p.m.asset.symbol} ${p.m.horizon}`))].join(', ') || 'None live'}</span></div>
-      <div className="panel stat-card" style={ready.length ? { borderColor: 'var(--color-up-line)' } : undefined}><span className="label">Ready to claim</span><span className={`big num ${ready.length ? 'green glow-gs' : ''}`}>{num(readyAmt, 2)}</span><span className="footnote num">mUSDC</span></div>
+      <div className="panel stat-card" style={ready.length ? { borderColor: 'var(--color-up-line)' } : undefined}><span className="label">Ready to claim</span><span className={`big num ${ready.length ? 'green glow-gs' : ''}`}>{num(readyAmt, 2)}</span><span className="footnote num">{c.sym}</span></div>
       <div className="panel stat-card"><span className="label">Settled</span><span className="big num">{resolved.length}</span><span className="footnote">{resolved.length ? `${wins} won · ${resolved.length - wins} lost` : 'No calls yet'}</span></div>
     </div>
   )
@@ -116,14 +116,14 @@ export function Positions({ m }: { m: boolean }) {
     if (m) return (
       <div className="pos" key={p.m.pda.toBase58() + p.side}>
         <div className="row between"><Title p={p} /><SidePill s={p.side} /></div>
-        <div className="pgrid"><Cell l="Cost" v={num(p.cost, 2)} small="mUSDC" /><Cell l="Live value" v={<span className="green">{num(val, 2)}</span>} small="mUSDC" /><Cell l="Shares · avg" v={`${num(p.shares, 2)} · ${p.avg.toFixed(3)}`} /><Cell l="Payout if correct" v={num(p.shares, 2)} small="mUSDC" /></div>
+        <div className="pgrid"><Cell l="Cost" v={num(p.cost, 2)} small={p.m.coll.sym} /><Cell l="Live value" v={<span className="green">{num(val, 2)}</span>} small={p.m.coll.sym} /><Cell l="Shares · avg" v={`${num(p.shares, 2)} · ${p.avg.toFixed(3)}`} /><Cell l="Payout if correct" v={num(p.shares, 2)} small={p.m.coll.sym} /></div>
         <div className="hair" />{clk}
       </div>
     )
     return (
       <div className="pos" key={p.m.pda.toBase58() + p.side}>
-        <Title p={p} /><div><SidePill s={p.side} /></div><Cell l="Cost" v={num(p.cost, 2)} small="mUSDC" /><Cell l="Shares · avg" v={`${num(p.shares, 2)} · ${p.avg.toFixed(3)}`} />
-        <div className="cell"><span className="label">Live value</span><span className="v green" style={{ fontSize: 20 }}>{num(val, 2)} <small>mUSDC</small></span><span className="footnote" style={{ fontSize: 12 }}>pays {num(p.shares, 2)} if correct</span></div>
+        <Title p={p} /><div><SidePill s={p.side} /></div><Cell l="Cost" v={num(p.cost, 2)} small={p.m.coll.sym} /><Cell l="Shares · avg" v={`${num(p.shares, 2)} · ${p.avg.toFixed(3)}`} />
+        <div className="cell"><span className="label">Live value</span><span className="v green" style={{ fontSize: 20 }}>{num(val, 2)} <small>{p.m.coll.sym}</small></span><span className="footnote" style={{ fontSize: 12 }}>pays {num(p.shares, 2)} if correct</span></div>
         {clk}
       </div>
     )
@@ -142,14 +142,14 @@ export function Positions({ m }: { m: boolean }) {
     if (m) return (
       <div className={`pos ${p.kind === 'lost' ? 'lost' : 'won'}`} key={p.m.pda.toBase58() + p.side}>
         <div className="row between"><Title p={p} sub={note} />{outcome}</div>
-        <div className="pgrid"><Cell l="Your call" v={<SidePill s={p.side} />} /><Cell l="Cost" v={num(p.cost, 2)} small="mUSDC" /><Cell l="Shares · avg" v={`${num(p.bought, 2)} · ${p.avg.toFixed(3)}`} /><Cell l={label} v={payTxt} small="mUSDC" /></div>
+        <div className="pgrid"><Cell l="Your call" v={<SidePill s={p.side} />} /><Cell l="Cost" v={num(p.cost, 2)} small={p.m.coll.sym} /><Cell l="Shares · avg" v={`${num(p.bought, 2)} · ${p.avg.toFixed(3)}`} /><Cell l={label} v={payTxt} small={p.m.coll.sym} /></div>
         {action}<div><Link small onClick={() => go(`/r/${p.m.pda.toBase58()}`)}>View Pyth receipt</Link></div>
       </div>
     )
     return (
       <div className={`pos ${p.kind === 'lost' ? 'lost' : 'won'}`} key={p.m.pda.toBase58() + p.side}>
-        <Title p={p} sub={note} /><div><SidePill s={p.side} /></div><Cell l="Cost" v={num(p.cost, 2)} small="mUSDC" /><Cell l="Shares · avg" v={`${num(p.bought, 2)} · ${p.avg.toFixed(3)}`} />
-        <div className="cell"><span className="label">{label}</span><span className="v" style={{ fontSize: 20 }}>{payTxt} <small>mUSDC</small></span><span>{outcome}</span></div>
+        <Title p={p} sub={note} /><div><SidePill s={p.side} /></div><Cell l="Cost" v={num(p.cost, 2)} small={p.m.coll.sym} /><Cell l="Shares · avg" v={`${num(p.bought, 2)} · ${p.avg.toFixed(3)}`} />
+        <div className="cell"><span className="label">{label}</span><span className="v" style={{ fontSize: 20 }}>{payTxt} <small>{p.m.coll.sym}</small></span><span>{outcome}</span></div>
         {action}
       </div>
     )
@@ -163,15 +163,15 @@ export function Positions({ m }: { m: boolean }) {
         <div className="disp" style={{ fontSize: m ? 26 : 34, lineHeight: 1.05 }}>No positions yet</div>
         <div className="dim" style={{ maxWidth: 460, margin: '0 auto', fontSize: 16, lineHeight: '24px' }}>Pick a round on SOL, BTC or ETH, call Up or Down, and your position shows up here with a live value and countdown.</div>
         <div className="row gap12" style={{ justifyContent: 'center', ...(m ? { flexDirection: 'column', alignItems: 'stretch' } : {}) }}><span className="btn" style={{ cursor: 'pointer' }} onClick={() => go('/markets')}>Open markets <Ico n="ext" s={12} c="#fff" /></span></div>
-        <div className="footnote" style={{ fontSize: 13 }}>{balances ? `Your burner wallet is ready. Balance ${num(balances.usdc, 2)} mUSDC on devnet.` : 'Setting up your burner wallet…'}{!history.length && balances && balances.usdc === 0 ? ' The faucet adds 1,000.00 mUSDC.' : ''}</div>
+        <div className="footnote" style={{ fontSize: 13 }}>{balances ? `Your burner wallet is ready. Balance ${coll === 'sol' ? `${num(balances.sol, 3)} SOL` : `${num(balances.usdc, 2)} USDC`} on devnet.` : 'Setting up your burner wallet…'}{!history.length && balances && balances.usdc === 0 ? ' New wallets get a one-time USDC grant; after that, top up at faucet.circle.com (USDC) or faucet.solana.com (SOL) from the wallet menu.' : ''}</div>
       </div>
     </div>
   ) : (
     <>
       {ready.length > 0 && (
         <div className="claimbar">
-          <div className="row gap16"><span className="avatar up" style={{ width: 46, height: 46 }}><Ico n="check" s={20} c="#312f27" /></span><div className="col gap4"><span className="disp" style={{ fontSize: m ? 20 : 24, lineHeight: 1.1 }}>{ready.length} win{ready.length > 1 ? 's' : ''} ready to claim</span><span className="footnote" style={{ fontSize: 14 }}>{ready.map((p) => `${p.m.asset.symbol} ${p.m.horizon} ${windowText(p.m, false)}`).join(' · ')} · <span className="num">{num(readyAmt, 2)} mUSDC</span></span></div></div>
-          <div className="cbtn" style={{ cursor: 'pointer', ...(m ? {} : { width: 240 }) }} onClick={() => claim(ready.map((p) => p.holding!).filter(Boolean))}><Ico n="check" s={14} /> Claim {num(readyAmt, 2)} <span className="nu">mUSDC</span></div>
+          <div className="row gap16"><span className="avatar up" style={{ width: 46, height: 46 }}><Ico n="check" s={20} c="#312f27" /></span><div className="col gap4"><span className="disp" style={{ fontSize: m ? 20 : 24, lineHeight: 1.1 }}>{ready.length} win{ready.length > 1 ? 's' : ''} ready to claim</span><span className="footnote" style={{ fontSize: 14 }}>{ready.map((p) => `${p.m.asset.symbol} ${p.m.horizon} ${windowText(p.m, false)}`).join(' · ')} · <span className="num">{num(readyAmt, 2)} USDC</span></span></div></div>
+          <div className="cbtn" style={{ cursor: 'pointer', ...(m ? {} : { width: 240 }) }} onClick={() => claim(ready.map((p) => p.holding!).filter(Boolean))}><Ico n="check" s={14} /> Claim {num(readyAmt, 2)} <span className="nu">{ready[0]?.m.coll.sym ?? 'USDC'}</span></div>
         </div>
       )}
       {f !== 'resolved' && (
@@ -186,7 +186,7 @@ export function Positions({ m }: { m: boolean }) {
           <div className="col gap12">{resolved.length ? <>{thead(['Market', 'Your call', 'Cost', 'Shares · avg', 'Payout', 'Action'])}{resolved.map(resRow)}</> : <div className="panel footnote" style={{ padding: 20 }}>Nothing settled yet.</div>}</div>
         </div>
       )}
-      <div className="footnote" style={{ fontSize: 13, lineHeight: '19px' }}>A winning share pays 1.00 mUSDC. Live value uses the current pool price and can change until the round closes. Cost and average come from your wallet's own transactions on devnet. Mock USDC has no cash value.</div>
+      <div className="footnote" style={{ fontSize: 13, lineHeight: '19px' }}>A winning share pays 1 {c.sym}. Live value uses the current pool price and can change until the round closes. Cost and average come from your wallet's own transactions on devnet. Devnet USDC has no cash value.</div>
     </>
   )
   return (

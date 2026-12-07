@@ -1,4 +1,23 @@
 // GENERATED from markets/keeper/src/config.ts by scripts/sync-keeper.sh. Edit the original.
+import fs from 'node:fs'
+import path from 'node:path'
+/** Load markets/keeper/.env if present, without overwriting real env. */
+function loadDotEnv() {
+  const p = path.join(__dirname, '..', '.env')
+  if (!fs.existsSync(p)) return
+  for (const line of fs.readFileSync(p, 'utf8').split('\n')) {
+    const s = line.trim()
+    if (!s || s.startsWith('#')) continue
+    const i = s.indexOf('=')
+    if (i < 1) continue
+    const k = s.slice(0, i).trim()
+    let v = s.slice(i + 1).trim()
+    if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) v = v.slice(1, -1)
+    if (process.env[k] === undefined) process.env[k] = v
+  }
+}
+loadDotEnv()
+
 import { PublicKey } from '@solana/web3.js'
 
 /** Devnet only. The pm-AMM program has the same id on mainnet, so the mint and RPC below are what keep us on devnet. */
@@ -7,9 +26,26 @@ export const RPC_URL = env('RPC_URL') || 'https://api.devnet.solana.com'
 if (/mainnet/i.test(RPC_URL)) throw new Error('Porps keeper is devnet only')
 
 export const PM_AMM_PROGRAM_ID = new PublicKey('GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y')
-/** Devnet mock USDC (mUSDC), 6 decimals. */
+/** Retired devnet mock USDC. No new markets use it; it is only here so markets opened before the switch still settle. */
 export const MUSDC_MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
-export const FAUCET_URL = 'https://pm-amm-devnet.vercel.app/api/faucet'
+/** Circle devnet USDC (faucet.circle.com), 6 decimals. */
+export const USDC_MINT = new PublicKey(env('PORPS_USDC_MINT') || '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')
+/** Wrapped SOL (native mint), 9 decimals. */
+export const WSOL_MINT = new PublicKey('So11111111111111111111111111111111111111112')
+
+/**
+ * Trading tokens. The builder wallet is the house vault: it seeds each market's liquidity (the pm-AMM LP),
+ * winners are paid on chain from that market's vault, and losing stakes come back to the builder when the
+ * keeper withdraws the liquidity. `idBase` keeps market ids apart per token (the market PDA is derived from the id).
+ */
+export interface Collateral { key: 'usdc' | 'sol'; sym: string; mint: PublicKey; decimals: number; idBase: number; liq: Record<string, number> }
+export const ALL_COLLATERALS: Collateral[] = [
+  { key: 'usdc', sym: 'USDC', mint: USDC_MINT, decimals: 6, idBase: 2_000_000_000_000, liq: { '15m': Number(env('USDC_LIQ_15M') || 50), '1h': Number(env('USDC_LIQ_1H') || 100) } },
+  { key: 'sol', sym: 'SOL', mint: WSOL_MINT, decimals: 9, idBase: 3_000_000_000_000, liq: { '15m': Number(env('SOL_LIQ_15M') || 0.1), '1h': Number(env('SOL_LIQ_1H') || 0.2) } },
+]
+export const COLLATERALS = ALL_COLLATERALS.filter((c) => (env('PORPS_COLLATERALS') || 'usdc,sol').split(',').includes(c.key))
+/** SOL the builder always keeps for rent and fees, on top of any SOL it puts into SOL markets. */
+export const SOL_FEE_RESERVE = Number(env('SOL_FEE_RESERVE') || 0.15)
 
 export interface Asset {
   symbol: string
@@ -39,14 +75,12 @@ export const MAX_OPEN_PRINT_AGE_SECS = Number(env('MAX_OPEN_PRINT_AGE_SECS') || 
 export interface Horizon {
   label: string
   secs: number
-  /** Liquidity seeded per market, human mUSDC. */
-  liquidity: number
 }
 
 /** Rolling windows. pm-AMM needs at least 300 s per market. */
 export const HORIZONS: Horizon[] = [
-  { label: '15m', secs: 15 * 60, liquidity: Number(env('LIQ_15M') || 100) },
-  { label: '1h', secs: 60 * 60, liquidity: Number(env('LIQ_1H') || 200) },
+  { label: '15m', secs: 15 * 60 },
+  { label: '1h', secs: 60 * 60 },
 ].filter((h) => (env('HORIZONS') || '15m,1h').split(',').includes(h.label))
 
 /** 15m markets only run while the builder holds at least this much devnet SOL (1h markets always run). */
