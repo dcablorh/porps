@@ -59,11 +59,20 @@ async function dripsToday(conn: Connection, who: PublicKey) {
 }
 
 async function tokenUi(conn: Connection, owner: PublicKey, allowOffCurve = false) {
-  try {
-    const ata = getAssociatedTokenAddressSync(MINT, owner, allowOffCurve)
-    const b = await conn.getTokenAccountBalance(ata)
-    return Number(b.value.uiAmount ?? 0)
-  } catch { return 0 }
+  const ata = getAssociatedTokenAddressSync(MINT, owner, allowOffCurve)
+  let err: unknown
+  for (let i = 0; i < 3; i++) {
+    try {
+      const b = await conn.getTokenAccountBalance(ata)
+      return Number(b.value.uiAmount ?? 0)
+    } catch (e) {
+      // A missing token account is a real zero; anything else (429, timeout) must not read as "empty".
+      if (/could not find account|invalid param/i.test(String((e as Error)?.message || e))) return 0
+      err = e
+      await new Promise((r) => setTimeout(r, 300 * 2 ** i))
+    }
+  }
+  throw err
 }
 
 type Req = { method?: string; body?: unknown; headers: Record<string, string | string[] | undefined> }
@@ -79,7 +88,7 @@ export default async function handler(req: Req, res: Res) {
       const stock = await tokenUi(conn, kp.publicKey)
       const amt = sendable(stock)
       return res.status(200).json({ usdc: amt >= MIN_SEND ? amt : DRIP, available: amt >= MIN_SEND })
-    } catch { return res.status(200).json({ usdc: DRIP, available: false }) }
+    } catch (e) { return res.status(200).json({ usdc: DRIP, available: false, detail: String((e as Error).message || e).slice(0, 100) }) }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST or GET only' })
   if (/mainnet/i.test(RPC)) return res.status(503).json({ error: 'devnet only' })
