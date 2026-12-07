@@ -142,13 +142,17 @@ function useApp() {
     try {
       await needGas()
       setToast({ text: `Calling ${side === 'up' ? 'Up' : 'Down'}…` })
-      const fresh = await client.fetchMarket(m.pda)
-      if (!fresh) throw new Error('market not found')
       const raw = Math.round(stake * 1e6)
-      const q = quoteSwap(fresh, dir, raw)
-      const sig = await Promise.race([
-        client.send.swap(m.pda, dir, raw, minOutput(q)),
-        new Promise<string>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
+      const run = async () => {
+        const fresh = await client.fetchMarket(m.pda)
+        if (!fresh) throw new Error('market not found')
+        const q = quoteSwap(fresh, dir, raw)
+        const sig = await client.send.swap(m.pda, dir, raw, minOutput(q))
+        return { sig, q }
+      }
+      const { sig, q } = await Promise.race([
+        run(),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
       ])
       setToast({ text: `${side === 'up' ? 'Up' : 'Down'} for ${stake.toFixed(2)} mUSDC: ${(q.out / 1e6).toFixed(2)} shares, pays ${(q.out / 1e6).toFixed(2)} mUSDC if right`, sig })
       refresh()
@@ -161,14 +165,18 @@ function useApp() {
     try {
       await needGas()
       setToast({ text: 'Selling…' })
-      const fresh = await client.fetchMarket(h.market.pda)
-      if (!fresh) throw new Error('market not found')
       const dir: SwapDirection = h.yes > 0 ? 'yesToUsdc' : 'noToUsdc'
       const raw = Math.floor((h.yes > 0 ? h.yes : h.no) * 1e6)
-      const q = quoteSwap(fresh, dir, raw)
-      const sig = await Promise.race([
-        client.send.swap(h.market.pda, dir, raw, minOutput(q)),
-        new Promise<string>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
+      const run = async () => {
+        const fresh = await client.fetchMarket(h.market.pda)
+        if (!fresh) throw new Error('market not found')
+        const q = quoteSwap(fresh, dir, raw)
+        const sig = await client.send.swap(h.market.pda, dir, raw, minOutput(q))
+        return { sig, q }
+      }
+      const { sig, q } = await Promise.race([
+        run(),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('The trade is taking too long. Check your connection and try again.')), 45_000)),
       ])
       setToast({ text: `Sold for ${(q.out / 1e6).toFixed(2)} mUSDC`, sig })
       refresh()

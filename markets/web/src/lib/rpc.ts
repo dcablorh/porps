@@ -59,7 +59,7 @@ const CONFIRM_MS = 30_000
 /** Connection that confirms over HTTP (getSignatureStatuses) with a hard timeout. */
 export class PorpsConnection extends Connection {
   constructor(endpoint: string) {
-    super(endpoint, { commitment: 'confirmed', fetch: rpcFetch })
+    super(endpoint, { commitment: 'confirmed', fetch: rpcFetch, disableRetryOnRateLimit: true })
   }
 
   async confirmTransaction(
