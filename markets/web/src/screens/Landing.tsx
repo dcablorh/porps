@@ -50,7 +50,7 @@ export function Landing({ m }: { m: boolean }) {
   const cta = (t: string) => <span className="btn" style={{ cursor: 'pointer', ...(m ? { width: '100%' } : {}) }} onClick={() => go('/markets')}>{t} <Ico n="ext" s={12} c="#312f27" /></span>
   const hero = (
     <div className="plate hero land">
-      <Html h={K.synth('100%', m ? 150 : 240, { id: 'hg', opacity: 0.22 })} />
+      <Html h={K.synth('100%', m ? 120 : 180, { id: 'hg', opacity: 0.28, fade: '#e3f1fe' })} />
       <div className={`col ${m ? '' : 'gap20'}`} style={{ position: 'relative', ...(m ? { alignItems: 'stretch', width: '100%', gap: 16 } : {}) }}>
         <span className="chip yellow">Mock USDC · Solana devnet</span>
         <div className="disp h1">Call crypto<br /><span className="mark">up or down.</span></div>
@@ -64,7 +64,7 @@ export function Landing({ m }: { m: boolean }) {
           </div>
         </div>
       </div>
-      <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', ...(m ? { marginTop: 36, paddingBottom: 6 } : {}) }}><Device w={m ? 280 : 340} x={first} rot={4} /></div>
+      <div className="device-slot"><Device w={m ? 260 : 320} x={first} rot={3} /></div>
     </div>
   )
   const ticker = [ASSETS.map((a) => a.symbol).join(' · '), '▲ Up or ▼ Down', '15M and 1H rounds', 'Burner wallet · no install', 'Pyth settles', 'Mock USDC · no cash value', 'Devnet only']
