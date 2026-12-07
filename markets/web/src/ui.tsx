@@ -27,7 +27,7 @@ export const clock = (secs: number) => {
 }
 export const short = (s: string, n = 6) => `${s.slice(0, n)}…${s.slice(-4)}`
 export const tf = (h: string) => h.toUpperCase()
-export const HORIZON_ORDER = ['5m', '15m', '30m', '45m', '1h']
+export const HORIZON_ORDER = ['5m', '15m', '1h']
 export const HORIZON_SECS: Record<string, number> = { '5m': 300, '15m': 900, '30m': 1800, '45m': 2700, '1h': 3600 }
 /** When the next clock-aligned window of this timeframe starts. */
 export function nextWindowPhrase(h: string) {

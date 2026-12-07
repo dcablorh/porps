@@ -134,7 +134,7 @@ function useApp() {
   // Real traction numbers, and a keeper tick while someone has Porps open (the box keeper is the fallback).
   useEffect(() => {
     const load = () => fetch('/api/stats').then((r) => (r.ok ? r.json() : null)).then((s) => s && !s.error && setStats(s)).catch(() => {})
-    const ping = () => { if (document.visibilityState !== 'hidden') fetch('/api/keeper', { method: 'POST' }).catch(() => {}) }
+    const ping = () => { if (document.visibilityState !== 'hidden') { fetch('/api/keeper', { method: 'POST' }).catch(() => {}); fetch('/api/presence', { method: 'POST' }).catch(() => {}) } }
     load(); ping()
     const a = setInterval(load, 60_000), b = setInterval(ping, 60_000)
     return () => { clearInterval(a); clearInterval(b) }

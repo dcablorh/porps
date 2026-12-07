@@ -86,10 +86,8 @@ export interface Horizon {
 export const HORIZONS: Horizon[] = [
   { label: '5m', secs: 5 * 60 },
   { label: '15m', secs: 15 * 60 },
-  { label: '30m', secs: 30 * 60 },
-  { label: '45m', secs: 45 * 60 },
   { label: '1h', secs: 60 * 60 },
-].filter((h) => (env('HORIZONS') || '5m,15m,30m,45m,1h').split(',').includes(h.label))
+].filter((h) => (env('HORIZONS') || '5m,15m,1h').split(',').includes(h.label))
 
 /**
  * Short rounds (under an hour) run while the builder's spendable SOL (native SOL above SOL_FEE_RESERVE, plus
@@ -101,6 +99,22 @@ export const SHORT_ROUNDS_MIN_SOL = Number(env('SHORT_ROUNDS_MIN_SOL') || 0.3)
 export const PM_AMM_MIN_DURATION_SECS = 300
 /** Short rounds are opened this long before their window starts, so a 5m round still has >= 5 minutes to its end. */
 export const PREOPEN_LEAD_SECS = Number(env('PREOPEN_LEAD_SECS') || 90)
+
+/**
+ * Which rounds exist. 15m and 1h: SOL, BTC and ETH in both USDC and SOL. 5m: only the SOL coin, only in USDC.
+ * 30m and 45m are no longer opened (older ones settle normally). Short rounds (5m, 15m) open only while someone
+ * has visited the site in the last PRESENCE_WINDOW_SECS; 1h rounds always open.
+ */
+export function roundAllowed(horizon: string, asset: string, coll: string) {
+  if (horizon === '5m') return asset === 'SOL' && coll === 'usdc'
+  return horizon === '15m' || horizon === '1h'
+}
+/** A short round is replaced when the open one closes within this many seconds (trading halts 60 s before close). */
+export const SHORT_HANDOFF_SECS = Number(env('SHORT_HANDOFF_SECS') || 90)
+/** A visit in the last N seconds counts as "someone is using the site". */
+export const PRESENCE_WINDOW_SECS = Number(env('PRESENCE_WINDOW_SECS') || 10 * 60)
+/** Wallet whose memo transactions ("porps-presence v1") mark visits; written by /api/presence. Public address only. */
+export const PRESENCE_WALLET = env('PRESENCE_WALLET') || '7eEYMWmesxi2XAoNLUcTgkN1sesS1Yw76Gi9GBDBDXKP'
 
 export const MIN_DURATION_SECS = 300
 /** A market is created only if its window still has at least this long to run. */

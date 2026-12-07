@@ -27,7 +27,7 @@ function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number })
       <div className="lcd">
         <div className="row between" style={{ padding: '2px 4px 0' }}><span className="row gap8 mono dim" style={{ fontSize: 13, letterSpacing: '.08em' }}><span className="dot" />SOLANA DEVNET</span><span className="chip yellow" style={{ fontSize: 11, padding: '3px 10px' }}>USDC</span></div>
         <div className="row between" style={{ marginTop: 12 }}><span className="disp" style={{ fontSize: 36, lineHeight: 1 }}>UP / DOWN</span>
-          <span className="seg" style={{ padding: 3 }}>{['5m', '15m', '30m', '45m', '1h'].map((k) => <span key={k} className={x?.horizon === k ? 'on' : ''} style={{ height: 34, minWidth: 58, padding: '0 12px', fontSize: 12 }}>{k.toUpperCase()}</span>)}</span></div>
+          <span className="seg" style={{ padding: 3 }}>{['5m', '15m', '1h'].map((k) => <span key={k} className={x?.horizon === k ? 'on' : ''} style={{ height: 34, minWidth: 58, padding: '0 12px', fontSize: 12 }}>{k.toUpperCase()}</span>)}</span></div>
         <div style={{ marginTop: 14, position: 'relative' }}>
           {x ? <RoundChart asset={a} from={x.startTs} to={x.endTs} strike={x.strike} print={print} height={436} id="dv" padTop={110} labelSide="left" /> : <div className="chart" style={{ height: 436 }} />}
           <div style={{ position: 'absolute', left: 16, top: 12, zIndex: 2 }}><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.08em' }}>{a.symbol}/USD · PYTH</div><div className="disp num glow-gs" style={{ fontSize: print && print.usd >= 1000 ? 40 : 52, lineHeight: 1.05 }}>{print ? `$${num(print.usd, 2)}` : '…'}</div></div>
