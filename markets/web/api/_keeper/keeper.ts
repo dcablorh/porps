@@ -1,12 +1,12 @@
 // GENERATED from markets/keeper/src/keeper.ts by scripts/sync-keeper.sh. Edit the original.
 import { ComputeBudgetProgram, Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, TransactionInstruction } from '@solana/web3.js'
 import { AnchorProvider, BN, Wallet } from '@anchor-lang/core'
-import { createAssociatedTokenAccountIdempotentInstruction, createSyncNativeInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { createAssociatedTokenAccountIdempotentInstruction, createCloseAccountInstruction, createSyncNativeInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token'
 import { SystemProgram } from '@solana/web3.js'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
   ALL_ASSETS, ASSETS, COLLATERALS, SHORT_ROUNDS_MIN_SOL, PM_AMM_MIN_DURATION_SECS, PRESENCE_WALLET, PRESENCE_WINDOW_SECS, roundAllowed, SHORT_HANDOFF_SECS, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
-  MIN_SOL_TO_CREATE, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL, SOL_FEE_RESERVE, USDC_MINT, WSOL_MINT,
+  MIN_SOL_TO_CREATE, WSOL_KEEP_FOR_LIQUIDITY, WSOL_UNWRAP_TARGET_SOL, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL, SOL_FEE_RESERVE, USDC_MINT, WSOL_MINT,
   type Asset, type Collateral, type Horizon,
 } from './config.js'
 import { formatFixed, readPrints, toFixedDp, type PythPrint } from './pyth.js'
@@ -150,6 +150,29 @@ export class Keeper {
     const ata = getAssociatedTokenAddressSync(WSOL_MINT, this.me)
     const sig = await this.send([createAssociatedTokenAccountIdempotentInstruction(this.me, ata, this.me, WSOL_MINT), SystemProgram.transfer({ fromPubkey: this.me, toPubkey: ata, lamports: need }), createSyncNativeInstruction(ata)])
     log(`wrapped ${need / 1e9} SOL for SOL-market liquidity sig=${sig}`)
+  }
+
+  /**
+   * SOL-collateral markets return the builder's liquidity as wSOL, so native SOL (used for market rent) drains while
+   * wSOL grows. When native SOL falls below WSOL_UNWRAP_TARGET_SOL, unwrap returned wSOL back to native SOL, keeping
+   * WSOL_KEEP_FOR_LIQUIDITY wSOL for SOL-round liquidity.
+   */
+  private lastUnwrapAt = 0
+  async unwrapReturnedWsol() {
+    if (Date.now() - this.lastUnwrapAt < 60_000) return
+    const b = await this.balances()
+    if (b.sol >= WSOL_UNWRAP_TARGET_SOL) return
+    const excess = Math.floor((b.wsol - WSOL_KEEP_FOR_LIQUIDITY) * 1e9) / 1e9
+    if (excess < 0.01) return
+    this.lastUnwrapAt = Date.now()
+    const ata = getAssociatedTokenAddressSync(WSOL_MINT, this.me)
+    const keep = Math.max(0, Math.round((b.wsol - excess) * 1e9))
+    const ixs = [createCloseAccountInstruction(ata, this.me, this.me), createAssociatedTokenAccountIdempotentInstruction(this.me, ata, this.me, WSOL_MINT)]
+    if (keep > 0) ixs.push(SystemProgram.transfer({ fromPubkey: this.me, toPubkey: ata, lamports: keep }), createSyncNativeInstruction(ata))
+    try {
+      const sig = await this.send(ixs)
+      log(`unwrapped ${excess} wSOL to native SOL (was ${b.sol.toFixed(4)} native, ${b.wsol.toFixed(4)} wSOL; kept ${keep / 1e9} wSOL for SOL-round liquidity) sig=${sig}`)
+    } catch (err) { log('unwrap wSOL failed', short(err)) }
   }
 
   async send(ixs: TransactionInstruction[]) {
@@ -430,6 +453,9 @@ export class Keeper {
     const rs = await this.resolver()
     const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
     const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
+
+    // 0. Keep enough native SOL for rent by unwrapping returned wSOL.
+    await this.unwrapReturnedWsol().catch((err) => log('unwrap wSOL failed', short(err)))
 
     // 1. Open windows first so a slow settle/recover, or a Hermes import, can never starve creation.
     await this.openWindows(porps, prints, rs, t)

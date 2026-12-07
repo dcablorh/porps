@@ -124,3 +124,7 @@ export const RESOLVE_GRACE_SECS = Number(env('RESOLVE_GRACE_SECS') || 600)
 export const TICK_MS = Number(env('TICK_MS') || 15_000)
 /** Stop creating markets below this SOL balance (each market costs about 0.04 SOL in rent). */
 export const MIN_SOL_TO_CREATE = Number(env('MIN_SOL_TO_CREATE') || 0.06)
+/** Unwrap returned wSOL back to native SOL when native SOL is below this (rent for new markets). */
+export const WSOL_UNWRAP_TARGET_SOL = Number(env('WSOL_UNWRAP_TARGET_SOL') || 0.4)
+/** wSOL kept in the builder for SOL-round liquidity when unwrapping (SOL 15m 0.02 x3 + 1h 0.04 x3, with handoff overlap). */
+export const WSOL_KEEP_FOR_LIQUIDITY = Number(env('WSOL_KEEP_FOR_LIQUIDITY') || 0.3)
