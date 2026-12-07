@@ -4,6 +4,7 @@ import './design/porps.css'
 import './design/sheet.css'
 import './design/screens.css'
 import './design/pages.css'
+import './design/console.css'
 
 // Solana libs read Buffer at import time, so the app loads after the polyfill.
 import('./App').then(({ mount }) => mount(document.getElementById('root')!))
