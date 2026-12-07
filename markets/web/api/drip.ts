@@ -20,7 +20,10 @@ import bs58 from 'bs58'
 const RPC = process.env.RPC_URL || 'https://api.devnet.solana.com'
 const MINT = new PublicKey('3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ')
 const DRIP = Number(process.env.DRIP_MUSDC || 100)
-const RESERVE = Number(process.env.DRIP_RESERVE_MUSDC || 50)
+const RESERVE = Number(process.env.DRIP_RESERVE_MUSDC || 0)
+/** Smallest drip worth sending (enough for a couple of bets); below this the drip reports empty. */
+const MIN_SEND = Number(process.env.DRIP_MIN_MUSDC || 20)
+const sendable = (stock: number) => Math.min(DRIP, Math.floor(stock - RESERVE))
 const MAX_PER_HOUR = Number(process.env.DRIP_MAX_PER_HOUR || 10)
 const MAX_PER_DAY = Number(process.env.DRIP_MAX_PER_DAY || 40)
 const MAX_PER_IP = Number(process.env.DRIP_MAX_PER_IP || 8)
@@ -74,7 +77,8 @@ export default async function handler(req: Req, res: Res) {
       const kp = dripKey()
       const conn = new Connection(RPC, 'confirmed')
       const stock = await tokenUi(conn, kp.publicKey)
-      return res.status(200).json({ usdc: DRIP, available: stock >= DRIP + RESERVE })
+      const amt = sendable(stock)
+      return res.status(200).json({ usdc: amt >= MIN_SEND ? amt : DRIP, available: amt >= MIN_SEND })
     } catch { return res.status(200).json({ usdc: DRIP, available: false }) }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST or GET only' })
@@ -108,12 +112,13 @@ export default async function handler(req: Req, res: Res) {
       return res.status(429).json({ error: `Play-money drip is busy. Try again in about ${wait} min.` })
     }
     if (drips.length >= MAX_PER_DAY) return res.status(429).json({ error: 'Play-money drip is used up for today. Try again tomorrow.' })
-    if (stock < DRIP + RESERVE) return res.status(503).json({ error: 'Play-money drip is empty right now.' })
+    const amount = sendable(stock)
+    if (amount < MIN_SEND) return res.status(503).json({ error: 'Play-money drip is empty right now.' })
     if (sol < 0.004 * 1e9) return res.status(503).json({ error: 'Play-money drip cannot pay fees right now.' })
 
     const src = getAssociatedTokenAddressSync(MINT, kp.publicKey)
     const dest = getAssociatedTokenAddressSync(MINT, to)
-    const raw = Math.round(DRIP * 1e6)
+    const raw = Math.round(amount * 1e6)
     const tx = new Transaction().add(
       createAssociatedTokenAccountIdempotentInstruction(kp.publicKey, dest, to, MINT),
       createTransferInstruction(src, dest, kp.publicKey, raw),
@@ -121,7 +126,7 @@ export default async function handler(req: Req, res: Res) {
     )
     recent.set(wallet, Date.now()); recent.set(ih, Date.now())
     const signature = await conn.sendTransaction(tx, [kp])
-    return res.status(200).json({ ok: true, signature, usdc: DRIP })
+    return res.status(200).json({ ok: true, signature, usdc: amount })
   } catch (e) {
     const m = String((e as Error).message || e)
     if (/not configured/.test(m)) return res.status(503).json({ error: 'Play-money drip is not configured.' })
