@@ -68,7 +68,7 @@ const Cell = ({ l, v, small }: { l: string; v: React.ReactNode; small?: string }
 function Title({ p, sub }: { p: Pos; sub?: string }) {
   return (
     <div className="row gap12" style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => go(p.m.account.resolved ? `/r/${p.m.pda.toBase58()}` : `/trade/${p.m.pda.toBase58()}`)}>
-      <span className={`avatar ${p.side}`} style={{ width: 42, height: 42, opacity: p.kind === 'lost' ? 0.45 : 1 }}><Ico n={p.side} s={15} c="#06110b" /></span>
+      <span className={`avatar ${p.side}`} style={{ width: 42, height: 42, opacity: p.kind === 'lost' ? 0.45 : 1 }}><Ico n={p.side} s={15} c="#312f27" /></span>
       <div className="col gap6" style={{ minWidth: 0 }}>
         <span className="row gap8"><AssetIcon a={p.m.asset} size={20} /><TF h={p.m.horizon} /><span className="mono num" style={{ fontSize: 15 }}>{windowText(p.m, false)}</span></span>
         <span className="footnote num" style={{ fontSize: 12.5 }}>{sub || `${p.m.asset.symbol} ≥ $${num(p.m.strike, 2)} · round ${short(p.m.pda.toBase58(), 4)}`}</span>
@@ -159,7 +159,7 @@ export function Positions({ m }: { m: boolean }) {
     <div className="plate empty">
       <Html h={K.synth('100%', m ? 160 : 220, { id: 'eg', opacity: 0.2 })} />
       <div style={{ position: 'relative' }} className="col gap16">
-        <div style={{ display: 'flex', justifyContent: 'center' }}><span className="disp" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 26px', borderRadius: 99, background: 'var(--color-lcd-yellow)', color: 'var(--color-lcd-ink)', fontSize: m ? 30 : 38, transform: 'rotate(-3deg)', border: '2px solid var(--color-lcd-line)' }}><Ico n="up" s={22} c="#06110b" /> ?.?? <Ico n="down" s={22} c="#06110b" /></span></div>
+        <div style={{ display: 'flex', justifyContent: 'center' }}><span className="disp" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '10px 26px', borderRadius: 99, background: 'var(--color-lcd-yellow)', color: 'var(--color-lcd-ink)', fontSize: m ? 30 : 38, transform: 'rotate(-3deg)', border: '2px solid var(--color-lcd-line)' }}><Ico n="up" s={22} c="#312f27" /> ?.?? <Ico n="down" s={22} c="#312f27" /></span></div>
         <div className="disp" style={{ fontSize: m ? 26 : 34, lineHeight: 1.05 }}>No positions yet</div>
         <div className="dim" style={{ maxWidth: 460, margin: '0 auto', fontSize: 16, lineHeight: '24px' }}>Pick a round on SOL, BTC or ETH, call Up or Down, and your position shows up here with a live value and countdown.</div>
         <div className="row gap12" style={{ justifyContent: 'center', ...(m ? { flexDirection: 'column', alignItems: 'stretch' } : {}) }}><span className="btn" style={{ cursor: 'pointer' }} onClick={() => go('/markets')}>Open markets <Ico n="ext" s={12} c="#fff" /></span></div>
@@ -170,7 +170,7 @@ export function Positions({ m }: { m: boolean }) {
     <>
       {ready.length > 0 && (
         <div className="claimbar">
-          <div className="row gap16"><span className="avatar up" style={{ width: 46, height: 46 }}><Ico n="check" s={20} c="#06110b" /></span><div className="col gap4"><span className="disp" style={{ fontSize: m ? 20 : 24, lineHeight: 1.1 }}>{ready.length} win{ready.length > 1 ? 's' : ''} ready to claim</span><span className="footnote" style={{ fontSize: 14 }}>{ready.map((p) => `${p.m.asset.symbol} ${p.m.horizon} ${windowText(p.m, false)}`).join(' · ')} · <span className="num">{num(readyAmt, 2)} mUSDC</span></span></div></div>
+          <div className="row gap16"><span className="avatar up" style={{ width: 46, height: 46 }}><Ico n="check" s={20} c="#312f27" /></span><div className="col gap4"><span className="disp" style={{ fontSize: m ? 20 : 24, lineHeight: 1.1 }}>{ready.length} win{ready.length > 1 ? 's' : ''} ready to claim</span><span className="footnote" style={{ fontSize: 14 }}>{ready.map((p) => `${p.m.asset.symbol} ${p.m.horizon} ${windowText(p.m, false)}`).join(' · ')} · <span className="num">{num(readyAmt, 2)} mUSDC</span></span></div></div>
           <div className="cbtn" style={{ cursor: 'pointer', ...(m ? {} : { width: 240 }) }} onClick={() => claim(ready.map((p) => p.holding!).filter(Boolean))}><Ico n="check" s={14} /> Claim {num(readyAmt, 2)} <span className="nu">mUSDC</span></div>
         </div>
       )}

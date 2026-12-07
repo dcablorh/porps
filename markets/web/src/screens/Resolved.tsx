@@ -10,7 +10,7 @@ import { usePositions } from './Positions'
 import { go } from '../router'
 
 const RESOLVE_GRACE_SECS = 600
-const copyBtn = (t: string) => <span style={{ cursor: 'pointer' }} title="Copy" onClick={() => navigator.clipboard.writeText(t)}><Ico n="ticket" s={13} c="#8aa398" /></span>
+const copyBtn = (t: string) => <span style={{ cursor: 'pointer' }} title="Copy" onClick={() => navigator.clipboard.writeText(t)}><Ico n="ticket" s={13} c="#5c6066" /></span>
 
 export function ResolvedList({ m }: { m: boolean }) {
   const { markets, now } = useAppState()
@@ -83,7 +83,7 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
   const row = (l: string, v: React.ReactNode, sub?: React.ReactNode) => <div className="rrow2" key={l}><span className="label">{l}</span><div className="col gap4">{v}{sub ? <span className="footnote num" style={{ fontSize: 12.5, lineHeight: '17px' }}>{sub}</span> : null}</div></div>
   const mono = (t: React.ReactNode, cls = '') => <span className={`mono num ${cls}`} style={{ fontSize: 15 }}>{t}</span>
   const addr = (t: string, href: string) => <span className="row gap8 addr" style={{ wordBreak: 'normal' }}><a href={href} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{short(t)}</a> {copyBtn(t)}</span>
-  const verdict = <span className="verdict" style={{ ...(m ? { fontSize: 24 } : {}), ...(up ? {} : { background: 'var(--color-down)' }) }}><span className="vi"><Ico n={up ? 'up' : 'down'} s={m ? 16 : 20} c={up ? '#3dff9a' : '#ff4d4d'} /></span>{up ? 'Up won' : 'Down won'}</span>
+  const verdict = <span className="verdict" style={{ ...(m ? { fontSize: 24 } : {}), ...(up ? {} : { background: 'var(--color-down)' }) }}><span className="vi"><Ico n={up ? 'up' : 'down'} s={m ? 16 : 20} c="#ffffff" /></span>{up ? 'Up won' : 'Down won'}</span>
   const left = (
     <div className="plate" style={{ padding: m ? 18 : 28, display: 'flex', flexDirection: 'column', gap: m ? 16 : 20 }}>
       <div className="row between" style={{ alignItems: 'flex-start', gap: 16 }}>
@@ -104,10 +104,10 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
         <RoundChart asset={a} from={x.startTs} to={x.endTs} strike={strike} height={m ? 190 : 400} id="rc" padTop={44} kicker={<>{a.symbol} / USD · {windowText(x, false)} · chart: Coinbase 1m reference · Pyth settled</>} />
         <div className="row between mono num" style={{ fontSize: 12, letterSpacing: '.06em', marginTop: 8 }}><span className="row gap6"><span className="dot yellow" />OPEN {hms(x.startTs)}</span><span className="row gap6">CLOSE {hms(x.endTs)}<span className="dot yellow" /></span></div>
       </div>
-      <div className="panel2 row gap12" style={{ padding: '14px 16px', borderRadius: 16, alignItems: 'flex-start' }}><Ico n="info" s={18} c="#8aa398" /><div className="footnote" style={{ fontSize: 14, lineHeight: '20px' }}><span style={{ color: 'var(--color-lcd-text)' }}>How it was decided.</span> Up wins when the close price is at or above the strike. {r ? <>Here ${num(settle, a.dp)} is {settle >= strike ? 'at or above' : 'below'} ${r.k}, so every {up ? 'Up' : 'Down'} share pays 1.00 mUSDC and {up ? 'Down' : 'Up'} pays 0.</> : null}</div></div>
+      <div className="panel2 row gap12" style={{ padding: '14px 16px', borderRadius: 16, alignItems: 'flex-start' }}><Ico n="info" s={18} c="#5c6066" /><div className="footnote" style={{ fontSize: 14, lineHeight: '20px' }}><span style={{ color: 'var(--color-lcd-text)' }}>How it was decided.</span> Up wins when the close price is at or above the strike. {r ? <>Here ${num(settle, a.dp)} is {settle >= strike ? 'at or above' : 'below'} ${r.k}, so every {up ? 'Up' : 'Down'} share pays 1.00 mUSDC and {up ? 'Down' : 'Up'} pays 0.</> : null}</div></div>
       {mine.map((q) => (
         <div key={q.side} className="row between" style={{ padding: '16px 18px', borderRadius: 16, background: q.kind === 'lost' ? 'var(--color-down-tint)' : 'var(--color-up-tint)', border: `1.5px solid ${q.kind === 'lost' ? 'var(--color-down-line)' : 'var(--color-up-line)'}`, gap: 14, ...(m ? { flexDirection: 'column', alignItems: 'stretch' } : {}) }}>
-          <div className="row gap12"><span className={`avatar ${q.side}`} style={{ width: 42, height: 42 }}><Ico n={q.side} s={15} c="#06110b" /></span><div className="col gap4"><span className="mono" style={{ fontSize: 15 }}>You called {q.side === 'up' ? 'Up' : 'Down'} · {num(q.cost, 2)} mUSDC</span><span className="footnote num" style={{ fontSize: 13 }}>{num(q.bought, 2)} shares · {q.kind === 'lost' ? 'payout 0.00' : `payout ${num(q.kind === 'claimed' ? q.paid : q.shares, 2)} mUSDC`}</span></div></div>
+          <div className="row gap12"><span className={`avatar ${q.side}`} style={{ width: 42, height: 42 }}><Ico n={q.side} s={15} c="#312f27" /></span><div className="col gap4"><span className="mono" style={{ fontSize: 15 }}>You called {q.side === 'up' ? 'Up' : 'Down'} · {num(q.cost, 2)} mUSDC</span><span className="footnote num" style={{ fontSize: 13 }}>{num(q.bought, 2)} shares · {q.kind === 'lost' ? 'payout 0.00' : `payout ${num(q.kind === 'claimed' ? q.paid : q.shares, 2)} mUSDC`}</span></div></div>
           {q.kind === 'won' ? <div className="cbtn" style={{ cursor: 'pointer', ...(m ? {} : { width: 190 }) }} onClick={() => q.holding && claim([q.holding])}><Ico n="check" s={14} /> Claim {num(q.shares, 2)}</div> : q.kind === 'claimed' ? <div className="cdone" style={m ? undefined : { width: 190 }}><Ico n="check" s={14} /> Claimed</div> : <div className="cdone" style={{ color: 'var(--color-lcd-dim)', ...(m ? {} : { width: 190 }) }}>Nothing to claim</div>}
         </div>
       ))}
@@ -137,7 +137,7 @@ export function Receipt({ pda, m }: { pda: string; m: boolean }) {
         {row('Settlement tx', <span className="row gap8 addr" style={{ wordBreak: 'normal' }}>{short(r.sig, 6)} <Link href={txUrl(r.sig)} small>View on Explorer</Link></span>, signer && viaR ? `Sent by ${short(signer.payer, 4)} · resolve is permissionless` : `Signed by the keeper ${short(BUILDER.toBase58(), 4)}`)}
         <div className="col gap10" style={{ padding: '14px 0 6px', borderTop: '1px dashed var(--color-lcd-line)' }}>
           <span className="label" style={{ color: 'var(--color-lcd-text)' }}>Checks this page ran on chain data</span>
-          {checks.map((k) => <div className="check" key={k.text}><span className="ok" style={k.ok ? undefined : { background: 'var(--color-lcd-yellow)' }}><Ico n={k.ok ? 'check' : 'info'} s={12} c="#06110b" /></span><span>{k.text}</span></div>)}
+          {checks.map((k) => <div className="check" key={k.text}><span className="ok" style={k.ok ? undefined : { background: 'var(--color-lcd-yellow)' }}><Ico n={k.ok ? 'check' : 'info'} s={12} c="#312f27" /></span><span>{k.text}</span></div>)}
         </div>
       </>}
       <div className="col gap12" style={{ paddingTop: 16, borderTop: '1px dashed var(--color-lcd-line)', marginTop: 10 }}>

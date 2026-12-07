@@ -35,7 +35,7 @@ function Device({ w, x, rot = 0 }: { w: number; x?: PorpsMarket; rot?: number })
         <div className="payout"><div><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.1em' }}>STAKE · {STAKE} mUSDC</div><div className="disp num" style={{ fontSize: 36, lineHeight: 1.1 }}>{st ? st.price.toFixed(2) : '0.50'}<span className="mono dim" style={{ fontSize: 14 }}> / share</span></div></div><div style={{ textAlign: 'right' }}><div className="mono dim" style={{ fontSize: 12, letterSpacing: '.1em' }}>PAYS IF UP</div><div className="disp num green glow-g" style={{ fontSize: 36, lineHeight: 1.1 }}>{shares ? num(shares, 2) : '—'}</div></div></div>
         <div className="mono dim" style={{ textAlign: 'center', fontSize: 12, letterSpacing: '.08em', marginTop: 12 }}>PYTH PRICE DECIDES · MOCK USDC · DEVNET ONLY</div>
       </div>
-      <div className="lcd2"><div style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600 }}>Press ▲ or ▼ to call {a.symbol} in {x ? tf(x.horizon) : '1H'}.</div><div className="row gap12" style={{ marginTop: 34 }}><span className="chip" style={{ borderColor: 'rgba(61,255,154,.6)', color: '#3dff9a', fontSize: 12, borderRadius: 8 }}>LIVE</span><span className="mono dim" style={{ fontSize: 12, lineHeight: '16px', letterSpacing: '.04em' }}>STAKE {STAKE} mUSDC = {shares ? num(shares, 2) : '—'} SHARES<br />DEVNET · NO CASH VALUE</span></div></div>
+      <div className="lcd2"><div style={{ fontSize: 18, lineHeight: '24px', fontWeight: 600 }}>Press ▲ or ▼ to call {a.symbol} in {x ? tf(x.horizon) : '1H'}.</div><div className="row gap12" style={{ marginTop: 34 }}><span className="chip live">LIVE</span><span className="mono dim" style={{ fontSize: 13, lineHeight: '18px', letterSpacing: '.04em' }}>STAKE {STAKE} mUSDC = {shares ? num(shares, 2) : '—'} SHARES<br />DEVNET · NO CASH VALUE</span></div></div>
       <div className="redkey" style={{ cursor: 'pointer' }} onClick={() => go(x ? `/trade/${x.pda.toBase58()}?side=up` : '/markets')}>TRADE</div>
     </div></div>
   )
@@ -47,14 +47,14 @@ export function Landing({ m }: { m: boolean }) {
   // the device shows a BTC round when one is live (as in the design), else the first live round
   const first = live.find((x) => x.asset.symbol === 'BTC') || live[0]
   const last = resolvedRounds(markets || [])[0]
-  const cta = (t: string) => <span className="btn" style={{ cursor: 'pointer', ...(m ? { width: '100%' } : {}) }} onClick={() => go('/markets')}>{t} <Ico n="ext" s={12} c="#fff" /></span>
+  const cta = (t: string) => <span className="btn" style={{ cursor: 'pointer', ...(m ? { width: '100%' } : {}) }} onClick={() => go('/markets')}>{t} <Ico n="ext" s={12} c="#312f27" /></span>
   const hero = (
     <div className="plate hero land">
       <Html h={K.synth('100%', m ? 150 : 240, { id: 'hg', opacity: 0.22 })} />
       <div className={`col ${m ? '' : 'gap20'}`} style={{ position: 'relative', ...(m ? { alignItems: 'stretch', width: '100%', gap: 16 } : {}) }}>
         <span className="chip yellow">Mock USDC · Solana devnet</span>
-        <div className="disp h1">Call crypto<br /><span className="green glow-g">up or down.</span></div>
-        <div className="dim" style={{ maxWidth: 520, fontSize: m ? 16 : 18, lineHeight: m ? '24px' : '27px' }}>Rolling 1 hour and 15 minute rounds on {ASSETS.map((a) => a.symbol).join(', ')}. Press <Ico n="up" s={13} c="#3dff9a" /> Up or <Ico n="down" s={13} c="#ff4d4d" /> Down, see your payout first, and a live Pyth price settles the round. No install, no wallet setup.</div>
+        <div className="disp h1">Call crypto<br /><span className="mark">up or down.</span></div>
+        <div className="dim" style={{ maxWidth: 520, fontSize: m ? 16 : 18, lineHeight: m ? '24px' : '27px' }}>Rolling 1 hour and 15 minute rounds on {ASSETS.map((a) => a.symbol).join(', ')}. Press <Ico n="up" s={13} c="#312f27" /> Up or <Ico n="down" s={13} c="#f34646" /> Down, see your payout first, and a live Pyth price settles the round. No install, no wallet setup.</div>
         <div className="footnote" style={{ maxWidth: 520, fontSize: 13, lineHeight: '19px' }}>Built in Accra, Ghana. A phone-first way to call a price you already watch, without an exchange account. The app is not limited to Ghana. Devnet play money only.</div>
         <div className={m ? 'col gap10' : 'row gap12'} style={{ marginTop: m ? 0 : 6 }}>{cta('Open markets')}<a className="btn ghost" style={m ? { width: '100%' } : undefined} href="#how">How it works</a></div>
         <div className={m ? 'col gap10' : 'row gap12'} style={{ marginTop: m ? 4 : 14 }}>
@@ -132,7 +132,7 @@ export function Landing({ m }: { m: boolean }) {
     <div className="col gap20">
       <div className="row between" style={{ alignItems: 'flex-end', gap: 12 }}><Sec kicker="Live on devnet" title="Open now" />{m ? null : <a className="plink" style={{ cursor: 'pointer' }} onClick={() => go('/markets')}>All markets <Ico n="ext" s={12} /></a>}</div>
       <div style={{ display: 'grid', gridTemplateColumns: m ? '1fr' : '1fr 1fr', gap: 16 }}>{live.slice(0, 4).map((x) => (
-        <div className="panel" key={x.pda.toBase58()} style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, cursor: 'pointer' }} onClick={() => go(`/trade/${x.pda.toBase58()}`)}>
+        <div className="panel round" key={x.pda.toBase58()} style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14, cursor: 'pointer' }} onClick={() => go(`/trade/${x.pda.toBase58()}`)}>
           <div className="row between"><span className="row gap8"><AssetIcon a={x.asset} size={22} /><TF h={x.horizon} /><span className="mono num dim" style={{ fontSize: 13 }}>{x.asset.symbol} · {windowText(x, false)}</span></span><Lead m={x} print={prints[x.asset.symbol]} /></div>
           <div className="row between"><div className="col gap4"><span className="label">Strike</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>${num(x.strike, 2)}</span></div><div className="col gap4" style={{ alignItems: 'center' }}><span className="label">Closes in</span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{clock(x.endTs - now)}</span></div><div className="col gap4" style={{ alignItems: 'flex-end' }}><span className="label">Volume · <span className="nu">mUSDC</span></span><span className="disp num" style={{ fontSize: 24, lineHeight: 1 }}>{num(stats?.byMarket?.[x.pda.toBase58()]?.volume ?? 0, 2)}</span></div></div>
           <OddsRow up={marketState(x.account, now).price} />
