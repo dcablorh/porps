@@ -55,7 +55,7 @@ export function TradeLcd({ x, side, calc, busy, hz }: { x: PorpsMarket; side: 'u
       <LcdHead />
       <div className="row between"><span className="con-title">Up / Down</span><TfSeg hz={x.horizon} setHz={switchHz} /></div>
       <div className="row between" style={{ marginTop: -2 }}>
-        <span className="w con-net" style={{ gap: 5, letterSpacing: '.04em', cursor: 'pointer' }} onClick={() => go('/markets')}><AssetIcon a={x.asset} size={18} /><b style={{ color: '#312f27' }}>{x.asset.symbol} UP OR DOWN</b> · {tf(x.horizon)} · {windowText(x)}</span>
+        <span className="w con-net" style={{ display: "inline-flex", alignItems: "center", gap: 5, letterSpacing: '.04em', cursor: 'pointer' }} onClick={() => go('/markets')}><AssetIcon a={x.asset} size={18} /><b style={{ color: '#312f27' }}>{x.asset.symbol} UP OR DOWN</b> · {tf(x.horizon)} · {windowText(x)}</span>
       </div>
       <div className="con-chart" style={{ height: 200, flex: 'none' }}>
         <div className="k"><small>{x.asset.symbol}/USD · PYTH</small><b>{print ? `$${num(print.usd, 2)}` : '…'}</b></div>
@@ -81,7 +81,7 @@ export function TradeLcd({ x, side, calc, busy, hz }: { x: PorpsMarket; side: 'u
         </div>
       )}
       <Presets disabled={calc.halted || busy} />
-      <div className="con-foot">Pyth price decides · devnet USDC or SOL · devnet only{calc.stake > calc.bal ? <><br />Not enough {c.sym}</> : null}</div>
+      <div className="con-foot">Pyth decides · devnet USDC or SOL · devnet only</div>
       {busy && side && (
         <div className="con-over"><div className="con-card">
           <div className="row between"><span className="l">Pending · devnet</span><span className="con-spin" /></div>

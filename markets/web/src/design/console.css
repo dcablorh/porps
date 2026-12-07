@@ -269,3 +269,6 @@
 .con-menu .walletmenu { position: static; width: 100%; max-width: none; margin-top: 6px; }
 .con-wallet-inline { display: flex; flex-direction: column; gap: 6px; }
 .con-lcd .con-menu { position: relative; z-index: 6; background: var(--color-paper); flex: 1; }
+/* keep the LCD's last line above the notch that overlaps the screen's lower-left corner */
+.con-lcd { padding-bottom: 4px; }
+.con-foot { padding-bottom: 10px; }

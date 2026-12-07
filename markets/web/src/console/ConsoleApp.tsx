@@ -84,7 +84,7 @@ function ConsoleInner() {
     else hint = <><Tri s={11} down={side === 'down'} c={side === 'down' ? '#f34646' : undefined} /> {side === 'up' ? 'Up' : 'Down'} picked. Pays if {tradeX.asset.symbol} ends {side === 'up' ? 'at or above' : 'below'} ${num(tradeX.strike, 2)}</>
     sub = busy ? <><span className="chip panel2" style={{ fontSize: 10, padding: '2px 8px' }}>Pending</span><span>Keys locked until devnet confirms</span></>
       : closed ? <><span className="chip panel2" style={{ fontSize: 10, padding: '2px 8px' }}>Closed</span><span>Pyth settles the round</span></>
-        : <><span className="chip live">Live</span><span>Stake {num(stake, tradeX?.coll.dp ?? 2)} {tradeX?.coll.sym ?? ''}{side && calc ? ` · ${num(calc.shares, 2)} shares` : ''}</span></>
+        : <><span className="chip live">Live</span><span>{calc && calc.stake > calc.bal ? `Not enough ${tradeX?.coll.sym ?? ''}` : `Stake ${num(stake, tradeX?.coll.dp ?? 2)} ${tradeX?.coll.sym ?? ''}${side && calc ? ` · ${num(calc.shares, 2)} shares` : ''}`}</span></>
   } else if (mode === 'positions') {
     const p = positions[Math.min(focus, Math.max(0, positions.length - 1))]
     up = { sub: 'Prev', disabled: !positions.length, label: 'Previous row', onPress: () => moveFocus(-1, positions.length) }
