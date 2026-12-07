@@ -4,7 +4,7 @@ export const go = (path: string) => { location.hash = `#${path}`; scrollTo(0, 0)
 function read() {
   const h = location.hash.replace(/^#/, '')
   // The Stats page was removed; old #/stats links land on Markets and the address bar is updated to match.
-  if (h === 'stats' || h.startsWith('stats?')) { history.replaceState(null, '', '#/markets'); return { path: '/markets', query: new URLSearchParams() } }
+  if (h.replace(/^\//, '') === 'stats' || h.replace(/^\//, '').startsWith('stats?')) { history.replaceState(null, '', '#/markets'); return { path: '/markets', query: new URLSearchParams() } }
   const [path, q] = h.split('?')
   return { path: path || '/', query: new URLSearchParams(q || '') }
 }
