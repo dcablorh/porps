@@ -62,6 +62,7 @@ export class Keeper {
   client: PmAmmClient
   ledger: Ledger = { markets: {} }
   lastFaucet = 0
+  private missedWindow = new Set<string>()
   /** Markets whose liquidity is already back (or that had nothing to claim), per process. */
   done = new Set<string>()
   /** porps_resolver status, refreshed every few minutes. */
@@ -203,10 +204,19 @@ export class Keeper {
     if (!pm || !rs.cfg) return
     const pmk = R.decodePorpsMarket(pm.data)
     const p = { feedId: print.feedIdHex, price: print.price, conf: print.conf, exponent: print.exponent, publishTime: print.publishTime, fullyVerified: print.verified }
+    // Trading has already ended (caller only settles expired markets). Withdraw LP even if the
+    // Pyth print is not yet in the window, or if the window was missed, so mUSDC is not stuck.
+    await this.withdrawBeforeResolve(pda)
     const why = R.checkSettlePrint(p, rs.cfg, pmk)
     if (why === 'PriceBeforeExpiry') return
-    if (why) { log(`resolver: cannot settle ${pda.toBase58()} yet (${why}); needs a print inside its settle window`); return }
-    await this.withdrawBeforeResolve(pda)
+    if (why) {
+      const id = pda.toBase58()
+      if (!this.missedWindow.has(id)) {
+        log(`resolver: cannot settle ${id} yet (${why}); needs a print inside its settle window`)
+        if (why === 'PriceOutsideSettleWindow') this.missedWindow.add(id)
+      }
+      return
+    }
     const a = parsed.asset
     const settle = toFixedDp(print.price, print.exponent, a.dp)
     // on chain: UP iff settle >= strike at full precision (exponents normalised)
