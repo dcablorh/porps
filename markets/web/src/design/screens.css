@@ -53,7 +53,6 @@ body.m { padding: 0; }
 .verdict .vi { width: 44px; height: 44px; border-radius: 50%; background: var(--color-lcd-ink); display: grid; place-items: center; }
 
 /* stats */
-.sample { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--color-sample-bg); border: 1.5px dashed var(--color-sample-line); color: var(--color-lcd-yellow); }
 .sgrid2 { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
 .trow { display: grid; grid-template-columns: 40px 1.6fr 1fr .7fr 110px; gap: 16px; align-items: center; padding: 14px 0; border-top: 1px dashed var(--color-lcd-line); }
 .trow:first-of-type { border-top: 0; }

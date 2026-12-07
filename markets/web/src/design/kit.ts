@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* Porps design kit: inline SVG icons, chart, synth floor, countdown ring, shared demo data. Demo values only (devnet). */
+/* Porps design kit: inline SVG icons, chart floor, sparkline and countdown ring. Charts in the app are fed live prices, not this file. */
 /* eslint-disable */
 // Ported from the Porps design kit (/workspace/porps-design/src/kit.js): SVG strings for icons, charts and rings.
 export const K: any = {};
@@ -20,15 +20,6 @@ K.icon = {
   grid: (s = 14, c = 'currentColor') => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 16 16" fill="${c}"><rect x="1.5" y="1.5" width="5.5" height="5.5" rx="1.4"/><rect x="9" y="1.5" width="5.5" height="5.5" rx="1.4"/><rect x="1.5" y="9" width="5.5" height="5.5" rx="1.4"/><rect x="9" y="9" width="5.5" height="5.5" rx="1.4"/></svg>`,
   ticket: (s = 14, c = 'currentColor') => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.8"><path d="M2 4.2h12v2.4a1.6 1.6 0 0 0 0 3.2v2.4H2V9.8a1.6 1.6 0 0 0 0-3.2z" stroke-linejoin="round"/><path d="M9.6 4.4v7.4" stroke-dasharray="1.6 1.6"/></svg>`,
   stats: (s = 14, c = 'currentColor') => `<svg class="ico" width="${s}" height="${s}" viewBox="0 0 16 16" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 12.6 6 8l3 3 5.2-6.4"/><path d="M10.6 4.6h3.6v3.6"/></svg>`,
-};
-
-/* seeded walk ending at `end` (only used by the landing device art) */
-K.walk = (seed, n, start, end, vol) => {
-  let s = seed; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647) - 0.5;
-  const p = [start];
-  for (let i = 1; i < n; i++) p.push(p[i - 1] + r() * vol);
-  const drift = (end - p[n - 1]);
-  return p.map((v, i) => +(v + drift * (i / (n - 1))).toFixed(3));
 };
 
 /* SynthGrid (console-screens SynthGrid): perspective floor that fades up into the panel */
