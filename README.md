@@ -1,13 +1,16 @@
-# Porps — call SOL, BTC or ETH up or down in 5-minute to 1-hour rounds, on pm-AMM, settled by Pyth
+# Porps: phone-first up/down prediction rounds for crypto users in Ghana
 
-**Porps is a phone-first prediction market on Solana.** Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth price. You call **UP** (it ends at or above that strike) or **DOWN**, stake devnet USDC or SOL, and the round settles from Pyth when the clock runs out. Every round is its own market on Spark's **pm-AMM** program, so odds are live and come from a shared pool, not a house setting the price. Open the site and a burner wallet with a one-time 200 USDC grant is ready, or connect Phantom, Solflare or any Solana wallet.
+**Value in one line:** Porps lets anyone in **Accra, Ghana** make a small, short call on a crypto price ("will SOL be higher in 15 minutes?") from a phone browser, in under a minute, with **no install, no exchange account and no leverage**. The most you can lose is the stake you choose, the odds come from a shared on-chain pool (Spark's **pm-AMM**), and the result is settled by **Pyth**, so anyone can check it.
 
-| | |
+Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth price. You call **UP** (it ends at or above that strike) or **DOWN**, stake devnet USDC or SOL, and see your payout before you confirm. Open the site and a burner wallet with a one-time 200 USDC grant is ready, or connect Phantom, Solflare or any Solana wallet.
+
+| At a glance | |
 | --- | --- |
+| **Program IDs (devnet)** | pm-AMM: [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) · Porps `porps_resolver`: [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) · all addresses: [On-chain programs and addresses](#on-chain-programs-and-addresses-devnet) |
 | **Live app** | **https://porps-markets.vercel.app** (Solana devnet) |
 | **Demo video** | _YouTube link: added before submission_ |
 | **Code** | this repo, branch `feat/markets`, folder [`markets/`](markets) |
-| **Team** | Accra, Ghana: Royale Alaka (Godrich Armah, [@RicheySon](https://github.com/RicheySon)) and [@dcablorh](https://github.com/dcablorh) |
+| **Team** | Accra, Ghana: DC ([@dcablorh](https://github.com/dcablorh)), Royale Alaka (Godrich Armah, [@RicheySon](https://github.com/RicheySon)) and Richmond Andoh ([@Richy_dev1](https://x.com/Richy_dev1)) |
 | **Built on** | pm-AMM (Spark / $PREDICT) · Pyth push oracles · Solana devnet · Wallet Standard + Mobile Wallet Adapter |
 
 > Devnet only. Devnet USDC and devnet SOL have no cash value. Not financial advice.
@@ -32,6 +35,10 @@ Most people we know who want to act on a short view ("will SOL be higher in an h
 3. **Long-dated prediction markets.** They are thin on short windows and order books sit empty for a 15-minute question.
 
 Porps is built for that Accra user. It's **one phone screen**, a **fixed, known maximum loss** (your stake), a **round that is always on**, odds from a **shared on-chain pool**, and a result **you can check against Pyth**. It runs in any mobile browser with no install. A burner wallet removes the "first get a funded Solana wallet" wall, and people who already use Phantom or Solflare can connect them. Stakes start at 5 USDC or 0.05 SOL.
+
+**A user story (the person we design for).** Kofi is a 22-year-old student at Accra Technical University. He follows SOL on his phone and has a view on the next 15 minutes, but he has never opened a futures exchange. He opens **https://porps-markets.vercel.app** in Chrome on his Android phone. A burner wallet appears, already holding the 200 USDC one-time grant (devnet). He picks the **SOL 15m** round, presses **UP**, turns the stake dial to **10 USDC**, and sees the quote: about 0.50 per share, pays about 19 USDC if UP, fee 2% (0.20 USDC). He presses **TRADE**. Fifteen minutes later, **Positions** shows WON or LOST, and if he won he presses **CLAIM**. He can open the round's **receipt** and compare the settle price with Pyth himself. His worst case was known from the start: 10 USDC. If he already uses Phantom or Solflare, he connects it instead, and Porps reconnects it the next time he opens the site.
+
+Kofi is a persona, not a recorded user. Today the app is on devnet with test tokens that have no cash value.
 
 Ghana's new VASP licensing regime is also why Porps is on devnet today. We want the product, the oracle path and the user experience proven in public before any real-money launch, which would be licensed (see [Roadmap](#roadmap)). The app is not geofenced. Anyone anywhere can use it, and we do not claim a Ghanaian user base yet.
 
@@ -169,7 +176,32 @@ pm-AMM resolution is authority-only: the market's authority reports the outcome.
 - **Current rounds (USDC and SOL collateral).** The keeper wallet `AoZNpDaj…TWre` is the market authority. Every open and every resolve carries an SPL Memo in the same transaction with the Pyth feed account, feed id, raw price, exponent, confidence and publish time. The receipt screen re-reads those records and checks the feed, the signer, the publish window (or flags it late) and the at-or-above rule against the on-chain outcome. Anyone can compare the recorded price with Pyth's public history.
 - **`porps_resolver` (live on devnet, used for the SOL and BTC mock-USDC rounds on 5–7 Dec, 41 markets).** The market authority is the resolver PDA `BY3pVhc…R2gym`, so the keeper cannot pick the outcome. `resolve` is **permissionless** and accepts only a fully verified Pyth `PriceUpdateV2` for the market's feed, inside the settle window and within a confidence cap. It writes an Audit PDA that the receipt re-reads. The resolver config currently holds one collateral mint (the retired mock USDC). Re-pointing it at the USDC and wSOL rounds is the first roadmap item.
 
+## Repository map
+
+**This entry (new, 5–8 Dec) is everything under [`markets/`](markets).** The other top-level folders are the earlier handheld console (Dev3pack, November), kept for reference.
+
+```
+porps/
+├── markets/                         ← Porps Markets (this hackathon)
+│   ├── web/                         React + Vite app and Vercel functions (Vercel root: markets/web)
+│   │   ├── src/console/             orange handheld-console UI (Markets, Trade, Positions, Resolved)
+│   │   ├── src/screens/             landing and fallback screens
+│   │   ├── src/lib/                 pm-AMM quotes, Pyth, wallets, burner, collateral, history
+│   │   ├── api/                     grant, gas drip, presence heartbeat, keeper tick, RPC proxy, stats
+│   │   └── vercel.json              same-origin /api/rpc edge proxy
+│   ├── keeper/                      round keeper: open, fund, withdraw, resolve (src/), watchdog
+│   ├── resolver/                    porps_resolver Anchor program (programs/), TS client, tests
+│   └── docs/why-pm-amm.md           why pm-AMM fits short binary rounds
+├── docs/                            earlier-console.md, architecture, program, relayer, design, screenshots
+├── app/                             earlier Android console (Expo / React Native, Mobile Wallet Adapter)
+├── services/relayer/                earlier console relayer and Byte game API
+├── artifacts/, images/              design artboards and images
+└── LICENSE                          Apache-2.0
+```
+
 ## Run it
+
+**Prerequisites:** Node.js 20+ and npm. For the resolver: Rust, the Solana CLI 4.3+ and Anchor. Fund test keypairs from <https://faucet.solana.com> (devnet SOL) and <https://faucet.circle.com> (devnet USDC).
 
 ```bash
 # web app (Vite + React) and its Vercel API functions
@@ -214,10 +246,11 @@ A student team from **Accra, Ghana** (Accra Technical University). Our previous 
 
 - **Royale Alaka** (Godrich Armah), [@RicheySon](https://github.com/RicheySon), [@RoyaleAlaka](https://x.com/RoyaleAlaka): keeper, pm-AMM and Pyth integration, `porps_resolver`, web app and API.
 - **[@dcablorh](https://github.com/dcablorh)**: repository owner, handheld console design and visual work.
+- **Richmond Andoh**, [@Richy_dev1](https://x.com/Richy_dev1): teammate.
 
 ## License
 
-Apache License 2.0 (see `app/LICENSE`). pm-AMM, Pyth and the Solana libraries keep their own licenses.
+Apache License 2.0 (see [`LICENSE`](LICENSE); the same file is also at `app/LICENSE`). pm-AMM, Pyth and the Solana libraries keep their own licenses.
 
 ## The earlier console (pre-hackathon)
 
