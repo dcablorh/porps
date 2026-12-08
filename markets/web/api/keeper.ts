@@ -16,6 +16,7 @@ const MIN_GAP_MS = 20_000
 /** The function is killed at 60 s; keep the tick's own budget and the response well inside that. */
 const TICK_BUDGET_MS = Number(process.env.KEEPER_TICK_BUDGET_MS || 32_000)
 const RESPONSE_BUDGET_MS = 36_000
+const RPC_TRANSIENT = /rpc \d{3}|rate.?limit|too many requests|fetch failed|429|timed? ?out/i
 
 function builder(): Keypair {
   const raw = (process.env.PORPS_BUILDER_KEY || '').trim()
@@ -40,7 +41,16 @@ export default async function handler(_req: unknown, res: { setHeader(k: string,
       const r = running
       pending = await Promise.race([r.then(() => false), new Promise<boolean>((ok) => setTimeout(() => ok(true), RESPONSE_BUDGET_MS))])
     }
-    res.status(200).json({ ok: pending ? true : last.ok, pending, ranAt: Math.floor(last.at / 1000), note: pending ? 'tick still running, continues in the background of this invocation' : last.note })
+    // Devnet RPCs sometimes rate-limit every endpoint for a few seconds. That is transient: the next ping (cron every
+    // few minutes, or the web app) retries, so answer 200 ok:true with degraded:true instead of reporting a failure.
+    const transient = !pending && !last.ok && RPC_TRANSIENT.test(last.note || '')
+    res.status(200).json({
+      ok: pending || transient ? true : last.ok,
+      pending,
+      ...(transient ? { degraded: true } : {}),
+      ranAt: Math.floor(last.at / 1000),
+      note: pending ? 'tick still running, continues in the background of this invocation' : last.note,
+    })
   } catch (e) {
     res.status(503).json({ ok: false, error: short(e).slice(0, 160) })
   }
