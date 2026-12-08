@@ -14,6 +14,34 @@ import { memoIx, type OpenRecord, type ResolveRecord } from './audit.js'
 import { R, RESOLVER_AUTHORITY, resolverStatus, useResolverFor, type ResolverStatus } from './resolver.js'
 
 const MARKET_SIZE = 443
+
+/**
+ * RPC fetch with a hard per-attempt timeout and devnet fallbacks. web3.js retries HTTP 429 on its own with growing
+ * delays and no cap, so on Vercel (where public devnet rate-limits the function's egress) a tick could spin on 429s
+ * until the 60 s function limit and /api/keeper answered 504. Here a 429/5xx/timeout moves to the next devnet RPC.
+ */
+const RPC_FALLBACKS = Array.from(new Set([RPC_URL, 'https://devnet.rpcpool.com', 'https://solana-devnet.api.onfinality.io/public', 'https://api.devnet.solana.com']))
+const rpcSleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+export async function keeperRpcFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const orig = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+  const urls = [orig, ...RPC_FALLBACKS.filter((u) => u !== orig)]
+  let last: unknown = new Error('Could not reach Solana devnet')
+  for (let round = 0; round < 2; round++) {
+    for (const u of urls) {
+      const ac = new AbortController()
+      const timer = setTimeout(() => ac.abort(), 8_000)
+      try {
+        const r = await fetch(u, { ...init, signal: ac.signal })
+        if (r.status === 429 || r.status >= 500) { last = new Error(`rpc ${r.status} from ${new URL(u).host}`); continue }
+        return r
+      } catch (e) {
+        last = ac.signal.aborted ? new Error(`rpc timeout from ${new URL(u).host}`) : e
+      } finally { clearTimeout(timer) }
+    }
+    await rpcSleep(300 * (round + 1))
+  }
+  throw last
+}
 /** Shape of markets/resolver/client used for missed-window Hermes settles (loaded at runtime, box keeper only). */
 interface HermesClient {
   fetchPorpsMarket(conn: Connection, pda: PublicKey): Promise<{ feedId: string } | null>
@@ -74,7 +102,7 @@ export interface Ledger {
 export interface LedgerStore { load(): Ledger | null; save(l: Ledger): void }
 
 export class Keeper {
-  conn = new Connection(RPC_URL, 'confirmed')
+  conn = new Connection(RPC_URL, { commitment: 'confirmed', fetch: keeperRpcFetch, disableRetryOnRateLimit: true })
   client: PmAmmClient
   ledger: Ledger = { markets: {} }
   lastFaucet = 0
@@ -94,9 +122,9 @@ export class Keeper {
     conn.confirmTransaction = async (strategy: unknown) => {
       const st = strategy as { signature?: string; lastValidBlockHeight?: number }
       const sig = typeof strategy === 'string' ? strategy : st.signature!
-      const deadline = Date.now() + 60_000
+      const deadline = Date.now() + 30_000
       while (Date.now() < deadline) {
-        const r = (await this.conn.getSignatureStatuses([sig])).value[0]
+        const r = (await this.conn.getSignatureStatuses([sig]).catch(() => ({ value: [null] }))).value[0]
         if (r?.err) throw new Error(`Transaction ${sig} failed: ${JSON.stringify(r.err)}`)
         if (r && (r.confirmationStatus === 'confirmed' || r.confirmationStatus === 'finalized')) return { context: { slot: r.slot }, value: { err: null } }
         if (st.lastValidBlockHeight && (await this.conn.getBlockHeight('confirmed')) > st.lastValidBlockHeight) break
@@ -417,6 +445,18 @@ export class Keeper {
     return this.presenceAt
   }
 
+  /** Deadline for this tick (ms epoch); set by the serverless endpoint so one invocation stays under the function limit. */
+  tickDeadline = Infinity
+  outOfTime() { return Date.now() > this.tickDeadline }
+
+  /** True if the market for this window already exists on chain (created by the other keeper). */
+  async marketExists(a: Asset, h: Horizon, endTs: number, c: Collateral) {
+    try {
+      const info = await this.conn.getAccountInfo(this.client.marketPda(marketIdFor(a, h, endTs, c)), 'confirmed')
+      return !!info && info.owner.equals(PM_AMM_PROGRAM_ID)
+    } catch { return false }
+  }
+
   async openWindows(porps: { pda: PublicKey; m: MarketAccount; p: ReturnType<typeof parseName> }[], prints: Map<string, PythPrint>, rs: ResolverStatus, t: number) {
     const b0 = await this.balances()
     // Fee/rent budget: native SOL above the reserve, plus wrapped SOL the builder can unwrap (it is still its SOL).
@@ -458,7 +498,15 @@ export class Keeper {
           if (!(await this.canFund(c, liq))) { this.warnOnce(`fund-${c.key}-${h.label}`, `house vault cannot fund ${liq} ${c.sym} for ${h.label} ${c.sym} markets; skipping until topped up`); continue }
           // porps_resolver's config is pinned to the retired mUSDC mint, so USDC/SOL markets use the direct path
           // (the keeper resolves from the Pyth print and writes an audit memo).
-          const ok = await this.createMarket(a, h, end, print, c, false).then(() => true).catch((err) => { log('create failed', a.symbol, h.label, c.sym, String(err).slice(0, 160)); return false })
+          if (await this.marketExists(a, h, end, c)) continue
+          const ok = await this.createMarket(a, h, end, print, c, false).then(() => true).catch(async (err) => {
+            // The other keeper (box vs serverless twin) or an earlier tick can land the same deterministic market id first;
+            // initialize_market then fails with "account already in use" (custom program error 0x0). That is not a failure.
+            if (await this.marketExists(a, h, end, c)) { log('already created by the other keeper', a.symbol, h.label, c.sym); return false }
+            log('create failed', a.symbol, h.label, c.sym, String(err).slice(0, 160))
+            return false
+          })
+          if (this.outOfTime()) { log('tick budget used, finishing later'); return }
           if (ok) { nativeSol -= 0.03; feeSol -= 0.03 + (c.key === 'sol' ? liq : 0); porps.push({ pda: PublicKey.default, m: { endTs: { toNumber: () => end }, collateralMint: c.mint } as unknown as MarketAccount, p: { asset: a, strike: '', horizon: h.label } }) }
         }
       }
@@ -481,6 +529,7 @@ export class Keeper {
     // 2. Settle expired markets on the first print at or after close (or the latest one after the grace window).
     //    Missed-window Hermes is background-only and never awaited here.
     for (const { pda, m, p, viaResolver } of porps) {
+      if (this.outOfTime()) { log('tick budget used before settling finished, finishing next tick'); break }
       const end = m.endTs.toNumber()
       if (m.resolved || end > t) continue
       const print = prints.get(p!.asset.symbol)
@@ -500,8 +549,9 @@ export class Keeper {
     }
     // 3. Recover liquidity from markets resolved in the last 3 hours (per-market cap so one RPC hang cannot stall the next tick).
     for (const { pda, m } of porps) {
+      if (this.outOfTime()) break
       if (!m.resolved || this.done.has(pda.toBase58()) || t - m.endTs.toNumber() > 3 * 3600) continue
-      await this.withTimeout(this.recover(pda, m), 8_000, `recover ${pda.toBase58()}`)
+      await this.withTimeout(this.recover(pda, m), Math.max(1_000, Math.min(8_000, this.tickDeadline - Date.now())), `recover ${pda.toBase58()}`)
     }
     log(`tick ${Date.now() - started}ms`)
   }
