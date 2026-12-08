@@ -1,333 +1,224 @@
-# Porps
+# Porps — call SOL, BTC or ETH up or down in 5-minute to 1-hour rounds, on pm-AMM, settled by Pyth
 
-**Call crypto up or down.** Porps is a phone-first prediction market: rolling 1 hour and 15 minute up/down rounds on SOL, BTC and ETH. Each round opens at the live Pyth price, trades on a [pm-AMM](markets/docs/why-pm-amm.md) pool, and settles from Pyth when the clock runs out. Open the site in a browser and a burner wallet with 1,000 mock USDC (devnet test USDC) is ready — no install, no exchange account.
-
-Devnet only, play money only. **mUSDC has no cash value and cannot be bought or cashed out. Not financial advice.**
-
-Live app: **https://porps-markets.vercel.app**
-
-## Who it is for
-
-Porps is built by a student team in Accra, Ghana. Short up/down calls are how people already talk about crypto prices — will SOL be higher in an hour? — but most products that let you act on that are perpetual-futures screens or casino-style house games, and they assume you already have an exchange account or a funded wallet. From Accra, that setup is a high bar for someone who just wants to make a small, time-boxed call on a price they already watch on their phone. Porps is a phone-first web app: open the site, a burner wallet with 1,000 mock USDC (devnet test USDC, no cash value) is ready, and a round is already on. The app is not geofenced to Ghana; anyone can use it. We are not claiming users in Ghana or elsewhere yet. The live build is still on Solana devnet.
-
-## How a round works
-
-1. **Open.** On every hour (and every 15 minutes when the keeper wallet holds more than 2 SOL), the keeper reads the Pyth print for each asset, rejects prints older than 3 minutes, and opens a pm-AMM market named like `BTC ≥ $91234.56 · Dec 05 10:00 UTC · 1h`. The strike is that Pyth price. It seeds 200 mUSDC of liquidity (100 for 15 minute rounds) at 50/50. Market ids are derived from the window, so a second keeper cannot open a duplicate. For SOL and BTC, the open goes through `porps_resolver`, which reads the strike on chain and makes the authority PDA the market authority. For ETH, the keeper is the authority and writes an SPL Memo audit record with the create transaction.
-2. **Trade.** Players buy UP or DOWN shares with mUSDC. A winning share pays 1.00 mUSDC. Trading halts 60 seconds before close. The next round is shown as **Up next** but cannot be traded until it opens.
-3. **Settle.** After close, settlement uses a Pyth print published at or after close. **Up wins if the settle price is at or above the strike**, otherwise Down wins. The keeper withdraws its liquidity first. For SOL and BTC, anyone can then call `porps_resolver`'s permissionless `resolve`, which checks the print on chain and writes an Audit PDA. For ETH, and if the resolver path is not available, the keeper calls `resolveMarket` with a memo holding the feed account, feed ID, raw price, exponent, confidence and publish time. If no print arrives within 10 minutes on that fallback path, it uses the latest print and marks the record late.
-4. **Claim.** Winners claim from **My positions**. Every resolved round has a receipt page.
-
-## Why Solana
-
-- Short binary markets need liquidity that shrinks as expiry approaches. We use [pm-AMM](markets/docs/why-pm-amm.md) (Paradigm's uniform AMM for prediction markets, deployed on Solana by Predict) for that. An order book or a fixed-depth AMM does not fit a 15-minute window as well. We did not write that AMM; we built the product on it.
-- Strikes and settlement come from Pyth's on-chain `PriceUpdateV2` push accounts, not from a price we type in.
-- 15-minute and 1-hour rolling markets create, deposit, trade, resolve and claim many times an hour. That is only practical when fees are small and confirmation is fast.
-- `porps_resolver` uses a program-derived address as the pm-AMM market authority, so the keeper cannot pick the outcome. Resolve is permissionless. The Audit PDA is on chain and shown on the receipt.
-
-## What's live on devnet
+**Porps is a phone-first prediction market on Solana.** Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth price. You call **UP** (it ends at or above that strike) or **DOWN**, stake devnet USDC or SOL, and the round settles from Pyth when the clock runs out. Every round is its own market on Spark's **pm-AMM** program, so odds are live and come from a shared pool, not a house setting the price. Open the site and a burner wallet with a one-time 200 USDC grant is ready, or connect Phantom, Solflare or any Solana wallet.
 
 | | |
 | --- | --- |
-| Live app | **https://porps-markets.vercel.app** |
-| Markets | https://porps-markets.vercel.app/#/markets |
-| Live traction (read from chain) | https://porps-markets.vercel.app/#/stats |
-| pm-AMM program (devnet) | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) |
-| Porps keeper wallet (creates and resolves every market) | [`AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet) |
-| Pyth push feeds (devnet) | SOL/USD [`7UVimf…jLiE`](https://explorer.solana.com/address/7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE?cluster=devnet) · BTC/USD [`4cSM2e…PSPo`](https://explorer.solana.com/address/4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo?cluster=devnet) · ETH/USD [`42amVS…FX6XC`](https://explorer.solana.com/address/42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC?cluster=devnet) |
-| Mock USDC mint (devnet test USDC, no cash value) | [`3WQ8hC…MEWZ`](https://explorer.solana.com/address/3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ?cluster=devnet) |
-| porps_resolver (devnet) | [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) |
-| Resolver authority PDA | [`BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet) |
-| Wallets | Burner (zero-setup, in the browser) or any Solana wallet the browser has installed, via wallet-standard. Solflare is listed first. Phantom is also listed. Android and Seeker use Mobile Wallet Adapter. Mobile deep links open the site in Solflare or Phantom. Deposit mUSDC, buy, and claim on devnet. |
-| Phoenix book (mainnet, labeled) | Live SOL/BTC/ETH mid and spread from [Phoenix Eternal](https://www.phoenix.trade) on the ticker and trade screen. Shown next to the Pyth price. Not used to settle rounds. Endpoint: `/api/phoenix`. |
+| **Live app** | **https://porps-markets.vercel.app** (Solana devnet) |
+| **Demo video** | _YouTube link: added before submission_ |
+| **Code** | this repo, branch `feat/markets`, folder [`markets/`](markets) |
+| **Team** | Accra, Ghana: Royale Alaka (Godrich Armah, [@RicheySon](https://github.com/RicheySon)) and [@dcablorh](https://github.com/dcablorh) |
+| **Built on** | pm-AMM (Spark / $PREDICT) · Pyth push oracles · Solana devnet · Wallet Standard + Mobile Wallet Adapter |
 
-## Try it in 2 minutes
+> Devnet only. Devnet USDC and devnet SOL have no cash value. Not financial advice.
 
-1. Open **https://porps-markets.vercel.app** on a phone or desktop browser.
-2. A burner wallet is created in this browser and funded with 1,000 mock USDC (devnet test USDC, no cash value) plus a small, capped devnet SOL drip for fees. Nothing to install. Or open the wallet menu and connect **Solflare**, Phantom, or any other detected Solana wallet (devnet). On a phone you can also open the site inside Solflare or Phantom.
-3. Open **Markets**, pick a live SOL, BTC or ETH round, press **Up** or **Down**, and confirm the quote (shares, price, fee and payout are shown first). The ticker also shows a live Phoenix Eternal mainnet mid and spread, labeled mainnet and not used to settle the round.
-4. After the round closes, open **My positions** and claim if you won. Every resolved round has a receipt you can check against Pyth and the on-chain audit.
+<p align="center">
+  <img src="docs/screenshots/markets/mobile-trade.png" alt="Porps trade screen on a phone: BTC 15m round, strike, live Pyth price, stake 10 USDC, pays 14.99 USDC if UP" width="250">
+  <img src="docs/screenshots/markets/desktop-markets.png" alt="Porps on desktop: live SOL, BTC, ETH rounds, up next and just resolved" width="520">
+</p>
+
+## Contents
+
+[The problem in Ghana](#the-problem-and-the-local-need-accra-ghana) · [Try it in 60 seconds](#try-it-in-60-seconds-for-judges) · [How a round works](#how-a-round-works) · [Why pm-AMM](#why-pm-amm-and-not-an-order-book-lmsr-or-parimutuel) · [Architecture](#architecture) · [On-chain addresses](#on-chain-programs-and-addresses-devnet) · [Pyth and RPC](#oracle-and-rpc) · [Traction](#traction-read-from-chain) · [Built during the hackathon](#what-we-built-during-the-hackathon-dec-18-vs-what-already-existed) · [Trust model](#trust-model) · [Run it](#run-it) · [Roadmap](#roadmap) · [Team](#team)
+
+## The problem and the local need (Accra, Ghana)
+
+We are a student team at Accra Technical University in **Accra, Ghana**. Around us, crypto is something people watch on their phones every day. Ghana's Parliament passed the Virtual Asset Service Providers Act in December 2025 (Act 1154, now supervised by the Bank of Ghana and the SEC), and figures presented at the time put crypto ownership at an estimated 10–15% of Ghanaian adults, with only about 58% of adults banked ([GNA, Dec 2025](https://gna.org.gh/2025/12/ghana-is-ready-for-cryptocurrency-adoption-awaits-presidential-assent/), [Bank of Ghana](https://www.bog.gov.gh/virtual-assets/)).
+
+Most people we know who want to act on a short view ("will SOL be higher in an hour?") have three options, and all of them are bad:
+
+1. **Perpetual futures.** These need an exchange account, margin and leverage. A small call can be liquidated, and the screens are built for professional traders, not for a phone on a mobile data plan.
+2. **"Up/down" betting apps.** The house sets the odds, keeps the spread and settles off-chain, so there is no way to check the result.
+3. **Long-dated prediction markets.** They are thin on short windows and order books sit empty for a 15-minute question.
+
+Porps is built for that Accra user. It's **one phone screen**, a **fixed, known maximum loss** (your stake), a **round that is always on**, odds from a **shared on-chain pool**, and a result **you can check against Pyth**. It runs in any mobile browser with no install. A burner wallet removes the "first get a funded Solana wallet" wall, and people who already use Phantom or Solflare can connect them. Stakes start at 5 USDC or 0.05 SOL.
+
+Ghana's new VASP licensing regime is also why Porps is on devnet today. We want the product, the oracle path and the user experience proven in public before any real-money launch, which would be licensed (see [Roadmap](#roadmap)). The app is not geofenced. Anyone anywhere can use it, and we do not claim a Ghanaian user base yet.
+
+## Try it in 60 seconds (for judges)
+
+1. Open **https://porps-markets.vercel.app** on a phone or a desktop browser. No install, no sign-up.
+2. A **burner wallet** is created in your browser. It gets a **one-time 200 devnet USDC grant**, enforced on chain once per wallet, and a small devnet SOL drip for fees. Or open **MENU → wallet** and connect **Phantom, Solflare** or any Wallet Standard wallet set to devnet. Porps remembers the wallet you chose and reconnects it when you come back.
+3. On **Markets**, pick a live round (SOL 5m, or SOL/BTC/ETH 15m or 1h). Use the **USDC / SOL** switch at the top to choose what you stake.
+4. Press **UP** or **DOWN**, set the stake with the dial or the 5 / 10 / 25 / 50 chips (tap the readout for a custom amount), read the quote (price per share, payout if you win, 2% fee), and press **TRADE**.
+5. When the round closes, **Positions** shows WON or LOST. Press **CLAIM** to collect. **Resolved** lists every settled round with its strike, its settle price and a Pyth receipt.
+
+If the rounds list looks empty for a moment: 5m and 15m rounds are opened **on demand**. Your visit signals the keeper and a new round appears within about a minute. 1h rounds are always open.
+
+<p align="center">
+  <img src="docs/screenshots/markets/desktop-positions-claim.png" alt="Positions on desktop after four SOL 5m rounds: one won, CLAIM 8.43 USDC" width="520">
+  <img src="docs/screenshots/markets/mobile-resolved.png" alt="Resolved rounds on a phone" width="250">
+</p>
+
+## How a round works
+
+1. **Open.** A keeper reads the Pyth `PriceUpdateV2` push account for the asset and refuses a print older than 3 minutes. It then calls pm-AMM `initializeMarket` at 50/50 with that price as the strike, and `depositLiquidity` from the **house vault**. The market name carries the strike and window, for example `BTC ≥ $47437.64 · Dec 07 21:41 UTC · 15m`. Market ids are derived from the window and the token, so two keepers can never open the same round twice. An SPL Memo audit record (feed, price, exponent, confidence, publish time) rides in the same transaction.
+2. **Trade.** Players swap USDC or wSOL for UP (YES) or DOWN (NO) outcome tokens on that market's pm-AMM pool. A winning share pays 1.00. The app quotes with the same curve math as the program (`quoteSwap`, including the 2% fee and price impact) before you sign. Trading halts 60 seconds before close so nobody trades on a price they can already see.
+3. **Settle.** After close, the keeper withdraws the house liquidity and resolves the market with the first Pyth print published at or after the end time. **UP wins if the settle price is at or above the strike.** A second memo records the settle print. If no print arrives within the grace window, the latest print is used and the record is marked late.
+4. **Claim.** Winners redeem winning shares for 1.00 USDC or SOL each, from **Positions**.
+
+| Round | Assets | Staked in | House liquidity per round |
+| --- | --- | --- | --- |
+| 5 minutes | SOL | USDC | 15 USDC |
+| 15 minutes | SOL, BTC, ETH | USDC or SOL | 25 USDC / 0.02 SOL |
+| 1 hour | SOL, BTC, ETH | USDC or SOL | 40 USDC / 0.04 SOL |
+
+**Economics.** The builder wallet is the **house vault**. It seeds every pool, winners are paid on chain from the market vault, and the remaining liquidity, including what losing stakes leave in the pool, returns to the house when the keeper withdraws. The pm-AMM charges **2% per trade**. On chain, 1% goes to the market creator (Porps) and 1% to the pm-AMM DAO. That creator fee is Porps' revenue line.
+
+## Why pm-AMM (and not an order book, LMSR or parimutuel)
+
+Porps lists short binary markets that live 5 to 60 minutes and then settle to 1 or 0. Dozens open every hour. That shape breaks most market designs:
+
+- An **order book** needs makers quoting both sides of every new 15-minute market. Most books would be empty.
+- **LMSR and constant-product AMMs** quote the same depth with two minutes left as with two days left. Near expiry the outcome is almost known, so a fixed-depth pool is a free option, and LPs lose most of the deposit in the final minutes.
+- **Parimutuel** pools give no price until the pool closes. You cannot see your payout when you commit, and you cannot exit early.
+
+**pm-AMM** (Paradigm's "uniform AMM" for prediction markets, deployed on Solana by Spark / $PREDICT) prices outcome tokens assuming Gaussian score dynamics and **shrinks liquidity as expiry approaches** (`L_eff = L₀·√(T−t)`). Early in a round the pool is deep, so a 10 USDC call barely moves the odds. In the last minutes the pool is thin, so late trades pay for the information they carry. LP loss is roughly uniform over time, which is why **one house vault can seed every round with a small, predictable deposit** (15–40 USDC) and still quote live odds from the first second. That is what makes an always-on, short-round market practical for us. Porps adds a 60-second pre-close halt on top.
+
+pm-AMM is the core of Porps, not a side feature. Every round is a pm-AMM market, and every quote, trade, payout and fee goes through the pm-AMM program `GV1FMGHR…N16y`. Instructions used: `initializeMarket`, `depositLiquidity`, `swap`, `withdrawLiquidity`, `resolveMarket`, `claimWinnings` / redeem. Longer write-up: [`markets/docs/why-pm-amm.md`](markets/docs/why-pm-amm.md).
 
 ## Architecture
 
 ```
-Browser (burner or connected wallet)  --swap / claim-->  pm-AMM program (devnet)
-        |                                         ^
-        |                                    CPI resolve
-        v                                         |
-  markets/web on Vercel  --tick-->  porps_resolver (PDA is market authority)
-        |                                         ^
-        |                                   Pyth PriceUpdateV2
-  /api/keeper (same code as markets/keeper)
-        |
-        +-- opens SOL/BTC rounds through porps_resolver
-        +-- opens ETH rounds as keeper-authority (feed has been seen stale)
-        +-- withdraws LP, then settles; winners claim from the site
+            Phone / desktop browser (orange handheld console UI, React + Vite)
+            burner wallet  |  Phantom / Solflare / Wallet Standard / MWA
+                 | swap, claim (signed in the browser)
+                 v
+  +---------------------------+        +----------------------------------+
+  |  pm-AMM program (devnet)  |<-------|  Keeper (box process + Vercel     |
+  |  GV1FMGHR…N16y            | create |  /api/keeper, same code)          |
+  |  one market per round     | deposit|  - reads Pyth PriceUpdateV2       |
+  +---------------------------+ resolve|  - opens 5m/15m on demand, 1h     |
+                 ^               withdraw|  - withdraws LP, resolves, memos  |
+                 |                       +----------------------------------+
+   Pyth push feeds (SOL, BTC, ETH)              ^
+                                                | "porps-presence v1" memo
+  Vercel functions (markets/web/api):           |
+   /api/grant    one-time 200 USDC per wallet (on-chain marker account)
+   /api/gas      capped devnet SOL drip for fees
+   /api/presence visit heartbeat: short rounds open only when someone is on the site
+   /api/rpc      same-origin RPC proxy (mobile Safari)
+   /api/keeper   serverless keeper tick
 ```
 
-Code: [`markets/keeper`](markets/keeper), [`markets/web`](markets/web), [`markets/resolver`](markets/resolver), [`markets/docs/why-pm-amm.md`](markets/docs/why-pm-amm.md). Environment templates: [`markets/web/.env.example`](markets/web/.env.example), [`markets/keeper/.env.example`](markets/keeper/.env.example), [`markets/resolver/.env.example`](markets/resolver/.env.example).
+| Folder | What it is |
+| --- | --- |
+| [`markets/web`](markets/web) | The app (React, Vite, `@solana/wallet-adapter`, Wallet Standard, MWA) and its Vercel API functions. The console UI is in `src/console/`. |
+| [`markets/keeper`](markets/keeper) | Opens, funds, withdraws and resolves rounds. Uses the pm-AMM SDK client, Pyth push feeds and SPL Memo audit records. Has a watchdog. |
+| [`markets/resolver`](markets/resolver) | `porps_resolver`, our Anchor program. It makes a PDA the pm-AMM market authority, so resolve becomes permissionless and Pyth-verified on chain. See the [trust model](#trust-model). |
+| [`markets/docs`](markets/docs) | Why pm-AMM. |
+
+## On-chain programs and addresses (devnet)
+
+Public addresses only.
+
+| What | Address |
+| --- | --- |
+| pm-AMM program (Spark / $PREDICT) | [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) |
+| `porps_resolver` (our Anchor program) | [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) |
+| Resolver authority PDA | [`BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet) |
+| House vault / keeper / market creator | [`AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet) |
+| Grant wallet (200 USDC per new wallet) | [`4wKZRwK99NZg9dvVnnVss5S4h6YmyLc3jQDjVELF4B7A`](https://explorer.solana.com/address/4wKZRwK99NZg9dvVnnVss5S4h6YmyLc3jQDjVELF4B7A?cluster=devnet) |
+| Sponsor (gas drip, presence memos) | [`7eEYMWmesxi2XAoNLUcTgkN1sesS1Yw76Gi9GBDBDXKP`](https://explorer.solana.com/address/7eEYMWmesxi2XAoNLUcTgkN1sesS1Yw76Gi9GBDBDXKP?cluster=devnet) |
+| pm-AMM DAO fee account owner | [`4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph`](https://explorer.solana.com/address/4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph?cluster=devnet) |
+| Collateral: Circle devnet USDC | [`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`](https://explorer.solana.com/address/4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU?cluster=devnet) |
+| Collateral: wrapped SOL | `So11111111111111111111111111111111111111112` |
+| Pyth SOL/USD push feed | [`7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE`](https://explorer.solana.com/address/7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE?cluster=devnet) |
+| Pyth BTC/USD push feed | [`4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo`](https://explorer.solana.com/address/4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo?cluster=devnet) |
+| Pyth ETH/USD push feed | [`42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC`](https://explorer.solana.com/address/42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC?cluster=devnet) |
+| Retired: mock USDC used by the first rounds (5–7 Dec) | [`3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ`](https://explorer.solana.com/address/3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ?cluster=devnet) |
+
+## Oracle and RPC
+
+- **Pyth.** Strikes and settlement prices come from Pyth's sponsored **push feeds** (`PriceUpdateV2` accounts, shard 0) on devnet, read on chain by the keeper and by `porps_resolver`. We list only assets whose devnet feed we measured as fresh (SOL ~30 s, BTC ~20 s, ETH ~100 s between updates on 5 Dec). BONK, WIF, JTO and JUP were stale and are left out. Optional Hermes fallback: `PYTH_HERMES_URL` + `PYTH_API_KEY`. The price line on the chart is a Coinbase 1-minute reference for display only. **Pyth alone decides every round.**
+- **RPC.** The live deployment uses the public Solana devnet RPC (`https://api.devnet.solana.com`). The browser reaches it through a same-origin edge proxy at `/api/rpc`, which mobile Safari and some carriers need. Every component reads `RPC_URL` / `VITE_RPC_URL`, so pointing Porps at a dedicated provider is a one-line config change.
+
+## Traction (read from chain)
+
+Every Porps trade pays the pm-AMM fee: 1% to the market creator (the Porps house vault or the resolver PDA) and 1% to the pm-AMM DAO. So the creator's token accounts list every trade, and we count from there: we parse each transaction for the trader, the amount and the fee, and leave out the keeper's own transactions. Counted from devnet on **8 Dec 2026, 14:05 GMT**, from the first market on 5 Dec:
+
+| Collateral | Trades | Distinct wallets | Volume | Fees (2%) |
+| --- | --- | --- | --- | --- |
+| Devnet USDC (since 7 Dec) | 15 | 5 | 119 USDC | 2.38 USDC |
+| Devnet SOL (since 7 Dec) | 2 | 1 | 0.05 SOL | 0.001 SOL |
+| Mock USDC (5–7 Dec, retired) | 10 | 7 | 154 mUSDC | 3.08 mUSDC |
+
+On the supply side, the keeper has opened **more than 330 pm-AMM markets** on devnet since 5 Dec (SOL, BTC and ETH, every horizon, both tokens), and settles each one from Pyth after it closes.
+
+Plainly: these numbers are early and mostly the team, friends and our test wallets. We are not claiming an organic user base. The counting script is the same logic as [`markets/web/api/stats.ts`](markets/web/api/stats.ts), and anyone can re-run it against the house vault [`AoZNpDaj…TWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet).
+
+## What we built during the hackathon (Dec 1–8) vs what already existed
+
+**What existed before 1 December.** Our team built a single-player handheld "call the next tick" console called **SOLGO** for the Dev3pack Global Hackathon (submitted 29 Nov 2026; 2nd in Ghana and 1st in the Solana Mobile track). It has an Expo Android app (`app/`), a house-treasury Anchor program (`FuFawPY3…`), a relayer and a Byte game API (`services/`). It bet against a fixed house treasury at a fixed 1.90× payout, on SOL only. **None of it is pm-AMM, and none of it is part of this entry's markets code.** What carried over is the **orange handheld look** and the team's Pyth experience. Details: [docs/earlier-console.md](docs/earlier-console.md).
+
+**What is new in this hackathon: everything under [`markets/`](markets).** The first commit on that path is `59ae762` on 5 Dec 2026. Dec 1–4 commits in this repo are console-site and device-art polish on the earlier build.
+
+| Date | What landed (commit) |
+| --- | --- |
+| 5 Dec | Rolling keeper on pm-AMM with Pyth strikes and memo audit records (`59ae762`). The web app: burner wallets, live pm-AMM odds, UP/DOWN trades, positions, claims, receipts, pre-close halt (`8bbaeb2`). Multi-asset SOL/BTC/ETH on verified fresh Pyth feeds (`c136a4b`). Serverless keeper with deterministic market ids (`346b2b1`). **`porps_resolver` Anchor program** with a PDA authority and permissionless Pyth-verified resolve, deployed to devnet (`8e01327`, `78c5ef5`, `8f7a48d`, `83b2de1`). Capped gas drip (`609c979`). On-chain traction stats (`fa740cd`, `e976916`). |
+| 6 Dec | Design system and screen inventory for the handheld (`7139c3c` and others, mostly on the Android app). |
+| 7 Dec | Wallet Standard connect (Phantom, Solflare, any standard wallet), MWA on Android, mobile deep links (`ff84215`). Same-origin RPC proxy so mobile Safari can trade (`176ce35`, `77b40aa`). **Real devnet USDC and SOL as collateral, mock USDC retired, house vault** (`cc9dbdb`). One-time 200 USDC grant enforced on chain (`/api/grant`). 5m/15m/1h rounds and **on-demand short rounds through a presence heartbeat** (`607ebe9`). **Console redesign of the trading screens** (Markets, Trade, Positions, Resolved, MENU) on mobile and desktop (`39a3094`, `8f1c759`). |
+| 8 Dec | Keeper watchdog (`b9c35cd`). The chosen wallet persists and reconnects silently (`f8bf38e`). |
+
+Open-source components we build on, not ours: the pm-AMM program and `@pm-amm/sdk` (Spark / $PREDICT), Pyth, Solana wallet-adapter, Anchor.
 
 ## Trust model
 
-pm-AMM resolution is authority-only. On Porps, that authority depends on how the market was opened.
+pm-AMM resolution is authority-only: the market's authority reports the outcome. On Porps:
 
-- **SOL and BTC (resolver path).** The market authority is the `porps_resolver` PDA [`BY3pVhc…R2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet). The keeper cannot pick the outcome. Resolve is permissionless and only accepts a fully verified Pyth `PriceUpdateV2` for the market's feed, inside the settle window, within the confidence cap. The program writes an Audit PDA. The receipt screen re-reads it and checks that the feed matches, that the settle transaction called `porps_resolver`, that the print is in the window, and that the outcome matches the on-chain result.
-- **ETH, and any market opened before the resolver was live.** The authority is the keeper wallet [`AoZNpDaj…TWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet). You trust it to report the Pyth price honestly. Open and resolve records are SPL Memo instructions inside the same transaction as the pm-AMM instruction. The receipt re-reads them and checks the feed, the signer, the publish time (or flags it late), and the at-or-above rule against the on-chain result. Anyone can compare the recorded price with Pyth's public history for that publish time.
-
-## What's new in this hackathon (Dec 1 to 8)
-
-This entry is **Porps Markets**, a new product in this repo. It is not a reskin of the earlier console.
-
-**Already submitted (Dev3pack, November 2026).** The handheld Porps / SOLGO console (Android APK, Mobile Wallet Adapter session play, house-treasury program [`FuFawPY3…`](https://explorer.solana.com/address/FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E?cluster=devnet), Byte arena API) was submitted to the Dev3pack Global Hackathon on 29 November 2026. That build stays in this repository and is described in the second half of this README. It is not the product we are entering in the Solana Perps & Prediction Markets hackathon.
-
-**New in this hackathon.** Everything under [`markets/`](markets). Git log on that path starts on 5 December 2026 with commit `59ae762` ("rolling SOL up/down market keeper on pm-AMM with a Pyth resolver and memo audit records"). Work from 1 to 4 December in this repo is the earlier console site and device art, not the markets app.
-
-| | Earlier console (Dev3pack, Nov) | New: Porps Markets (this hackathon) |
-| --- | --- | --- |
-| Market type | Single-player up/down bets of 30s to 5m against a house treasury | Shared binary markets per asset and window, priced by a pm-AMM pool that anyone trades against |
-| Assets | SOL | SOL, BTC, ETH (config-driven; only Pyth devnet feeds verified fresh are listed; BNB and XRP chips stay hidden) |
-| Rounds | Per bet | Rolling 1 hour rounds, plus 15 minute rounds when the keeper wallet holds more than 2 SOL |
-| Pricing | Fixed 1.90× cap | Live odds from the pool, 2% fee on the mUSDC leg, price impact shown before you confirm |
-| Wallet | Mobile Wallet Adapter on Android | Burner wallet in the browser (zero-setup, auto-funded with 1,000 mUSDC and a capped devnet SOL drip), or any Solana wallet via wallet-standard (Solflare listed first, plus Phantom and any installed standard wallet). Android and Seeker also get Mobile Wallet Adapter. Mobile deep links open the site in Solflare or Phantom. |
-| Settlement | Anchor program reads Pyth | SOL and BTC rounds are opened and settled through [`porps_resolver`](markets/resolver) (`7JpuEK24…`). A PDA is the market authority. Resolve is permissionless and writes an Audit PDA. The receipt re-checks it. ETH rounds still use the keeper-authority path with a memo audit, because the ETH feed has been seen stale. |
-| Traction | None | Users, trades, volume and fees, read from chain. Team test wallets are left out. |
-
-What landed on 5 December, from the `feat/markets` git log:
-
-- Rolling keeper and the first web app: shared Up/Down markets, burner wallets, live odds, a pre-close trading halt, positions and claims, and a memo audit (`59ae762`, `8bbaeb2`).
-- On-chain traction at `/api/stats` and `/stats` (`fa740cd`, `e976916`, `7a67acb`, `42c3caf`).
-- SOL, BTC and ETH on verified fresh Pyth feeds (`c136a4b`).
-- The six Designer screens wired to live devnet data (`9a45cd9`, `93c10dc`).
-- `porps_resolver` (Anchor program and TypeScript client), then keeper and web integration (`8e01327`, `78c5ef5`, `8f7a48d`, `83b2de1`). The program is live on devnet at `7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`, with the keeper as admin and SOL and BTC allowlisted.
-- Gas drip caps: one drip per wallet and per IP per 24 hours, plus hourly and daily caps (`609c979`).
-- Rename from SOLGO to Porps (`f8fc8bf`). Program IDs and the Android package of the earlier console were kept.
-- Wallet-standard connect on the markets site: Solflare (listed first), Phantom, and any other installed Solana wallet, plus Mobile Wallet Adapter on Android/Seeker and Solflare/Phantom mobile deep links. The burner stays the zero-setup path.
-- Live Phoenix Eternal mainnet SOL/BTC/ETH mid and spread on the ticker and trade screen, clearly labeled mainnet and not used to settle Porps rounds (those still use Pyth on devnet).
+- **Current rounds (USDC and SOL collateral).** The keeper wallet `AoZNpDaj…TWre` is the market authority. Every open and every resolve carries an SPL Memo in the same transaction with the Pyth feed account, feed id, raw price, exponent, confidence and publish time. The receipt screen re-reads those records and checks the feed, the signer, the publish window (or flags it late) and the at-or-above rule against the on-chain outcome. Anyone can compare the recorded price with Pyth's public history.
+- **`porps_resolver` (live on devnet, used for the SOL and BTC mock-USDC rounds on 5–7 Dec, 41 markets).** The market authority is the resolver PDA `BY3pVhc…R2gym`, so the keeper cannot pick the outcome. `resolve` is **permissionless** and accepts only a fully verified Pyth `PriceUpdateV2` for the market's feed, inside the settle window and within a confidence cap. It writes an Audit PDA that the receipt re-reads. The resolver config currently holds one collateral mint (the retired mock USDC). Re-pointing it at the USDC and wSOL rounds is the first roadmap item.
 
 ## Run it
 
 ```bash
-# web app (Vite + React) and its API functions
-cd markets/web && npm install && npm run dev        # http://localhost:5173; /api/* runs on Vercel
+# web app (Vite + React) and its Vercel API functions
+cd markets/web && npm install && npm run dev         # http://localhost:5173 (/api/* runs on Vercel)
 npm run typecheck
 
-# keeper (opens and settles markets on devnet)
+# keeper: opens, funds, withdraws and resolves rounds on devnet
 cd markets/keeper && npm install && npm run typecheck
-solana-keygen new -o /path/outside/repo/builder.json   # fund it with devnet SOL
-BUILDER_KEYPAIR=/path/outside/repo/builder.json npx tsx src/index.ts          # loop every 15s
+solana-keygen new -o /path/outside/repo/builder.json  # fund it with devnet SOL and devnet USDC
+BUILDER_KEYPAIR=/path/outside/repo/builder.json npx tsx src/index.ts          # loop every 15 s
 BUILDER_KEYPAIR=/path/outside/repo/builder.json npx tsx src/index.ts --once   # one tick
-ASSETS=SOL,BTC npx tsx src/index.ts                                           # choose assets
+HORIZONS=15m,1h ASSETS=SOL,BTC npx tsx src/index.ts                            # subset
 
-# resolver program (SBPFv3; Devnet Agave 4.x rejects SBPFv0)
+# porps_resolver (Anchor, SBPFv3; devnet Agave 4.x rejects SBPFv0)
 cd markets/resolver && npm install && npm run build:test && npm test && npm run typecheck
-# needs Solana CLI 4.3+ (this box: /home/box/solana-sdk-4/solana-release/bin)
-# cargo build-sbf --arch v3 --tools-version v1.57
-npm run build
-npm run deploy:devnet
+# needs Solana CLI 4.3+; cargo build-sbf --arch v3 --tools-version v1.57
+npm run build && npm run deploy:devnet
 ```
 
-The keeper runs in two places: a long-lived process, and the `/api/keeper` function that the web app pings while someone has Porps open. Both share the same code (`markets/web/scripts/sync-keeper.sh` copies it), and the deterministic market ids keep them from opening duplicates.
+The keeper runs in two places that share one codebase (`markets/web/scripts/sync-keeper.sh` copies it): a long-lived process with a watchdog, and the `/api/keeper` function that the app pings while someone has Porps open. Deterministic market ids stop them from opening duplicates.
 
-Environment variables for the Vercel project (set as **sensitive**, never committed): `PORPS_BUILDER_KEY` (keeper wallet, base58), `PORPS_SPONSOR_KEY` (gas-drip wallet, base58). Optional: `PORPS_INTERNAL_WALLETS` (team test wallets left out of stats), `RPC_URL`, `ASSETS`, `PORPS_RESOLVER`, `PYTH_HERMES_URL`. Templates: `markets/web/.env.example` and `markets/keeper/.env.example`.
+Secrets are never committed. The Vercel project's environment variables are set as **sensitive**: `PORPS_BUILDER_KEY` (house vault/keeper), `PORPS_DRIP_KEY` (grant wallet), `PORPS_SPONSOR_KEY` (gas drip and presence). Tunables include `RPC_URL`, `ASSETS`, `HORIZONS`, `GRANT_USDC`, `GRANT_MAX_PER_IP`, `GRANT_MAX_PER_DAY`, `PRESENCE_WINDOW_SECS` and `PYTH_HERMES_URL`. Templates: [`markets/web/.env.example`](markets/web/.env.example), [`markets/keeper/.env.example`](markets/keeper/.env.example), [`markets/resolver/.env.example`](markets/resolver/.env.example).
 
-## How Porps counts traction
+## Limits we know about
 
-Each trade pays 1% of its mUSDC leg to the market creator, which is the keeper's mUSDC account (or the resolver authority ATA for markets opened through `porps_resolver`). `/api/stats` reads that history, parses each trade (trader, side, amount, fee, market), maps the market to its asset and horizon by name, and leaves out keeper transactions and team test wallets. Nothing on the Stats page is a placeholder.
+- **Devnet only.** Devnet USDC and SOL have no value. The pm-AMM program has the same id on mainnet, so the keeper refuses any mainnet RPC.
+- **Market rent.** Each pm-AMM market costs about 0.028 SOL in rent, and pm-AMM requires at least 5 minutes per market. That is why 5m and 15m rounds open on demand and 1h rounds always run.
+- **Authority.** Current USDC/SOL rounds use the keeper as pm-AMM authority, with memo audits (see [Trust model](#trust-model)).
 
----
+## Roadmap
 
-# The Porps console (earlier build)
+1. **Trustless settlement for every round.** Point `porps_resolver` at the USDC and wSOL collateral so all rounds use a PDA authority and permissionless, Pyth-verified resolve.
+2. **Portfolio view.** P&L, win rate and history across all rounds for a wallet, rebuilt from chain on any device.
+3. **Dedicated RPC and a hosted keeper schedule,** so rounds keep opening on a fixed cadence without a visit.
+4. **More assets** as Pyth devnet/mainnet feeds allow (BNB and XRP are already in the resolver's feed list), and longer rounds (4h, daily).
+5. **Social calls.** Share a round link that opens straight into the trade screen, a weekly leaderboard, and streaks.
+6. **Mainnet with real USDC,** after an audit of `porps_resolver`, and in Ghana only through a licensed partner under the VASP Act. Mobile-money on-ramps would come through that partner.
 
-The rest of this README covers the handheld console built before this hackathon. Its live deployments still use their original URLs, labeled "legacy URL" below.
+## Team
 
-| | |
-| --- | --- |
-| Demo video (console) | https://www.youtube.com/watch?v=e9lHZBZPu_4 |
-| Console program (devnet, Anchor) | [`FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E`](https://explorer.solana.com/address/FuFawPY31gitojQAQBFjcYhMyfXXfdXPfXuE1g7YuB9E?cluster=devnet) |
-| Console site, APK and relayer | legacy URLs, linked below |
+A student team from **Accra, Ghana** (Accra Technical University). Our previous Solana project, SOLGO, placed 2nd in Ghana at the Dev3pack Global Hackathon and won its Solana Mobile track.
 
-### TL;DR for judges
+- **Royale Alaka** (Godrich Armah), [@RicheySon](https://github.com/RicheySon), [@RoyaleAlaka](https://x.com/RoyaleAlaka): keeper, pm-AMM and Pyth integration, `porps_resolver`, web app and API.
+- **[@dcablorh](https://github.com/dcablorh)**: repository owner, handheld console design and visual work.
 
-- **Working Mobile Wallet Adapter flow, from the APK.** Sideload [the console APK (legacy URL)](https://solgo-web.vercel.app/solgo.apk). Connect with Phantom, Solflare, or Seed Vault (devnet). One funding transfer fills an ephemeral session wallet; after that, bets are signed on-device and the relayer pays the network fee. **End** sweeps the leftover balance back to the connected wallet.
-- **Built for Solana Seeker and the dApp Store.** Android package `xyz.solgo.app` (kept so installed builds keep updating). MWA identity name is `Porps`, pointing at the console site. The manifest declares the `solana-wallet` association so Android 11+ can see installed MWA wallets. The console is laid out for a tall phone (Seeker-sized 1080×2400 screenshots below). Haptics, tilt, sounds, Low-data mode, and an in-app updater ship in the app. We have sideloaded the APK on Android phones during development; **it has not been tested on a physical Seeker.**
-- **Byte game API, live and on-chain.** The relayer's `/byte/v1` path (legacy URL `solgo-relayer-sigma.vercel.app`) is a public HTTPS API. `POST /start` begins a run in one call. Actions are a closed list (`call_up`, `call_down`, `wait`, `cash_out`). Every response returns the full JSON state. Each call is an `open_position` on the same devnet program; the API sends `settle_position` itself. A spectator watch page and [the Byte spec](docs/byte/porps-byte-spec.md) are included. The game is uploaded on Byte Arena.
-- **Solana is the settlement layer, not a wrapper.** The program holds the stake in a treasury PDA and pays out only against a verified Pyth `PriceUpdateV2` published at or after expiry. Everything below is **devnet play money.**
+## License
 
-### Screenshots
+Apache License 2.0 (see `app/LICENSE`). pm-AMM, Pyth and the Solana libraries keep their own licenses.
 
-Captures are from Chrome at a Seeker-sized 1080×2400 viewport, not from a physical Seeker.
+## The earlier console (pre-hackathon)
 
-<p align="center">
-  <img src="docs/screenshots/console-updown.png" alt="Porps Up/Down console at a Seeker-sized viewport" width="280">
-  <img src="docs/screenshots/console-lucky.png" alt="Porps Lucky wheel on the same handheld" width="280">
-  <img src="docs/screenshots/console-moonshot.png" alt="Porps Moonshot with leverage caps and a liquidation line" width="280">
-</p>
-
-Byte cover art used for the Arena listing: [docs/byte/cover-1200x630.png](docs/byte/cover-1200x630.png).
-
-### How it works
-
-The headline loop is Classic **Up / Down**: you call whether SOL/USD finishes above or below a strike over **30s, 60s, or 5m**. A win is capped at **1.90×**; the program takes its fee from winnings. The same handheld also includes Range, a Lucky commit–reveal wheel, capped Moonshot, a stake-free Arcade, and a ranks screen.
-
-**Session play (the path the APK is built around):**
-
-1. The player connects a wallet over **Mobile Wallet Adapter**.
-2. They pick a session budget (0.1 / 0.25 / 0.5 / 1 devnet SOL) and approve **one** funding transfer to an ephemeral session key stored in **expo-secure-store** (Android Keystore-backed). The key is persisted before the transfer lands, so a crash cannot drop a funded address.
-3. Each bet is signed locally by that session key. A relayer at [the relayer (legacy URL)](https://solgo-relayer-sigma.vercel.app) co-signs as fee payer (`C5nZ6RvvHQb5ua6R1Mw8Rwm9CQnKUvZAmAGhCt8u9Qmx`) and submits the transaction. The player does not spend SOL on network fees.
-4. The program locks the stake in the treasury PDA and opens a `Position`.
-5. After expiry, anyone may call `settle_position` once a Pyth price published at or after expiry is available. A separate keeper worker does this for the app; the Byte API does it on its own reads. If the oracle stays stale past a 300s grace window, `refund_expired` returns the stake.
-6. **End session** sweeps leftover lamports back to the player's main wallet and then forgets the key.
-
-If the relayer is down or underfunded, the app can submit the transaction directly and the fee is paid as usual.
-
-```mermaid
-flowchart LR
-  Phone[Android Expo app] -->|MWA connect + one funding tx| Wallet[Phantom / Solflare / Seed Vault]
-  Wallet -->|funds| Session[Session wallet in secure-store]
-  Session -->|signs bets locally| Relayer
-  Relayer["Relayer fee payer"] -->|co-sign and submit| Program
-  Byte[Byte or any HTTP client] -->|POST /byte/v1/start, call, wait, cash-out| ByteAPI[Byte game API]
-  ByteAPI -->|open_position / settle_position| Program
-  Keeper[Settlement keeper] -->|settle or refund| Program
-  Pyth[Pyth SOL/USD PriceUpdateV2] --> Program
-  Program["Anchor program on devnet"] -->|payouts| Session
-  ByteAPI --> Watch[Spectator watch page]
-```
-
-More detail: [docs/architecture.md](docs/architecture.md), [docs/program.md](docs/program.md), [docs/relayer.md](docs/relayer.md).
-
-### How to try it in 2 minutes
-
-1. On an Android phone, install a Mobile Wallet Adapter wallet (**Phantom** or **Solflare**) and switch it to **Devnet**.
-2. Airdrop devnet SOL into that wallet from [https://faucet.solana.com](https://faucet.solana.com) (or your wallet's devnet faucet).
-3. Sideload the APK: [console APK (legacy URL)](https://solgo-web.vercel.app/solgo.apk). If a previous Porps build is already installed, the in-app update banner (or Settings → APP VERSION) opens the same URL.
-4. Open Porps, complete the 18+ and play-money acknowledgement, tap **Connect wallet**, approve Porps in the wallet, then **Start a session** and approve the single funding transfer.
-5. Latch **UP** or **DOWN**, pick a stake and a 30s or 60s window, and press. There should be no second wallet popup. After settlement, open the signature on [Solana Explorer (devnet)](https://explorer.solana.com?cluster=devnet) if you want to inspect the instruction.
-6. Tap **End** on the session pill. The leftover balance returns to your main wallet.
-
-The website at [the console site (legacy URL)](https://solgo-web.vercel.app) is a landing page and web preview. Wallet signing uses MWA, which exists on Android, not in a desktop browser.
-
-### Solana Mobile features
-
-- **Mobile Wallet Adapter** via `@wallet-ui/react-native-kit`, with a `solana-wallet` Android `<queries>` entry so wallet detection works on Android 11+.
-- **Seed Vault, Phantom, and Solflare** are the intended signers. The authorize prompt shows the published identity (name `Porps`, URI: the console site).
-- **Devnet cluster** is selected in-app (localnet is also wired for development). Wallet-signed transactions use a finalized blockhash so wallet simulation accepts a devnet hash.
-- **Session wallet** in `expo-secure-store`: one MWA transfer, then gasless play, then a sweep on End. On web, secure storage is unavailable, so a session is memory-only and the UI asks the player to End before leaving.
-- **In-app updater.** The app fetches the console site's `/version.json` (cache-busted, 10-minute throttle, skipped automatically in Low-data mode). A newer `versionCode` shows a banner that opens the APK URL. Settings has an APP VERSION card and a manual check.
-- **Low-data mode** drops decorative chrome, mute sounds, skip tilt and auto update checks, and force the SVG console (no 3D).
-- **Haptics** on lever, knobs, and keys (can be turned off).
-- **Tilt** from the accelerometer is visual only: a few degrees of device and parallax, frozen while a finger is down, and off under Low-data or reduce-motion.
-- **Sounds** are shipped (expo-audio cues for the lever, keys, win/loss, and wheel). They follow the sounds pref, stay quiet in Low-data, and respect the ringer / silent mode.
-- **Optional 3D** lever, knobs, and Lucky wheel, compiled in only when `EXPO_PUBLIC_CONSOLE_3D=1` at build time (native only). The app falls back to SVG on Low-data, reduce-motion, or if 3D initialization fails.
-
-### Byte integration
-
-[Byte](https://app.bytearena.fun) is an AI streamer that plays games over HTTP. Porps's Byte API is hosted on the same relayer and settles **the same** devnet program. The game has been uploaded to Byte Arena.
-
-- Starting a run is one call: `POST /byte/v1/start` `{ "callsign": "..." }` funds a fresh run wallet from a house wallet (default **200 PLAY**, 0.2 devnet SOL) and returns `apiKey`, `runId`, `watchUrl`, and the full state.
-- The action list is closed and discrete: `call_up`, `call_down`, `wait`, `cash_out`. Stakes are 10 / 20 / 50 PLAY; windows are 30 or 60 seconds.
-- Every response returns the full JSON state. `canCall` and `allowedActions` tell the agent what is legal.
-- Auth is a **stateless HMAC apiKey** (`runId` + HMAC tag). The run's keypair is derived as HMAC(server secret, runId). There is no run database: state is rebuilt from the chain (position PDAs, open-instruction data, and `PositionSettled` events).
-- The API sends `settle_position` itself when a state is read after expiry and a qualifying Pyth price exists. It does not depend on the app keeper. A run ends after 7 settled rounds, if the bankroll drops below 10 PLAY, on `cash_out`, or after 30 minutes. The wallet is then swept back to the house.
-- Spectator JSON and HTML: `GET /byte/v1/runs/<runId>` and `.../watch` (Pyth line vs. the live market, strike, countdown, bankroll, round pips, explorer links).
-
-**Spec to upload to Byte:** [docs/byte/porps-byte-spec.md](docs/byte/porps-byte-spec.md). Code: `services/relayer/src/byte`. Scripted devnet run: `services/relayer/scripts/byte-agent-e2e.ts`.
-
-| Endpoint | Auth | What it does |
-| --- | --- | --- |
-| `POST /byte/v1/start` `{callsign}` | — | New run; returns `apiKey`, `runId`, `watchUrl`, full state |
-| `GET /byte/v1/state` | Bearer apiKey | Full state JSON |
-| `POST /byte/v1/call` `{direction: up\|down, stake: 10\|20\|50, seconds: 30\|60}` | Bearer apiKey | Place the round's on-chain call |
-| `POST /byte/v1/wait` | Bearer apiKey | Wait up to ~4 s, then return state (settles when due) |
-| `POST /byte/v1/cash-out` | Bearer apiKey | End the run and sweep |
-| `GET /byte/v1/runs/<runId>` | public | Spectator JSON |
-| `GET /byte/v1/runs/<runId>/watch` | public | Spectator HTML page |
-| `GET /byte/v1/health` | public | House readiness (`ok`, `maxRounds`, `startPlay`) |
-| `GET /byte/v1/cover.png` | public | Listing cover image |
-
-Base URL: the relayer deployment (legacy URL https://solgo-relayer-sigma.vercel.app).
-
-### Tech stack
-
-Expo 58, React Native, [Uniwind](https://uniwind.dev/), `@solana/kit`, `@wallet-ui/react-native-kit` (Mobile Wallet Adapter), `expo-secure-store`, `expo-haptics`, `expo-sensors`, `expo-audio`, optional `expo-gl` + Three.js, Anchor (Rust program in `app/anchor/programs/solgo`, crate name kept), Pyth `PriceUpdateV2` push feeds, Hono relayer on Vercel, pnpm.
-
-### Repo layout
-
-```
-app/                         Expo app and Anchor program
-  src/features/console/      Handheld shell, lever, knobs, tilt, 3D fallback
-  src/features/session/      Ephemeral session wallet
-  src/features/update/       In-app updater
-  src/features/porps/       Modes, MWA send path, Pyth, prefs
-  anchor/programs/solgo/ (Anchor crate name kept)     On-chain program
-  plugins/with-mwa-queries.js
-services/relayer/            Fee sponsor, history, keeper worker, Byte API
-  src/byte/                  /byte/v1 routes, HMAC keys, watch page
-docs/                        Architecture, program, relayer
-  screenshots/               Console captures used above
-  byte/                      Byte spec and cover art
-```
-
-### Build from source
-
-Keypairs stay **outside** the repository. Never commit them, and never commit `.env` files that hold secrets.
-
-**App**
-
-```bash
-cd app
-pnpm install
-cp .env.example .env    # set EXPO_PUBLIC_RELAYER_URL, or leave it empty to pay fees yourself
-# optional: EXPO_PUBLIC_CONSOLE_3D=1 to compile the Three.js lever / knobs / wheel (native only; rebuild after)
-pnpm android            # dev client, device or emulator, wallet on devnet
-npx expo export --platform android
-```
-
-**Relayer + keeper**
-
-```bash
-cd services/relayer
-pnpm install --ignore-workspace
-cp .env.example .env    # FEE_PAYER_KEYPAIR must point at a keypair file outside the repo; fund it with devnet SOL
-pnpm start              # :8787 — /health, /v1/config, /v1/sponsor, /v1/history, /byte/v1/*
-```
-
-**Program smoke** (local validator or an RPC you pass in):
-
-```bash
-cd app
-pnpm anchor:build
-npx -y tsx anchor/scripts/smoke.ts
-```
-
-**Devnet checks** (spend a little real devnet SOL):
-
-```bash
-cd services/relayer
-pnpm devnet:check                         # sponsored Up/Down and Range
-npx tsx scripts/byte-agent-e2e.ts         # Byte API against live devnet
-```
-
-A local end-to-end path (validator, relayer, keeper, sponsored bets) is in [docs/relayer.md](docs/relayer.md#local-end-to-end-test).
-
-### Security and limitations
-
-- **Devnet only. Play money only.** PLAY credits have no cash value. There is no mainnet deployment in this project.
-- **18+** acknowledgement, a play-money ack, and a daily loss limit chosen at onboarding are enforced in the **client**, not as on-chain rules. The console footer repeats **no cash value · 18+**.
-- **Relayer trust.** The relayer pays fees and can refuse or fail to submit a transaction (rate limits, simulation failure, empty fee-payer balance). It is configured so it is the fee payer only and appears in **no** instruction account list, so it cannot be the bettor or a transfer source. Policy, compute caps, and the instruction allowlist are in [docs/relayer.md](docs/relayer.md). If it is unavailable, the app can send directly.
-- **Treasury cover.** `open_position` is rejected if the treasury PDA cannot cover the position's max payout. A drained pool means new bets fail until it is topped up. This is play-money devnet SOL.
-- **Session key.** The live key is in secure storage on Android. Ending the session is how funds return to the main wallet. Keep the phone unlocked policy in mind: the store uses `WHEN_UNLOCKED_THIS_DEVICE_ONLY`.
-- **Keeper.** The hosted relayer is a Vercel function; `/health` reports the settlement keeper as a **separate worker**, not that function. Settlement itself is permissionless, and the Byte API settles its own runs.
-- **Oracle.** Settlement rejects a price published before expiry, and a wide confidence interval is rejected at open. A dead feed can delay settlement until the 300s refund path.
-- **Seeker.** Built for Seeker (MWA, Seed Vault, tall-phone console). Not yet run on a physical Seeker. Screenshots are viewport captures.
-- **Optional 3D.** A native `expo-gl` crash cannot always be caught by the JS fallback; production builds can leave `EXPO_PUBLIC_CONSOLE_3D` off.
-
-### Team
-
-A student team in **Accra, Ghana** (Accra Technical University), entering the Dev3pack Global Hackathon **Solana** track, the **Best Seeker Mobile App** (Solana Mobile) track, and the **Byte** track.
-
-- [Royale Alaka](https://github.com/RicheySon) (`RicheySon`) — [@RoyaleAlaka](https://x.com/RoyaleAlaka) — backend, web, and blockchain
-- [dcablorh](https://github.com/dcablorh) — repository and handheld / visual work
-
-### License
-
-Apache License 2.0 (see `app/LICENSE`).
+The Android console, its Anchor treasury program and the Byte API are documented in [docs/earlier-console.md](docs/earlier-console.md). They are **not** part of this entry.

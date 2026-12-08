@@ -1,33 +1,38 @@
 # Why Porps runs on pm-AMM
 
-Porps lists short rolling markets: "will BTC be at or above the strike at 10:00 UTC?" Each one lives for 1 hour (or 15 minutes) and then settles to 1 or 0. That shape is hard for the usual market designs.
+Porps lists short rolling binary markets: "will BTC be at or above $47,437.64 at 21:41 UTC?" Each round lasts 5 minutes, 15 minutes or 1 hour, then settles to 1 or 0. Several new rounds open every hour, on SOL, BTC and ETH, staked in devnet USDC or SOL. That shape is hard for the usual market designs.
 
-## The problem with short binary markets
+## Why the alternatives do not fit
 
-- **Order books** need makers quoting both sides every minute of every window. With dozens of new markets an hour, most books would sit empty.
-- **LMSR and constant-product AMMs** quote the same depth whether a market has two days or two minutes left. Near expiry the outcome is almost known, so a fixed-depth pool is a free option for anyone who sees the price, and LPs lose most of their deposit in the last minutes (loss-versus-rebalancing).
+| Design | Problem for a 5–60 minute binary round |
+| --- | --- |
+| **Order book** (CLOB) | Needs makers quoting both sides of every new market, every few minutes. Most books would be empty, and a player on a phone sees no price. |
+| **LMSR** | The house subsidy is a fixed loss bound, but depth stays constant up to expiry. With one minute left the outcome is nearly known, and the market maker is picked off. |
+| **Constant-product AMM** | Same fixed-depth problem. LPs bleed most of the deposit in the last minutes (loss-versus-rebalancing). |
+| **Parimutuel** | No price until the pool closes. You cannot see your payout when you commit, and you cannot exit early. |
 
 ## What pm-AMM does differently
 
-pm-AMM (Paradigm's "uniform AMM" for prediction markets, deployed on Solana by Predict) prices an outcome token as if the underlying score follows Gaussian noise, and it **shrinks liquidity as expiry approaches**: effective liquidity is `L_eff = L_0 · sqrt(T − t)`. In practice:
+pm-AMM is Paradigm's "uniform AMM" for prediction markets ([paper](https://www.paradigm.xyz/writing/pm-amm)), deployed on Solana by Spark / $PREDICT (program `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`). It prices the outcome token as if the underlying score follows Gaussian noise, and in its dynamic form **liquidity shrinks as expiry approaches**: `L_eff = L₀ · √(T − t)`. For Porps that means:
 
-- Early in a round the pool is deep, so a 25 mUSDC trade barely moves the odds.
-- In the last minutes the pool is thin, so late trades pay for the information they carry instead of draining LPs.
-- LP loss is roughly uniform over time, which is what lets one keeper seed every round with a small, predictable deposit (100 mUSDC for 15 minute rounds, 200 mUSDC for 1 hour rounds).
+- **Live odds from the first second.** Every round opens at 50/50 with a small house deposit (15 USDC for 5m rounds, 25 USDC / 0.02 SOL for 15m rounds, 40 USDC / 0.04 SOL for 1h rounds), and a 10 USDC call moves the price only a little.
+- **Late trades pay for their information.** As the round runs down, the pool thins out, so a trade in the final minutes moves the price a lot instead of draining the LP.
+- **Predictable LP loss.** The LP's loss is spread roughly evenly over the round. That is what lets **one house vault seed every round** without a market maker, and why always-on short rounds are practical.
 
-Porps adds one more guard on top: trading halts 60 seconds before close, so nobody trades on a Pyth print they already see.
+Porps adds a 60-second pre-close trading halt on top.
 
 ## How Porps uses it
 
-| Step | What happens | Where |
+| Step | pm-AMM instruction(s) | Where |
 | --- | --- | --- |
-| Open | The keeper reads the Pyth print for the asset, writes the strike into the market name, calls `initializeMarket` at 50/50 and `depositLiquidity`, plus an SPL Memo audit record, in one transaction | `markets/keeper/src/keeper.ts` |
-| Trade | Burner wallets swap mUSDC for UP (YES) or DOWN (NO) shares; the app quotes with the same math as the program (`quoteSwap`), including the 2% fee on the mUSDC leg | `markets/web/src/screens/Trade.tsx` |
-| Settle | After close the keeper withdraws its liquidity, then calls `resolveMarket` with the first Pyth print at or after close (or the latest print after a 10 minute grace window, marked late) and a second memo record | `markets/keeper/src/keeper.ts` |
-| Claim | Winners claim 1 mUSDC per winning share | app Positions screen |
+| Open | `initializeMarket` at 50/50 with the Pyth strike in the name, plus `depositLiquidity` from the house vault. An SPL Memo audit record goes in the same transaction. | `markets/keeper/src/keeper.ts` |
+| Quote | Same curve math as the program (`quoteSwap`), 2% fee and price impact included, shown before signing | `markets/web/src/lib/pm-amm-helpers.ts` |
+| Trade | `swap` USDC or wSOL ↔ YES (UP) / NO (DOWN), signed by the burner or the connected wallet | `markets/web/src/lib/pm-amm-helpers.ts` |
+| Settle | `withdrawLiquidity`, then `resolveMarket` with the first Pyth print at or after close (plus a memo), then `claimLpResiduals` | `markets/keeper/src/keeper.ts` |
+| Claim | `claimWinnings`: 1.00 USDC or SOL per winning share | Positions screen |
 
-The fee split was verified on chain: of the 2% fee, 1% goes to the pm-AMM DAO and 1% to the market creator, which is the Porps keeper. That creator fee is also how the Stats page counts every trade: each one leaves a mark in the keeper's mUSDC account.
+**Fees.** pm-AMM charges 2% on the collateral leg of each trade. We checked the split on chain: 1% goes to the pm-AMM DAO and 1% to the market creator, which is the Porps house vault. Each trade therefore leaves a transfer in the creator's token account, and that is how Porps counts trades, traders, volume and fees from chain.
 
-## Trust model, plainly
+## Trust model
 
-pm-AMM resolution is authority-only. On Porps the authority is the keeper wallet, so you trust it to report the Pyth price honestly. To make that checkable, every open and every resolve carries a JSON memo with the Pyth feed account, feed ID, raw price, exponent, confidence and publish time, in the same transaction as the action. The receipt screen re-checks those fields against the asset config and the on-chain result. The `markets/resolver` Anchor program (in progress) moves the authority to a PDA that only accepts a verified Pyth `PriceUpdateV2`, removing the keeper from the trust path.
+pm-AMM resolution is authority-only. Current USDC/SOL rounds use the keeper wallet as the authority, and every open and resolve carries a Pyth memo (feed account, feed id, raw price, exponent, confidence, publish time) that the receipt screen re-checks. Our `porps_resolver` Anchor program (`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`) makes a PDA the market authority, so resolve is permissionless and Pyth-verified on chain, with an Audit PDA. It settled the SOL and BTC rounds on 5–7 Dec, which were opened with the earlier mock USDC. Re-pointing it at the USDC and wSOL rounds is next on the roadmap.
