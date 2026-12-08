@@ -99,7 +99,7 @@ function useApp() {
       setMarkets(ms)
       setPrints(p)
       if (pubkey) {
-        setHoldings(await fetchHoldings(conn, ro, pubkey, ms.slice(0, 90)))
+        setHoldings(await fetchHoldings(conn, ro, pubkey, ms))
         fetchUserHistory(conn, pubkey).then(setHistory).catch(() => {})
       }
     } catch (e) { console.warn('refresh', e) }

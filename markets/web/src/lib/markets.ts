@@ -1,5 +1,5 @@
 import { PublicKey, type Connection } from '@solana/web3.js'
-import { getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { TOKEN_PROGRAM_ID } from '@solana/spl-token'
 import type { MarketAccount, PmAmmClient } from '@pm-amm/sdk'
 import { BUILDER, RESOLVER_AUTHORITY } from './config'
 import { fetchResolverMarkets, type ResolverMarket } from './resolver'
@@ -67,20 +67,23 @@ export async function fetchPorpsMarkets(client: PmAmmClient): Promise<PorpsMarke
 
 export interface Holding { market: PorpsMarket; yes: number; no: number }
 
-/** The player's UP (YES) and DOWN (NO) token balances across markets, in one RPC call. */
-export async function fetchHoldings(conn: Connection, client: PmAmmClient, owner: PublicKey, markets: PorpsMarket[]): Promise<Holding[]> {
+/**
+ * The player's UP (YES) and DOWN (NO) token balances across ALL Porps markets. Reads every token account the wallet
+ * owns (one RPC call) and matches mints to markets, so older rounds (outside the newest 90) are not missed, and it
+ * also finds outcome tokens held in non-associated token accounts.
+ */
+export async function fetchHoldings(conn: Connection, _client: PmAmmClient, owner: PublicKey, markets: PorpsMarket[]): Promise<Holding[]> {
   if (!markets.length) return []
-  const keys = markets.flatMap((m) => [
-    getAssociatedTokenAddressSync(client.yesMint(m.pda), owner),
-    getAssociatedTokenAddressSync(client.noMint(m.pda), owner),
-  ])
-  const infos: Awaited<ReturnType<Connection['getMultipleParsedAccounts']>>['value'] = []
-  for (let i = 0; i < keys.length; i += 100) infos.push(...(await conn.getMultipleParsedAccounts(keys.slice(i, i + 100))).value)
-  const amt = (i: number) => {
-    const d = infos[i]?.data as { parsed?: { info?: { tokenAmount?: { uiAmount?: number } } } } | undefined
-    return d?.parsed?.info?.tokenAmount?.uiAmount ?? 0
+  const byMint = new Map<string, number>()
+  const res = await conn.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM_ID })
+  for (const { account } of res.value) {
+    const info = account.data.parsed?.info as { mint?: string; tokenAmount?: { uiAmount?: number | null } } | undefined
+    if (!info?.mint) continue
+    byMint.set(info.mint, (byMint.get(info.mint) || 0) + Number(info.tokenAmount?.uiAmount || 0))
   }
-  return markets.map((market, i) => ({ market, yes: amt(2 * i), no: amt(2 * i + 1) })).filter((h) => h.yes > 0 || h.no > 0)
+  return markets
+    .map((market) => ({ market, yes: byMint.get(market.account.yesMint.toBase58()) || 0, no: byMint.get(market.account.noMint.toBase58()) || 0 }))
+    .filter((h) => h.yes > 0 || h.no > 0)
 }
 
 export interface AuditRecord {

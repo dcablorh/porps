@@ -29,19 +29,76 @@ function parse(sig: string, tx: ParsedTransactionWithMeta | null, owner: string)
   return out
 }
 
+type SigInfo = { signature: string; err: unknown }
+type RpcResp = { id: number; result?: ParsedTransactionWithMeta | null; error?: { message?: string } }
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Same-origin RPC hops first (proxy, backup relay), then public devnet. */
+function rpcUrls(conn: Connection): string[] {
+  const o = typeof window !== 'undefined' ? window.location.origin : ''
+  return Array.from(new Set([o && `${o}/api/rpcx`, o && `${o}/api/rpc`, conn.rpcEndpoint, 'https://api.devnet.solana.com'].filter(Boolean) as string[]))
+}
+
+/**
+ * Parsed transactions for many signatures, as one JSON-RPC batch per chunk. Public devnet often answers a batch with
+ * HTTP 200 and a per-item "Too many requests" error (or HTTP 429), so failed items are retried with backoff, rotating
+ * through the RPC hops. Whatever could not be read is simply left for the next refresh.
+ */
+async function fetchParsedBatched(conn: Connection, sigs: string[], budgetMs = 45_000): Promise<Map<string, ParsedTransactionWithMeta>> {
+  const urls = rpcUrls(conn)
+  const got = new Map<string, ParsedTransactionWithMeta>()
+  let pending = [...sigs]
+  const started = Date.now()
+  for (let round = 0; pending.length && round < 8 && Date.now() - started < budgetMs; round++) {
+    const url = urls[round % urls.length]
+    const failed: string[] = []
+    for (let i = 0; i < pending.length; i += 5) {
+      const chunk = pending.slice(i, i + 5)
+      const body = chunk.map((sig, id) => ({ jsonrpc: '2.0', id, method: 'getTransaction', params: [sig, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0, commitment: 'confirmed' }] }))
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' })
+        const j = (await r.json().catch(() => null)) as RpcResp[] | RpcResp | null
+        if (!r.ok || !Array.isArray(j)) { failed.push(...chunk); continue }
+        const byId = new Map(j.map((x) => [x.id, x]))
+        chunk.forEach((sig, id) => {
+          const x = byId.get(id)
+          if (x?.result) got.set(sig, x.result)
+          else if (x && !x.error && x.result === null) got.set(sig, null as unknown as ParsedTransactionWithMeta) // not found: skip for good
+          else failed.push(sig)
+        })
+      } catch { failed.push(...chunk) }
+      await sleep(250)
+    }
+    pending = failed
+    if (pending.length) await sleep(800 * (round + 1))
+  }
+  return got
+}
+
+/**
+ * The wallet's trade history from chain: every signature that touched the wallet (up to SIG_LIMIT), parsed into
+ * buy / sell / claim events. localStorage only caches transactions already read, so a reconnect or another device
+ * rebuilds the same history from chain.
+ */
+const SIG_LIMIT = 150
+
 export async function fetchUserHistory(conn: Connection, owner: PublicKey): Promise<UserEvent[]> {
   const o = owner.toBase58()
   let store: { owner: string; seen: string[]; events: UserEvent[] } = { owner: o, seen: [], events: [] }
-  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.owner === o) store = s } catch { /* fresh */ }
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s?.owner === o && Array.isArray(s.seen) && Array.isArray(s.events)) store = s } catch { /* fresh */ }
   const seen = new Set(store.seen)
-  const sigs = await conn.getSignaturesForAddress(owner, { limit: 200 })
+  let sigs: SigInfo[] = []
+  try { sigs = await conn.getSignaturesForAddress(owner, { limit: SIG_LIMIT }) } catch { return store.events }
   const todo = sigs.filter((s) => !s.err && !seen.has(s.signature)).map((s) => s.signature)
-  for (let i = 0; i < todo.length; i += 20) {
-    const chunk = todo.slice(i, i + 20)
-    const txs = await conn.getParsedTransactions(chunk, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
-    txs.forEach((tx, j) => { if (tx) { store.events.push(...parse(chunk[j], tx, o)); seen.add(chunk[j]) } })
+  if (todo.length) {
+    const txs = await fetchParsedBatched(conn, todo)
+    for (const [sig, tx] of txs) {
+      if (tx) store.events.push(...parse(sig, tx, o))
+      seen.add(sig)
+    }
+    store.seen = [...seen]
+    try { localStorage.setItem(KEY, JSON.stringify(store)) } catch { /* private mode or quota */ }
   }
-  store.seen = [...seen]
-  localStorage.setItem(KEY, JSON.stringify(store))
   return store.events
 }
