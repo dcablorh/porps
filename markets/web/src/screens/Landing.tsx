@@ -56,7 +56,6 @@ export function Landing({ m }: { m: boolean }) {
         <span className="chip yellow">Devnet USDC & SOL · Solana devnet</span>
         <div className="disp h1">Call crypto<br /><span className="mark">up or down.</span></div>
         <div className="dim" style={{ maxWidth: 520, fontSize: m ? 16 : 18, lineHeight: m ? '24px' : '27px' }}>Rolling 1 hour and 15 minute rounds on {ASSETS.map((a) => a.symbol).join(', ')}. Press <Ico n="up" s={13} c="#312f27" /> Up or <Ico n="down" s={13} c="#f34646" /> Down, see your payout first, and a live Pyth price settles the round. No install, no wallet setup.</div>
-        <div className="footnote" style={{ maxWidth: 520, fontSize: 13, lineHeight: '19px' }}>Built in Accra, Ghana. A phone-first way to call a price you already watch, without an exchange account. The app is not limited to Ghana. Devnet play money only.</div>
         <div className={m ? 'col gap10' : 'row gap12'} style={{ marginTop: m ? 0 : 6 }}>{cta('Open markets')}<a className="btn ghost" style={m ? { width: '100%' } : undefined} href="#how">How it works</a></div>
         <div className={m ? 'col gap10' : 'row gap12'} style={{ marginTop: m ? 4 : 14 }}>
           <div className="plate" style={{ background: 'var(--color-lcd)', borderRadius: 18, padding: '14px 16px', borderWidth: 1.5, ...(m ? { width: '100%' } : { flex: 1, minWidth: 300, maxWidth: 420 }) }}>
