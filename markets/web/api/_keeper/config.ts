@@ -3,6 +3,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 /** Load markets/keeper/.env if present, without overwriting real env. */
 function loadDotEnv() {
+  // The serverless keeper runs as an ES module where __dirname does not exist; it gets real env vars from Vercel.
+  if (typeof __dirname === 'undefined') return
   const p = path.join(__dirname, '..', '.env')
   if (!fs.existsSync(p)) return
   for (const line of fs.readFileSync(p, 'utf8').split('\n')) {

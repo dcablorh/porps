@@ -87,6 +87,22 @@ export class Keeper {
   rsAt = 0
 
   constructor(public kp: Keypair, private store?: LedgerStore) {
+    // Confirm by polling getSignatureStatuses instead of the websocket: after the box pauses/resumes the
+    // websocket goes stale and every landed tx reports "not confirmed in 30 seconds".
+    const conn = this.conn as unknown as { confirmTransaction: (s: unknown, c?: unknown) => Promise<unknown> }
+    conn.confirmTransaction = async (strategy: unknown) => {
+      const st = strategy as { signature?: string; lastValidBlockHeight?: number }
+      const sig = typeof strategy === 'string' ? strategy : st.signature!
+      const deadline = Date.now() + 60_000
+      while (Date.now() < deadline) {
+        const r = (await this.conn.getSignatureStatuses([sig])).value[0]
+        if (r?.err) throw new Error(`Transaction ${sig} failed: ${JSON.stringify(r.err)}`)
+        if (r && (r.confirmationStatus === 'confirmed' || r.confirmationStatus === 'finalized')) return { context: { slot: r.slot }, value: { err: null } }
+        if (st.lastValidBlockHeight && (await this.conn.getBlockHeight('confirmed')) > st.lastValidBlockHeight) break
+        await new Promise((res) => setTimeout(res, 1500))
+      }
+      throw new Error(`Transaction ${sig} was not confirmed in time`)
+    }
     this.client = PmAmmClient.fromProvider(new AnchorProvider(this.conn, new Wallet(kp), { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, USDC_MINT)
     this.ledger = store?.load() || { markets: {} }
     for (const [id, e] of Object.entries(this.ledger.markets)) {
