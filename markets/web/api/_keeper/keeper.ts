@@ -22,23 +22,39 @@ const MARKET_SIZE = 443
  */
 const RPC_FALLBACKS = Array.from(new Set([RPC_URL, 'https://devnet.rpcpool.com', 'https://solana-devnet.api.onfinality.io/public', 'https://api.devnet.solana.com']))
 const rpcSleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+/**
+ * Try the devnet RPCs in parallel and use the first good answer. A 429/5xx, a timeout, or a JSON-RPC "rate limited"
+ * error in a 200 body counts as bad. Later rounds back off a little. Bounded overall (~14 s worst case).
+ */
 export async function keeperRpcFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const orig = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-  const urls = [orig, ...RPC_FALLBACKS.filter((u) => u !== orig)]
+  const urls = Array.from(new Set([orig, ...RPC_FALLBACKS]))
+  const base: RequestInit = { ...(init || {}) }
+  delete (base as { signal?: unknown }).signal
   let last: unknown = new Error('Could not reach Solana devnet')
-  for (let round = 0; round < 2; round++) {
-    for (const u of urls) {
-      const ac = new AbortController()
-      const timer = setTimeout(() => ac.abort(), 8_000)
+  for (let round = 0; round < 3; round++) {
+    const controllers = urls.map(() => new AbortController())
+    const attempt = async (u: string, i: number) => {
+      const timer = setTimeout(() => controllers[i].abort(), 4_000)
       try {
-        const r = await fetch(u, { ...init, signal: ac.signal })
-        if (r.status === 429 || r.status >= 500) { last = new Error(`rpc ${r.status} from ${new URL(u).host}`); continue }
-        return r
-      } catch (e) {
-        last = ac.signal.aborted ? new Error(`rpc timeout from ${new URL(u).host}`) : e
+        const r = await fetch(u, { ...base, signal: controllers[i].signal })
+        const text = await r.text()
+        if (r.status === 429 || r.status >= 500) throw new Error(`rpc ${r.status} from ${new URL(u).host}`)
+        if (/"error"\s*:\s*\{[^}]*"code"\s*:\s*(429|-32429)/.test(text) || /rate.?limit|too many requests/i.test(text.slice(0, 400)) && /"error"/.test(text.slice(0, 400))) {
+          throw new Error(`rpc rate limited (json) from ${new URL(u).host}`)
+        }
+        return new Response(text, { status: r.status, statusText: r.statusText, headers: r.headers })
       } finally { clearTimeout(timer) }
     }
-    await rpcSleep(300 * (round + 1))
+    try {
+      const winner = await Promise.any(urls.map((u, i) => attempt(u, i)))
+      controllers.forEach((c) => c.abort())
+      return winner
+    } catch (e) {
+      const errs = (e as { errors?: unknown[] }).errors
+      last = errs?.length ? errs[errs.length - 1] : e
+    }
+    await rpcSleep(400 * (round + 1))
   }
   throw last
 }
