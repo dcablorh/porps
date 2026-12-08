@@ -116,7 +116,7 @@ Extra endpoint: `GET /v1/leaderboard?since=<unix>` (net PLAY per wallet from the
 
 ## Daily loss limit and prices
 
-* The limit is enforced client-side in the single send path (`loss-limit.ts`): net loss since 00:00 Accra from this
+* The limit is enforced client-side in the single send path (`loss-limit.ts`): net loss since 00:00 UTC from this
   endpoint's history plus stake still at risk. It is a player-protection feature, not a security boundary.
 * The app reads the live price from the on-chain Pyth push feed. `hermes.pyth.network` has required an API key since
   2026-08-26, and keys cannot ship in an app bundle.

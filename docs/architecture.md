@@ -55,10 +55,10 @@ Pyth price. It runs on **Solana devnet with play money only**.
 - The app shows **PLAY credits**: 1 PLAY = 0.001 devnet SOL. This is display only, and PLAY has no cash value.
 - Prices are raw Pyth integers (exponent −8 for SOL/USD and BTC/USD).
 
-## Ghana angle
+## Global reach
 
-- A GH₵ display for prices and P/L. It's display-only and uses a labelled fun rate.
-- A Ghana season leaderboard ("Harmattan Season") built from the history index. This is planned.
+- A local-currency display for prices and P/L. It's display-only and uses a labelled fun rate.
+- A global season leaderboard built from the history index. This is planned.
 - Low-data mode and sponsored fees so a new player only needs a wallet.
 
 ## Responsible play

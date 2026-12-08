@@ -31,14 +31,14 @@ Staked screens call `useMobileWallet()` and show a connect prompt when no wallet
 | `../data-access/use-leaderboard.ts` | `useLeaderboard()` → `{ rows: [{rank, wallet, netLamports, netPlay, netGhs, wins, losses, rounds}], source: 'chain'\|'cache'\|'url'\|'empty', updatedAt, unmatched }`. |
 | `../data-access/leaderboard-math.ts` | Pure `aggregate()` and `scanProgram()` (no React) for scripts and tests. |
 | `../data-access/porps-events.ts` | `parsePorpsEvents(logs)`, `eventsForSignature`, `findPositionEvents`: decodes Anchor `Program data:` log lines. |
-| `ui.tsx`, `tokens.ts`, `haptic.ts`, `units.ts`, `use-mode-chain.ts` | Shared primitives, colours, PLAY/GH₵ formatting, and chain hooks used by the screens. |
+| `ui.tsx`, `tokens.ts`, `haptic.ts`, `units.ts`, `use-mode-chain.ts` | Shared primitives, colours, PLAY/local-currency formatting, and chain hooks used by the screens. |
 
 ## Leaderboard
 
 - Scans `getSignaturesForAddress(program)` (newest first, max 300 txs per refresh, 4 in parallel), parses logs, joins `PositionOpened` (wallet, stake) with `PositionSettled` (payout). Net = payout − stake per settled position inside the season window. Pushes (payout = stake) are neither win nor loss. Refunds are not counted.
 - Incremental: the cursor (`until`) is cached in AsyncStorage `solgo.leaderboard.v1`. If a refresh finds >300 new txs, the older ones are skipped (the cursor still advances). Fine for devnet volume; use an indexer or the hosted snapshot beyond that.
 - Fallbacks: RPC fails → cached ranks; no cache → `EXPO_PUBLIC_LEADERBOARD_URL` JSON `[{wallet, netLamports:"…", wins, losses, rounds}]`; else empty.
-- Config (all optional): `EXPO_PUBLIC_SEASON_START` (ISO date, default 2026-11-27), `EXPO_PUBLIC_GHS_PER_PLAY` (**unset by default** → shows "≈ GH₵ —"; set only an indicative rate, it is labelled indicative everywhere), `EXPO_PUBLIC_LEADERBOARD_URL`.
+- Config (all optional): `EXPO_PUBLIC_SEASON_START` (ISO date, default 2026-11-27), `EXPO_PUBLIC_GHS_PER_PLAY` (**unset by default** → shows a blank local-currency label; set only an indicative rate, it is labelled indicative everywhere), `EXPO_PUBLIC_LEADERBOARD_URL`.
 - Settled rounds whose opening tx is outside the scanned window are counted in `unmatched` and not attributed.
 
 ## Arcade rules (so the UI worker doesn't need to read the code)

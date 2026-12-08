@@ -1,6 +1,6 @@
 # The Porps console (earlier build, Dev3pack, November 2026)
 
-> This is the handheld console that our team built and submitted to the Dev3pack Global Hackathon on 29 November 2026 (as SOLGO; it placed 2nd in Ghana and won the Solana Mobile track). It is **not** the product entered in the Solana Perps & Prediction Markets hackathon. The entry is Porps Markets, described in the [main README](../README.md). This page is kept so judges can see exactly what existed before 1 December.
+> This is the handheld console that our team built and submitted to the Dev3pack Global Hackathon on 29 November 2026 (as SOLGO; it earned a regional 2nd place and won the Solana Mobile track). It is **not** the product entered in the Solana Perps & Prediction Markets hackathon. The entry is Porps Markets, described in the [main README](../README.md). This page is kept so judges can see exactly what existed before 1 December.
 
 The rest of this README covers the handheld console built before this hackathon. Its live deployments still use their original URLs, labeled "legacy URL" below.
 
@@ -188,7 +188,7 @@ A local end-to-end path (validator, relayer, keeper, sponsored bets) is in [docs
 
 ### Team
 
-A student team in **Accra, Ghana** (Accra Technical University), which entered the Dev3pack Global Hackathon **Solana** track, the **Best Seeker Mobile App** (Solana Mobile) track, and the **Byte** track.
+A student team, which entered the Dev3pack Global Hackathon **Solana** track, the **Best Seeker Mobile App** (Solana Mobile) track, and the **Byte** track.
 
 - [Royale Alaka](https://github.com/RicheySon) (`RicheySon`) — [@RoyaleAlaka](https://x.com/RoyaleAlaka) — backend, web, and blockchain
 - [dcablorh](https://github.com/dcablorh) — repository and handheld / visual work

@@ -1,6 +1,6 @@
-# Porps: phone-first up/down prediction rounds for crypto users in Ghana
+# Porps: phone-first up/down prediction rounds for crypto users everywhere
 
-**Value in one line:** Porps lets anyone in **Accra, Ghana** make a small, short call on a crypto price ("will SOL be higher in 15 minutes?") from a phone browser, in under a minute, with **no install, no exchange account and no leverage**. The most you can lose is the stake you choose, the odds come from a shared on-chain pool (Spark's **pm-AMM**), and the result is settled by **Pyth**, so anyone can check it.
+**Value in one line:** Porps lets anyone, anywhere, make a small, short call on a crypto price ("will SOL be higher in 15 minutes?") from a phone browser, in under a minute, with **no install, no exchange account and no leverage**. The most you can lose is the stake you choose, the odds come from a shared on-chain pool (Spark's **pm-AMM**), and the result is settled by **Pyth**, so anyone can check it.
 
 Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth price. You call **UP** (it ends at or above that strike) or **DOWN**, stake devnet USDC or SOL, and see your payout before you confirm. Open the site and a burner wallet with a one-time 200 USDC grant is ready, or connect Phantom, Solflare or any Solana wallet.
 
@@ -9,8 +9,8 @@ Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth
 | **Program IDs (devnet)** | pm-AMM: [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) · Porps `porps_resolver`: [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) · all addresses: [On-chain programs and addresses](#on-chain-programs-and-addresses-devnet) |
 | **Live app** | **https://porps-markets.vercel.app** (Solana devnet) |
 | **Demo video** | _YouTube link: added before submission_ |
-| **Code** | this repo, branch `feat/markets`, folder [`markets/`](markets) |
-| **Team** | Accra, Ghana: DC ([@dcablorh](https://github.com/dcablorh)), Royale Alaka (Godrich Armah, [@RicheySon](https://github.com/RicheySon)) and Richmond Andoh ([@Richy_dev1](https://x.com/Richy_dev1)) |
+| **Code** | this repo, branch `main`, folder [`markets/`](markets) |
+| **Team** | DC ([@dcablorh](https://github.com/dcablorh)), Royale Alaka (Godrich Armah, [@RicheySon](https://github.com/RicheySon)) and Richmond Andoh ([@Richy_dev1](https://x.com/Richy_dev1)) |
 | **Built on** | pm-AMM (Spark / $PREDICT) · Pyth push oracles · Solana devnet · Wallet Standard + Mobile Wallet Adapter |
 
 > Devnet only. Devnet USDC and devnet SOL have no cash value. Not financial advice.
@@ -22,25 +22,25 @@ Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth
 
 ## Contents
 
-[The problem in Ghana](#the-problem-and-the-local-need-accra-ghana) · [Try it in 60 seconds](#try-it-in-60-seconds-for-judges) · [How a round works](#how-a-round-works) · [Why pm-AMM](#why-pm-amm-and-not-an-order-book-lmsr-or-parimutuel) · [Architecture](#architecture) · [On-chain addresses](#on-chain-programs-and-addresses-devnet) · [Pyth and RPC](#oracle-and-rpc) · [Traction](#traction-read-from-chain) · [Built during the hackathon](#what-we-built-during-the-hackathon-dec-18-vs-what-already-existed) · [Trust model](#trust-model) · [Run it](#run-it) · [Roadmap](#roadmap) · [Team](#team)
+[The problem](#the-problem) · [Try it in 60 seconds](#try-it-in-60-seconds-for-judges) · [How a round works](#how-a-round-works) · [Why pm-AMM](#why-pm-amm-and-not-an-order-book-lmsr-or-parimutuel) · [Architecture](#architecture) · [On-chain addresses](#on-chain-programs-and-addresses-devnet) · [Pyth and RPC](#oracle-and-rpc) · [Traction](#traction-read-from-chain) · [Built during the hackathon](#what-we-built-during-the-hackathon-dec-18-vs-what-already-existed) · [Trust model](#trust-model) · [Run it](#run-it) · [Roadmap](#roadmap) · [Team](#team)
 
-## The problem and the local need (Accra, Ghana)
+## The problem
 
-We are a student team at Accra Technical University in **Accra, Ghana**. Around us, crypto is something people watch on their phones every day. Ghana's Parliament passed the Virtual Asset Service Providers Act in December 2025 (Act 1154, now supervised by the Bank of Ghana and the SEC), and figures presented at the time put crypto ownership at an estimated 10–15% of Ghanaian adults, with only about 58% of adults banked ([GNA, Dec 2025](https://gna.org.gh/2025/12/ghana-is-ready-for-cryptocurrency-adoption-awaits-presidential-assent/), [Bank of Ghana](https://www.bog.gov.gh/virtual-assets/)).
+We are a student team. Around the world, crypto is something people watch on their phones every day. Yet for most people the ways to act on a view are still built for professional traders.
 
-Most people we know who want to act on a short view ("will SOL be higher in an hour?") have three options, and all of them are bad:
+Most people who want to act on a short view ("will SOL be higher in an hour?") have three options, and all of them are bad:
 
 1. **Perpetual futures.** These need an exchange account, margin and leverage. A small call can be liquidated, and the screens are built for professional traders, not for a phone on a mobile data plan.
 2. **"Up/down" betting apps.** The house sets the odds, keeps the spread and settles off-chain, so there is no way to check the result.
 3. **Long-dated prediction markets.** They are thin on short windows and order books sit empty for a 15-minute question.
 
-Porps is built for that Accra user. It's **one phone screen**, a **fixed, known maximum loss** (your stake), a **round that is always on**, odds from a **shared on-chain pool**, and a result **you can check against Pyth**. It runs in any mobile browser with no install. A burner wallet removes the "first get a funded Solana wallet" wall, and people who already use Phantom or Solflare can connect them. Stakes start at 5 USDC or 0.05 SOL.
+Porps is built for that everyday phone user, wherever they are. It's **one phone screen**, a **fixed, known maximum loss** (your stake), a **round that is always on**, odds from a **shared on-chain pool**, and a result **you can check against Pyth**. It runs in any mobile browser with no install. A burner wallet removes the "first get a funded Solana wallet" wall, and people who already use Phantom or Solflare can connect them. Stakes start at 5 USDC or 0.05 SOL.
 
-**A user story (the person we design for).** Kofi is a 22-year-old student at Accra Technical University. He follows SOL on his phone and has a view on the next 15 minutes, but he has never opened a futures exchange. He opens **https://porps-markets.vercel.app** in Chrome on his Android phone. A burner wallet appears, already holding the 200 USDC one-time grant (devnet). He picks the **SOL 15m** round, presses **UP**, turns the stake dial to **10 USDC**, and sees the quote: about 0.50 per share, pays about 19 USDC if UP, fee 2% (0.20 USDC). He presses **TRADE**. Fifteen minutes later, **Positions** shows WON or LOST, and if he won he presses **CLAIM**. He can open the round's **receipt** and compare the settle price with Pyth himself. His worst case was known from the start: 10 USDC. If he already uses Phantom or Solflare, he connects it instead, and Porps reconnects it the next time he opens the site.
+**A user story (the person we design for).** Alex is a 22-year-old student. He follows SOL on his phone and has a view on the next 15 minutes, but he has never opened a futures exchange. He opens **https://porps-markets.vercel.app** in Chrome on his Android phone. A burner wallet appears, already holding the 200 USDC one-time grant (devnet). He picks the **SOL 15m** round, presses **UP**, turns the stake dial to **10 USDC**, and sees the quote: about 0.50 per share, pays about 19 USDC if UP, fee 2% (0.20 USDC). He presses **TRADE**. Fifteen minutes later, **Positions** shows WON or LOST, and if he won he presses **CLAIM**. He can open the round's **receipt** and compare the settle price with Pyth himself. His worst case was known from the start: 10 USDC. If he already uses Phantom or Solflare, he connects it instead, and Porps reconnects it the next time he opens the site.
 
-Kofi is a persona, not a recorded user. Today the app is on devnet with test tokens that have no cash value.
+Alex is a persona, not a recorded user. Today the app is on devnet with test tokens that have no cash value.
 
-Ghana's new VASP licensing regime is also why Porps is on devnet today. We want the product, the oracle path and the user experience proven in public before any real-money launch, which would be licensed (see [Roadmap](#roadmap)). The app is not geofenced. Anyone anywhere can use it, and we do not claim a Ghanaian user base yet.
+Porps is on devnet today because we want the product, the oracle path and the user experience proven in public before any real-money launch, which would need the right licensing (see [Roadmap](#roadmap)). The app is not geofenced. Anyone anywhere can use it, and we do not claim an organic user base yet.
 
 ## Try it in 60 seconds (for judges)
 
@@ -156,7 +156,7 @@ Plainly: these numbers are early and mostly the team, friends and our test walle
 
 ## What we built during the hackathon (Dec 1–8) vs what already existed
 
-**What existed before 1 December.** Our team built a single-player handheld "call the next tick" console called **SOLGO** for the Dev3pack Global Hackathon (submitted 29 Nov 2026; 2nd in Ghana and 1st in the Solana Mobile track). It has an Expo Android app (`app/`), a house-treasury Anchor program (`FuFawPY3…`), a relayer and a Byte game API (`services/`). It bet against a fixed house treasury at a fixed 1.90× payout, on SOL only. **None of it is pm-AMM, and none of it is part of this entry's markets code.** What carried over is the **orange handheld look** and the team's Pyth experience. Details: [docs/earlier-console.md](docs/earlier-console.md).
+**What existed before 1 December.** Our team built a single-player handheld "call the next tick" console called **SOLGO** for the Dev3pack Global Hackathon (submitted 29 Nov 2026; regional 2nd place and 1st in the Solana Mobile track). It has an Expo Android app (`app/`), a house-treasury Anchor program (`FuFawPY3…`), a relayer and a Byte game API (`services/`). It bet against a fixed house treasury at a fixed 1.90× payout, on SOL only. **None of it is pm-AMM, and none of it is part of this entry's markets code.** What carried over is the **orange handheld look** and the team's Pyth experience. Details: [docs/earlier-console.md](docs/earlier-console.md).
 
 **What is new in this hackathon: everything under [`markets/`](markets).** The first commit on that path is `59ae762` on 5 Dec 2026. Dec 1–4 commits in this repo are console-site and device-art polish on the earlier build.
 
@@ -238,11 +238,11 @@ Secrets are never committed. The Vercel project's environment variables are set 
 3. **Dedicated RPC and a hosted keeper schedule,** so rounds keep opening on a fixed cadence without a visit.
 4. **More assets** as Pyth devnet/mainnet feeds allow (BNB and XRP are already in the resolver's feed list), and longer rounds (4h, daily).
 5. **Social calls.** Share a round link that opens straight into the trade screen, a weekly leaderboard, and streaks.
-6. **Mainnet with real USDC,** after an audit of `porps_resolver`, and in Ghana only through a licensed partner under the VASP Act. Mobile-money on-ramps would come through that partner.
+6. **Mainnet with real USDC,** after an audit of `porps_resolver`, through licensed partners where regulation requires it. Fiat on-ramps would come through those partners.
 
 ## Team
 
-A student team from **Accra, Ghana** (Accra Technical University). Our previous Solana project, SOLGO, placed 2nd in Ghana at the Dev3pack Global Hackathon and won its Solana Mobile track.
+A student team. Our previous Solana project, SOLGO, earned a regional 2nd place at the Dev3pack Global Hackathon and won its Solana Mobile track.
 
 - **Royale Alaka** (Godrich Armah), [@RicheySon](https://github.com/RicheySon), [@RoyaleAlaka](https://x.com/RoyaleAlaka): keeper, pm-AMM and Pyth integration, `porps_resolver`, web app and API.
 - **[@dcablorh](https://github.com/dcablorh)**: repository owner, handheld console design and visual work.
