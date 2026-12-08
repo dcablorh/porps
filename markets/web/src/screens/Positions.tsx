@@ -12,12 +12,13 @@ export interface Pos { m: PorpsMarket; side: 'up' | 'down'; shares: number; boug
 const mintCache = new Map<string, { yes: string; no: string }>()
 
 export function usePositions(): Pos[] {
-  const { markets, holdings, history, ro, now } = useAppState()
+  // All markets of every collateral (USDC, SOL, the retired mock USDC): a past trade must show whatever token the app is set to.
+  const { allMarkets, holdings, history, ro, now } = useAppState()
   return useMemo(() => {
-    if (!markets) return []
+    if (!allMarkets) return []
     const byMint = new Map<string, { m: PorpsMarket; side: 'up' | 'down' }>()
     const touched = new Set(history.map((e) => e.mint))
-    for (const m of markets) {
+    for (const m of allMarkets) {
       const k = m.pda.toBase58()
       let mm = mintCache.get(k)
       if (!mm) { mm = { yes: ro.yesMint(m.pda).toBase58(), no: ro.noMint(m.pda).toBase58() }; mintCache.set(k, mm) }
@@ -59,7 +60,7 @@ export function usePositions(): Pos[] {
       out.push(p)
     }
     return out.sort((a, b) => b.m.endTs - a.m.endTs)
-  }, [markets, holdings, history, ro, now])
+  }, [allMarkets, holdings, history, ro, now])
 }
 
 const SidePill = ({ s }: { s: 'up' | 'down' }) => s === 'up' ? <span className="pill win"><Ico n="up" s={9} /> Up</span> : <span className="pill lose"><Ico n="down" s={9} /> Down</span>
