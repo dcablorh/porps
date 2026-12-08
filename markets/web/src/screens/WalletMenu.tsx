@@ -1,12 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useWallet } from '@solana/wallet-adapter-react'
-import { WalletReadyState } from '@solana/wallet-adapter-base'
+import { WalletReadyState, type WalletName } from '@solana/wallet-adapter-base'
 import { useAppState } from '../state'
 import { COLLS } from '../lib/collateral'
 import { exportBurner } from '../lib/burner'
 import { addrUrl } from '../lib/config'
 import { browseDeepLink, isMobileBrowser, sortWallets } from '../lib/wallets'
-import { markExplicitBurner } from '../lib/walletChoice'
+import { getWalletError, markExplicitBurner, readWalletChoice, setWalletError, subscribeWalletError } from '../lib/walletChoice'
 import { Ico, num, short } from '../ui'
 
 /** One-time grant button, shown only while this wallet can still get it. */
@@ -19,7 +19,11 @@ const linkBtn = { padding: '10px 14px', fontSize: 12, cursor: 'pointer', textDec
 export function WalletMenu() {
   const { pubkey, mode, walletName, balances, balErr, loadBalances, fund, fundInfo, coll, setColl } = useAppState()
   const [copied, setCopied] = useState(false)
-  const { wallets, select, disconnect, connecting, connected } = useWallet()
+  const { wallets, wallet, select, connect, disconnect, connecting, connected } = useWallet()
+  const walletErr = useSyncExternalStore(subscribeWalletError, getWalletError)
+  const live = useRef({ wallet, connected, connecting, connect })
+  live.current = { wallet, connected, connecting, connect }
+  useEffect(() => { if (connected) setWalletError(null) }, [connected])
   const [open, setOpen] = useState(false)
   const [pick, setPick] = useState(false)
   if (!pubkey) return null
@@ -27,14 +31,35 @@ export function WalletMenu() {
   const listed = sortWallets(wallets).filter((w) => w.adapter.name !== 'Burner Wallet')
   const mobile = typeof navigator !== 'undefined' && isMobileBrowser()
 
-  const choose = async (name: typeof listed[number]['adapter']['name']) => {
+  const isReady = (w: typeof listed[number]) => w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable
+  const choose = (name: string) => {
+    setWalletError(null)
+    const w = listed.find((x) => x.adapter.name === name)
+    if (!w) return
+    if (!isReady(w)) {
+      // Phantom / Solflare are not injected into a normal mobile browser: open the page inside the wallet's own browser.
+      const kind = /^solflare$/i.test(name) ? 'solflare' : /^phantom$/i.test(name) ? 'phantom' : null
+      if (kind && mobile) { location.href = browseDeepLink(kind); return }
+      setWalletError(`${name} is not available in this browser. Install it, or open Porps inside the ${name} app.`)
+      return
+    }
     try {
-      select(name)
+      select(name as WalletName)
       setPick(false)
     } catch (e) {
       console.warn('select wallet', e)
+      setWalletError('Could not select that wallet. Try again.')
+      return
     }
+    // select() normally triggers the provider's own connect. If nothing started after a moment, connect explicitly
+    // (this also surfaces the wallet's error instead of silently staying on the burner).
+    setTimeout(() => {
+      const l = live.current
+      if (l.connected || l.connecting || l.wallet?.adapter.name !== name) return
+      l.connect().catch((e: Error) => setWalletError(/reject|cancel|denied/i.test(String(e?.message)) ? 'The wallet request was cancelled.' : `Wallet did not connect: ${e?.message || e}`))
+    }, 2500)
   }
+  const remembered = mode === 'burner' ? readWalletChoice() : null
 
   return (
     <span style={{ position: 'relative' }}>
@@ -68,13 +93,19 @@ export function WalletMenu() {
               {connecting ? 'Looking for wallets…' : pick ? 'Hide wallets' : 'Connect a wallet'}
             </span>
           )}
+          {mode === 'burner' && remembered && !pick && (
+            <span className="btn" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => choose(remembered)}>
+              {connecting ? `Connecting ${remembered}…` : `Reconnect ${remembered}`}
+            </span>
+          )}
+          {walletErr && mode === 'burner' && <span className="footnote" style={{ fontSize: 12, lineHeight: '17px', color: '#ff7a7a' }} role="alert">{walletErr}</span>}
           {pick && mode === 'burner' && (
             <div className="col gap8" style={{ marginTop: 4 }}>
               <div className="footnote" style={{ fontSize: 12, lineHeight: '17px' }}>
                 Solflare, Phantom, and any other Solana wallet installed in this browser show up here. Android and Seeker use Mobile Wallet Adapter. Devnet only.
               </div>
               {listed.map((w) => {
-                const ready = w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable
+                const ready = isReady(w)
                 return (
                   <span
                     key={w.adapter.name}

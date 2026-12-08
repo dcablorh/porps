@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useWallet } from '@solana/wallet-adapter-react'
 import { WalletReadyState } from '@solana/wallet-adapter-base'
-import { explicitBurnerRecent, readWalletChoice, saveWalletChoice } from './walletChoice'
+import { explicitBurnerRecent, readWalletChoice, saveWalletChoice, setWalletError } from './walletChoice'
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react'
 import { WalletAdapterNetwork, type Adapter, type WalletName } from '@solana/wallet-adapter-base'
 import { SolflareWalletAdapter } from '@solana/wallet-adapter-solflare'
@@ -89,7 +89,7 @@ function WalletChoiceKeeper() {
   const { wallets, wallet, connected, connecting, select } = useWallet()
   const connectedName = connected && wallet ? wallet.adapter.name : null
   useEffect(() => {
-    if (connectedName) saveWalletChoice(connectedName)
+    if (connectedName) { saveWalletChoice(connectedName); setWalletError(null) }
   }, [connectedName])
 
   const selectRef = useRef(select)
@@ -124,11 +124,19 @@ function WalletChoiceKeeper() {
   return null
 }
 
+/** Wallet adapters report failures here (rejected, locked, not ready). Keep the reason for the menu. */
+function onWalletError(e: Error) {
+  const m = String(e?.message || e?.name || 'unknown error')
+  if (/WalletNotSelected|WalletDisconnected/i.test(e?.name || '')) return
+  console.warn('wallet error', e?.name, m)
+  setWalletError(/reject|cancel|denied/i.test(m) ? 'The wallet request was cancelled.' : `Wallet did not connect: ${m}`)
+}
+
 export function WalletProviders({ children }: { children: ReactNode }) {
   const wallets = useMemo(() => walletsForProvider(), [])
   return (
     <ConnectionProvider endpoint={RPC_URL} config={{ commitment: 'confirmed', fetch: rpcFetch }}>
-      <WalletProvider wallets={wallets} autoConnect><WalletChoiceKeeper />{children}</WalletProvider>
+      <WalletProvider wallets={wallets} autoConnect onError={onWalletError}><WalletChoiceKeeper />{children}</WalletProvider>
     </ConnectionProvider>
   )
 }
