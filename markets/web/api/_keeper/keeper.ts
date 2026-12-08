@@ -1,12 +1,12 @@
 // GENERATED from markets/keeper/src/keeper.ts by scripts/sync-keeper.sh. Edit the original.
 import { ComputeBudgetProgram, Connection, Keypair, LAMPORTS_PER_SOL, PublicKey, TransactionInstruction } from '@solana/web3.js'
 import { AnchorProvider, BN, Wallet } from '@anchor-lang/core'
-import { createAssociatedTokenAccountIdempotentInstruction, createSyncNativeInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token'
+import { createAssociatedTokenAccountIdempotentInstruction, createCloseAccountInstruction, createSyncNativeInstruction, getAssociatedTokenAddressSync } from '@solana/spl-token'
 import { SystemProgram } from '@solana/web3.js'
 import { PmAmmClient, type MarketAccount } from '@pm-amm/sdk'
 import {
-  ALL_ASSETS, ASSETS, COLLATERALS, ENABLE_15M_MIN_SOL, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
-  MIN_SOL_TO_CREATE, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL, SOL_FEE_RESERVE, USDC_MINT, WSOL_MINT,
+  ALL_ASSETS, ASSETS, COLLATERALS, SHORT_ROUNDS_MIN_SOL, PM_AMM_MIN_DURATION_SECS, PRESENCE_WALLET, PRESENCE_WINDOW_SECS, roundAllowed, SHORT_HANDOFF_SECS, HORIZONS, MAX_OPEN_PRINT_AGE_SECS, MIN_CREATE_REMAINING_SECS, MIN_DURATION_SECS,
+  MIN_SOL_TO_CREATE, WSOL_KEEP_FOR_LIQUIDITY, WSOL_UNWRAP_TARGET_SOL, PM_AMM_PROGRAM_ID, RESOLVE_GRACE_SECS, RPC_URL, SOL_FEE_RESERVE, USDC_MINT, WSOL_MINT,
   type Asset, type Collateral, type Horizon,
 } from './config.js'
 import { formatFixed, readPrints, toFixedDp, type PythPrint } from './pyth.js'
@@ -30,7 +30,9 @@ export const log = (...a: unknown[]) => console.log(new Date().toISOString(), ..
  */
 export function marketIdFor(a: Asset, h: Horizon, endTs: number, c: Collateral) {
   const ai = ALL_ASSETS.findIndex((x) => x.symbol === a.symbol)
-  return c.idBase + Math.floor(endTs / 60) * 100 + ai * 10 + (h.label === '1h' ? 2 : 1)
+  // Horizon code in the ones digit (15m = 1 and 1h = 2 are unchanged so existing markets keep their ids).
+  const code: Record<string, number> = { '15m': 1, '1h': 2, '5m': 3, '30m': 4, '45m': 5 }
+  return c.idBase + Math.floor(endTs / 60) * 100 + ai * 10 + (code[h.label] ?? 1)
 }
 
 /** Market name, at most 64 bytes: "SOL ≥ $142.3150 · Dec 05 09:15 UTC · 15m". */
@@ -148,6 +150,29 @@ export class Keeper {
     const ata = getAssociatedTokenAddressSync(WSOL_MINT, this.me)
     const sig = await this.send([createAssociatedTokenAccountIdempotentInstruction(this.me, ata, this.me, WSOL_MINT), SystemProgram.transfer({ fromPubkey: this.me, toPubkey: ata, lamports: need }), createSyncNativeInstruction(ata)])
     log(`wrapped ${need / 1e9} SOL for SOL-market liquidity sig=${sig}`)
+  }
+
+  /**
+   * SOL-collateral markets return the builder's liquidity as wSOL, so native SOL (used for market rent) drains while
+   * wSOL grows. When native SOL falls below WSOL_UNWRAP_TARGET_SOL, unwrap returned wSOL back to native SOL, keeping
+   * WSOL_KEEP_FOR_LIQUIDITY wSOL for SOL-round liquidity.
+   */
+  private lastUnwrapAt = 0
+  async unwrapReturnedWsol() {
+    if (Date.now() - this.lastUnwrapAt < 60_000) return
+    const b = await this.balances()
+    if (b.sol >= WSOL_UNWRAP_TARGET_SOL) return
+    const excess = Math.floor((b.wsol - WSOL_KEEP_FOR_LIQUIDITY) * 1e9) / 1e9
+    if (excess < 0.01) return
+    this.lastUnwrapAt = Date.now()
+    const ata = getAssociatedTokenAddressSync(WSOL_MINT, this.me)
+    const keep = Math.max(0, Math.round((b.wsol - excess) * 1e9))
+    const ixs = [createCloseAccountInstruction(ata, this.me, this.me), createAssociatedTokenAccountIdempotentInstruction(this.me, ata, this.me, WSOL_MINT)]
+    if (keep > 0) ixs.push(SystemProgram.transfer({ fromPubkey: this.me, toPubkey: ata, lamports: keep }), createSyncNativeInstruction(ata))
+    try {
+      const sig = await this.send(ixs)
+      log(`unwrapped ${excess} wSOL to native SOL (was ${b.sol.toFixed(4)} native, ${b.wsol.toFixed(4)} wSOL; kept ${keep / 1e9} wSOL for SOL-round liquidity) sig=${sig}`)
+    } catch (err) { log('unwrap wSOL failed', short(err)) }
   }
 
   async send(ixs: TransactionInstruction[]) {
@@ -362,26 +387,63 @@ export class Keeper {
     if (sigs.length) log(`recovered liquidity from ${key} sigs=${sigs.join(',')}`)
   }
 
+  /** Last time someone had the site open: newest "porps-presence v1" memo from PRESENCE_WALLET (written by /api/presence). */
+  private presenceAt = 0
+  private presenceReadAt = 0
+  async lastVisit(): Promise<number> {
+    if (Date.now() - this.presenceReadAt < 10_000) return this.presenceAt
+    this.presenceReadAt = Date.now()
+    try {
+      const sigs = await this.conn.getSignaturesForAddress(new PublicKey(PRESENCE_WALLET), { limit: 40 }, 'confirmed')
+      const hit = sigs.find((s) => !s.err && s.memo && /porps-presence v1/.test(s.memo))
+      if (hit?.blockTime) this.presenceAt = Math.max(this.presenceAt, hit.blockTime)
+    } catch (err) { this.warnOnce('presence', `presence read failed: ${short(err)}`) }
+    return this.presenceAt
+  }
+
   async openWindows(porps: { pda: PublicKey; m: MarketAccount; p: ReturnType<typeof parseName> }[], prints: Map<string, PythPrint>, rs: ResolverStatus, t: number) {
-    let { sol } = await this.balances()
+    const b0 = await this.balances()
+    // Fee/rent budget: native SOL above the reserve, plus wrapped SOL the builder can unwrap (it is still its SOL).
+    // Count all of the builder's SOL, native plus wrapped: the unwrap step below turns returned wSOL back into native
+    // SOL for rent, so subtracting SOL_FEE_RESERVE here switched short rounds off while the builder still had ~0.4 SOL.
+    let feeSol = b0.sol + b0.wsol
+    let nativeSol = b0.sol
+    const visited = t - (await this.lastVisit()) <= PRESENCE_WINDOW_SECS
     for (const h of HORIZONS) {
-      if (h.secs < 3600 && sol < ENABLE_15M_MIN_SOL) continue
-      const end = Math.floor(t / h.secs) * h.secs + h.secs
-      const remaining = end - t
-      if (remaining < Math.max(MIN_DURATION_SECS, Math.min(MIN_CREATE_REMAINING_SECS, h.secs - 60))) continue
+      const isShort = h.secs < 3600
+      if (isShort && !visited) continue // short rounds only while someone is on the site (each market costs ~0.028 SOL rent)
+      if (isShort && feeSol < SHORT_ROUNDS_MIN_SOL) { this.warnOnce(`short-${h.label}`, `spendable SOL ${feeSol.toFixed(3)} < ${SHORT_ROUNDS_MIN_SOL}, not opening ${h.label} rounds`); continue }
+      const maxAge = h.secs <= 300 ? Math.min(MAX_OPEN_PRINT_AGE_SECS, 120) : h.secs <= 900 ? Math.max(MAX_OPEN_PRINT_AGE_SECS, 300) : Math.max(MAX_OPEN_PRINT_AGE_SECS, 900)
       for (const a of ASSETS) {
         const print = prints.get(a.symbol)
-        if (!print || t - print.publishTime > MAX_OPEN_PRINT_AGE_SECS) { log(`${a.symbol} print is stale, not opening ${h.label}`); continue }
+        const age = print ? t - print.publishTime : Infinity
         for (const c of COLLATERALS) {
-          const exists = porps.some(({ m, p }) => m.endTs.toNumber() === end && p!.horizon === h.label && p!.asset.symbol === a.symbol && m.collateralMint.equals(c.mint))
-          if (exists) continue
-          if (sol < MIN_SOL_TO_CREATE) { log(`low SOL (${sol}), not creating ${a.symbol} ${h.label} ${c.sym}`); continue }
-          const liq = c.liq[h.label]
+          if (!roundAllowed(h.label, a.symbol, c.key)) continue
+          const mine = porps.filter(({ m, p }) => p!.horizon === h.label && p!.asset.symbol === a.symbol && m.collateralMint.equals(c.mint))
+          let end: number
+          if (isShort) {
+            // On demand: keep one tradable round per coin/token. When none is open (or the open one closes within
+            // SHORT_HANDOFF_SECS), open a round that lasts about the timeframe (ends on the next whole minute at least that long away).
+            // It is live from creation, so a visitor landing cold sees it on the next keeper tick.
+            if (mine.some(({ m }) => m.endTs.toNumber() - t > SHORT_HANDOFF_SECS)) continue
+            // Length ~ the timeframe, end on a whole minute: 5m rounds last 5m20s to 6m20s, 15m rounds 15m20s to 16m20s.
+            // Both keepers derive the same end (and market id) unless their clocks straddle a minute boundary, and even
+            // then the "already open" check above sees the first one on the next scan.
+            end = Math.ceil((t + h.secs + 20) / 60) * 60
+          } else {
+            end = Math.floor(t / h.secs) * h.secs + h.secs
+            if (end - t < Math.max(PM_AMM_MIN_DURATION_SECS, Math.min(MIN_CREATE_REMAINING_SECS, h.secs - 60))) continue
+          }
+          if (mine.some(({ m }) => m.endTs.toNumber() === end)) continue
+          if (!print || age > maxAge) { this.warnOnce(`stale-${a.symbol}-${h.label}`, `${a.symbol} print is stale (${Number.isFinite(age) ? age + 's' : 'missing'}), not opening ${h.label}`); continue }
+          if (nativeSol < MIN_SOL_TO_CREATE) { this.warnOnce('lowsol', `low SOL for rent (${nativeSol.toFixed(4)} native), not creating ${a.symbol} ${h.label} ${c.sym}`); continue }
+          const liq = c.liq[h.label] ?? 0
+          if (!(liq > 0)) continue
           if (!(await this.canFund(c, liq))) { this.warnOnce(`fund-${c.key}-${h.label}`, `house vault cannot fund ${liq} ${c.sym} for ${h.label} ${c.sym} markets; skipping until topped up`); continue }
           // porps_resolver's config is pinned to the retired mUSDC mint, so USDC/SOL markets use the direct path
           // (the keeper resolves from the Pyth print and writes an audit memo).
-          await this.createMarket(a, h, end, print, c, false).catch((err) => log('create failed', a.symbol, h.label, c.sym, short(err)))
-          sol -= c.key === 'sol' ? 0.03 + liq : 0.03
+          const ok = await this.createMarket(a, h, end, print, c, false).then(() => true).catch((err) => { log('create failed', a.symbol, h.label, c.sym, String(err).slice(0, 160)); return false })
+          if (ok) { nativeSol -= 0.03; feeSol -= 0.03 + (c.key === 'sol' ? liq : 0); porps.push({ pda: PublicKey.default, m: { endTs: { toNumber: () => end }, collateralMint: c.mint } as unknown as MarketAccount, p: { asset: a, strike: '', horizon: h.label } }) }
         }
       }
     }
@@ -393,6 +455,9 @@ export class Keeper {
     const rs = await this.resolver()
     const [markets, prints] = await Promise.all([this.ownMarkets(rs.deployed), readPrints(this.conn, ALL_ASSETS)])
     const porps = markets.map((x) => ({ ...x, p: parseName(nameOf(x.m)) })).filter((x) => x.p)
+
+    // 0. Keep enough native SOL for rent by unwrapping returned wSOL.
+    await this.unwrapReturnedWsol().catch((err) => log('unwrap wSOL failed', short(err)))
 
     // 1. Open windows first so a slow settle/recover, or a Hermes import, can never starve creation.
     await this.openWindows(porps, prints, rs, t)

@@ -48,7 +48,8 @@ export async function fetchPorpsMarkets(client: PmAmmClient): Promise<PorpsMarke
       const p = parseName(name)
       const coll = collOf(account.collateralMint)
       if (!p || !coll) continue
-      out.push({ pda: publicKey, account, name, ...p, coll, startTs: account.startTs.toNumber(), endTs: account.endTs.toNumber(), state: marketState(account), viaResolver })
+      const endTs = account.endTs.toNumber()
+      out.push({ pda: publicKey, account, name, ...p, coll, startTs: account.startTs.toNumber(), endTs, state: marketState(account), viaResolver })
     }
   }
   add(mine, false); add(viaPda, true)

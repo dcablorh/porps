@@ -26,13 +26,19 @@ export const clock = (secs: number) => {
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
 }
 export const short = (s: string, n = 6) => `${s.slice(0, n)}…${s.slice(-4)}`
-export const tf = (h: string) => (h === '1h' ? '1H' : '15M')
+export const tf = (h: string) => h.toUpperCase()
+export const HORIZON_ORDER = ['5m', '15m', '1h']
+export const HORIZON_SECS: Record<string, number> = { '5m': 300, '15m': 900, '30m': 1800, '45m': 2700, '1h': 3600 }
+/** When the next clock-aligned window of this timeframe starts. */
+export function nextWindowPhrase(h: string) {
+  return h === '5m' ? 'the next 5 minute mark' : h === '15m' ? 'the next quarter hour' : h === '30m' ? 'the next half hour' : h === '45m' ? 'the next 45 minute mark' : h === '1h' ? 'the top of the hour' : 'the next window'
+}
 /** Human round id, e.g. BTC-15M-1430 (asset, horizon, open time UTC). */
 export const roundId = (x: { asset: { symbol: string }; horizon: string; startTs: number }) => `${x.asset.symbol}-${tf(x.horizon)}-${hm(x.startTs).replace(':', '')}`
-export const horizonSecs = (h: string) => (h === '1h' ? 3600 : 900)
+export const horizonSecs = (h: string) => HORIZON_SECS[h] ?? 900
 
 /* ---------- shared parts (from the design's parts.js) ---------- */
-const TFC: Record<string, string> = { '15M': 'var(--color-lcd-sky)', '1H': 'var(--color-lcd-orange)' }
+const TFC: Record<string, string> = { '5M': 'var(--color-lcd-green)', '15M': 'var(--color-lcd-sky)', '30M': 'var(--color-lcd-yellow, #ffc500)', '45M': 'var(--color-lcd-purple, #c9a0ff)', '1H': 'var(--color-lcd-orange)' }
 export const TF = ({ h }: { h: string }) => <span className="sticker" style={{ color: TFC[tf(h)] }}><Ico n="clock" s={12} /> {tf(h)}</span>
 
 export function OddsRow({ up, big = false }: { up: number; big?: boolean }) {
