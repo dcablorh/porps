@@ -1,12 +1,14 @@
 /**
  * Porps one-time signup grant (devnet only): every new wallet gets GRANT_USDC real Circle devnet USDC
- * (default 200) exactly ONCE IN ITS LIFETIME. After that the player tops up from faucet.circle.com.
+ * (default 10) exactly ONCE IN ITS LIFETIME. After that the player tops up from faucet.circle.com.
  *
  * Once-only is enforced ON CHAIN, not in a database: the grant transaction also creates a tiny marker
  * account derived from the grant wallet with seed = sha256(recipient)[0..32] (SystemProgram createAccountWithSeed).
  * A second grant for the same wallet tries to create the same account and the whole transaction fails, so even two
  * simultaneous requests cannot both pay. Abuse guards on top (memo "porps-grant v1 w=<wallet> i=<ip hash>"):
  * at most GRANT_MAX_PER_IP per IP per 24 h, GRANT_MAX_PER_HOUR and GRANT_MAX_PER_DAY across everyone.
+ * The caps are generous so judges and new users are not turned away; the stock check below is the real limit,
+ * and the per-IP cap is loose because many phone users share one carrier-grade NAT address.
  * The grant key comes from PORPS_DRIP_KEY (the existing drip wallet 4wKZ…, base58 or JSON array), never in the repo.
  */
 import { createHash } from 'crypto'
@@ -16,10 +18,10 @@ import bs58 from 'bs58'
 
 const RPC = process.env.RPC_URL || 'https://api.devnet.solana.com'
 const USDC = new PublicKey(process.env.PORPS_USDC_MINT || '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')
-const GRANT = Number(process.env.GRANT_USDC || 200)
-const MAX_PER_HOUR = Number(process.env.GRANT_MAX_PER_HOUR || 20)
-const MAX_PER_DAY = Number(process.env.GRANT_MAX_PER_DAY || 100)
-const MAX_PER_IP = Number(process.env.GRANT_MAX_PER_IP || 5)
+const GRANT = Number(process.env.GRANT_USDC || 10)
+const MAX_PER_HOUR = Number(process.env.GRANT_MAX_PER_HOUR || 150)
+const MAX_PER_DAY = Number(process.env.GRANT_MAX_PER_DAY || 1000)
+const MAX_PER_IP = Number(process.env.GRANT_MAX_PER_IP || 40)
 const DAY = 86_400, HOUR = 3_600
 const MEMO = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr')
 const TAG = /porps-grant v1 w=(\w+) i=(\w+)/

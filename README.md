@@ -2,7 +2,7 @@
 
 **Value in one line:** Porps lets anyone, anywhere, make a small, short call on a crypto price ("will SOL be higher in 15 minutes?") from a phone browser, in under a minute, with **no install, no exchange account and no leverage**. The most you can lose is the stake you choose, the odds come from a shared on-chain pool (Spark's **pm-AMM**), and the result is settled by **Pyth**, so anyone can check it.
 
-Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth price. You call **UP** (it ends at or above that strike) or **DOWN**, stake devnet USDC or SOL, and see your payout before you confirm. Open the site and a burner wallet with a one-time 200 USDC grant is ready, or connect Phantom, Solflare or any Solana wallet.
+Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth price. You call **UP** (it ends at or above that strike) or **DOWN**, stake devnet USDC or SOL, and see your payout before you confirm. Open the site and a burner wallet with a one-time 10 USDC grant is ready, or connect Phantom, Solflare or any Solana wallet.
 
 | At a glance | |
 | --- | --- |
@@ -36,7 +36,7 @@ Most people who want to act on a short view ("will SOL be higher in an hour?") h
 
 Porps is built for that everyday phone user, wherever they are. It's **one phone screen**, a **fixed, known maximum loss** (your stake), a **round that is always on**, odds from a **shared on-chain pool**, and a result **you can check against Pyth**. It runs in any mobile browser with no install. A burner wallet removes the "first get a funded Solana wallet" wall, and people who already use Phantom or Solflare can connect them. Stakes start at 5 USDC or 0.05 SOL.
 
-**A user story (the person we design for).** Alex is a 22-year-old student. He follows SOL on his phone and has a view on the next 15 minutes, but he has never opened a futures exchange. He opens **https://porps-markets.vercel.app** in Chrome on his Android phone. A burner wallet appears, already holding the 200 USDC one-time grant (devnet). He picks the **SOL 15m** round, presses **UP**, turns the stake dial to **10 USDC**, and sees the quote: about 0.50 per share, pays about 19 USDC if UP, fee 2% (0.20 USDC). He presses **TRADE**. Fifteen minutes later, **Positions** shows WON or LOST, and if he won he presses **CLAIM**. He can open the round's **receipt** and compare the settle price with Pyth himself. His worst case was known from the start: 10 USDC. If he already uses Phantom or Solflare, he connects it instead, and Porps reconnects it the next time he opens the site.
+**A user story (the person we design for).** Alex is a 22-year-old student. He follows SOL on his phone and has a view on the next 15 minutes, but he has never opened a futures exchange. He opens **https://porps-markets.vercel.app** in Chrome on his Android phone. A burner wallet appears, already holding the 10 USDC one-time grant (devnet). He picks the **SOL 15m** round, presses **UP**, turns the stake dial to **10 USDC**, and sees the quote: about 0.50 per share, pays about 19 USDC if UP, fee 2% (0.20 USDC). He presses **TRADE**. Fifteen minutes later, **Positions** shows WON or LOST, and if he won he presses **CLAIM**. He can open the round's **receipt** and compare the settle price with Pyth himself. His worst case was known from the start: 10 USDC. If he already uses Phantom or Solflare, he connects it instead, and Porps reconnects it the next time he opens the site.
 
 Alex is a persona, not a recorded user. Today the app is on devnet with test tokens that have no cash value.
 
@@ -45,7 +45,7 @@ Porps is on devnet today because we want the product, the oracle path and the us
 ## Try it in 60 seconds (for judges)
 
 1. Open **https://porps-markets.vercel.app** on a phone or a desktop browser. No install, no sign-up.
-2. A **burner wallet** is created in your browser. It gets a **one-time 200 devnet USDC grant**, enforced on chain once per wallet, and a small devnet SOL drip for fees. Or open **MENU → wallet** and connect **Phantom, Solflare** or any Wallet Standard wallet set to devnet. Porps remembers the wallet you chose and reconnects it when you come back.
+2. A **burner wallet** is created in your browser. It gets a **one-time 10 devnet USDC grant**, enforced on chain once per wallet, and a small devnet SOL drip for fees. Or open **MENU → wallet** and connect **Phantom, Solflare** or any Wallet Standard wallet set to devnet. Porps remembers the wallet you chose and reconnects it when you come back.
 3. On **Markets**, pick a live round (SOL 5m, or SOL/BTC/ETH 15m or 1h). Use the **USDC / SOL** switch at the top to choose what you stake.
 4. Press **UP** or **DOWN**, set the stake with the dial or the 5 / 10 / 25 / 50 chips (tap the readout for a custom amount), read the quote (price per share, payout if you win, 2% fee), and press **TRADE**.
 5. When the round closes, **Positions** shows WON or LOST. Press **CLAIM** to collect. **Resolved** lists every settled round with its strike, its settle price and a Pyth receipt.
@@ -101,7 +101,7 @@ pm-AMM is the core of Porps, not a side feature. Every round is a pm-AMM market,
    Pyth push feeds (SOL, BTC, ETH)              ^
                                                 | "porps-presence v1" memo
   Vercel functions (markets/web/api):           |
-   /api/grant    one-time 200 USDC per wallet (on-chain marker account)
+   /api/grant    one-time 10 USDC per wallet (on-chain marker account)
    /api/gas      capped devnet SOL drip for fees
    /api/presence visit heartbeat: short rounds open only when someone is on the site
    /api/rpc      same-origin RPC proxy (mobile Safari)
@@ -125,7 +125,7 @@ Public addresses only.
 | `porps_resolver` (our Anchor program) | [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) |
 | Resolver authority PDA | [`BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym`](https://explorer.solana.com/address/BY3pVhcGGKR1euNj9xP1K6guqMdpCgYtckxqQKwR2gym?cluster=devnet) |
 | House vault / keeper / market creator | [`AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre`](https://explorer.solana.com/address/AoZNpDaj1S1wTFwsr4g3qTEobti9knoKrpLmj3hRTWre?cluster=devnet) |
-| Grant wallet (200 USDC per new wallet) | [`4wKZRwK99NZg9dvVnnVss5S4h6YmyLc3jQDjVELF4B7A`](https://explorer.solana.com/address/4wKZRwK99NZg9dvVnnVss5S4h6YmyLc3jQDjVELF4B7A?cluster=devnet) |
+| Grant wallet (10 USDC per new wallet) | [`4wKZRwK99NZg9dvVnnVss5S4h6YmyLc3jQDjVELF4B7A`](https://explorer.solana.com/address/4wKZRwK99NZg9dvVnnVss5S4h6YmyLc3jQDjVELF4B7A?cluster=devnet) |
 | Sponsor (gas drip, presence memos) | [`7eEYMWmesxi2XAoNLUcTgkN1sesS1Yw76Gi9GBDBDXKP`](https://explorer.solana.com/address/7eEYMWmesxi2XAoNLUcTgkN1sesS1Yw76Gi9GBDBDXKP?cluster=devnet) |
 | pm-AMM DAO fee account owner | [`4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph`](https://explorer.solana.com/address/4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph?cluster=devnet) |
 | Collateral: Circle devnet USDC | [`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`](https://explorer.solana.com/address/4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU?cluster=devnet) |
@@ -164,7 +164,7 @@ Plainly: these numbers are early and mostly the team, friends and our test walle
 | --- | --- |
 | 5 Dec | Rolling keeper on pm-AMM with Pyth strikes and memo audit records (`59ae762`). The web app: burner wallets, live pm-AMM odds, UP/DOWN trades, positions, claims, receipts, pre-close halt (`8bbaeb2`). Multi-asset SOL/BTC/ETH on verified fresh Pyth feeds (`c136a4b`). Serverless keeper with deterministic market ids (`346b2b1`). **`porps_resolver` Anchor program** with a PDA authority and permissionless Pyth-verified resolve, deployed to devnet (`8e01327`, `78c5ef5`, `8f7a48d`, `83b2de1`). Capped gas drip (`609c979`). On-chain traction stats (`fa740cd`, `e976916`). |
 | 6 Dec | Design system and screen inventory for the handheld (`7139c3c` and others, mostly on the Android app). |
-| 7 Dec | Wallet Standard connect (Phantom, Solflare, any standard wallet), MWA on Android, mobile deep links (`ff84215`). Same-origin RPC proxy so mobile Safari can trade (`176ce35`, `77b40aa`). **Real devnet USDC and SOL as collateral, mock USDC retired, house vault** (`cc9dbdb`). One-time 200 USDC grant enforced on chain (`/api/grant`). 5m/15m/1h rounds and **on-demand short rounds through a presence heartbeat** (`607ebe9`). **Console redesign of the trading screens** (Markets, Trade, Positions, Resolved, MENU) on mobile and desktop (`39a3094`, `8f1c759`). |
+| 7 Dec | Wallet Standard connect (Phantom, Solflare, any standard wallet), MWA on Android, mobile deep links (`ff84215`). Same-origin RPC proxy so mobile Safari can trade (`176ce35`, `77b40aa`). **Real devnet USDC and SOL as collateral, mock USDC retired, house vault** (`cc9dbdb`). One-time 10 USDC grant enforced on chain (`/api/grant`). 5m/15m/1h rounds and **on-demand short rounds through a presence heartbeat** (`607ebe9`). **Console redesign of the trading screens** (Markets, Trade, Positions, Resolved, MENU) on mobile and desktop (`39a3094`, `8f1c759`). |
 | 8 Dec | Keeper watchdog (`b9c35cd`). The chosen wallet persists and reconnects silently (`f8bf38e`). |
 
 Open-source components we build on, not ours: the pm-AMM program and `@pm-amm/sdk` (Spark / $PREDICT), Pyth, Solana wallet-adapter, Anchor.
