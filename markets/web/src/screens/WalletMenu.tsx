@@ -6,6 +6,7 @@ import { COLLS } from '../lib/collateral'
 import { exportBurner } from '../lib/burner'
 import { addrUrl } from '../lib/config'
 import { browseDeepLink, isMobileBrowser, sortWallets } from '../lib/wallets'
+import { markExplicitBurner } from '../lib/walletChoice'
 import { Ico, num, short } from '../ui'
 
 /** One-time grant button, shown only while this wallet can still get it. */
@@ -61,7 +62,7 @@ export function WalletMenu() {
             <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { navigator.clipboard.writeText(exportBurner() || ''); alert('Secret key copied. Devnet only, never send real funds.') }}>Copy secret key</span>
           )}
           {mode === 'wallet' ? (
-            <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { disconnect(); setPick(false); setOpen(false) }}>Use the burner instead</span>
+            <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => { markExplicitBurner(); disconnect(); setPick(false); setOpen(false) }}>Use the burner instead</span>
           ) : (
             <span className="btn ghost" style={{ padding: '10px 14px', fontSize: 12, cursor: 'pointer' }} onClick={() => setPick(!pick)}>
               {connecting ? 'Looking for wallets…' : pick ? 'Hide wallets' : 'Connect a wallet'}
