@@ -39,3 +39,17 @@ export function markExplicitBurner() {
   clearWalletChoice()
 }
 export const explicitBurnerRecent = () => Date.now() - explicitAt < 5000
+
+/** Last wallet connection problem, shown in the wallet menu so a failed connect is never silent. */
+let lastError: string | null = null
+const listeners = new Set<() => void>()
+export const getWalletError = () => lastError
+export function setWalletError(msg: string | null) {
+  if (lastError === msg) return
+  lastError = msg
+  listeners.forEach((l) => l())
+}
+export function subscribeWalletError(l: () => void) {
+  listeners.add(l)
+  return () => { listeners.delete(l) }
+}
