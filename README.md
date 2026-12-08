@@ -8,7 +8,7 @@ Every 5, 15 and 60 minutes a new round opens on SOL, BTC or ETH at the live Pyth
 | --- | --- |
 | **Program IDs (devnet)** | pm-AMM: [`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`](https://explorer.solana.com/address/GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y?cluster=devnet) · Porps `porps_resolver`: [`7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s`](https://explorer.solana.com/address/7JpuEK24MHxXaDj76CLA5uPcxxAEC6nanF16fQpGqw5s?cluster=devnet) · all addresses: [On-chain programs and addresses](#on-chain-programs-and-addresses-devnet) |
 | **Live app** | **https://porps-markets.vercel.app** (Solana devnet) |
-| **Demo video** | _YouTube link: added before submission_ |
+| **Demo video** | https://www.youtube.com/watch?v=tcbP3l9rKEk |
 | **Code** | this repo, branch `main`, folder [`markets/`](markets) |
 | **Team** | DC ([@dcablorh](https://github.com/dcablorh)), Royale Alaka (Godrich Armah, [@RicheySon](https://github.com/RicheySon)) and Richmond Andoh ([@Richy_dev1](https://x.com/Richy_dev1)) |
 | **Built on** | pm-AMM (Spark / $PREDICT) · Pyth push oracles · Solana devnet · Wallet Standard + Mobile Wallet Adapter |
