@@ -5,7 +5,10 @@
  * and Solflare / Phantom mobile browse deep links. The burner wallet stays the
  * zero-setup path. Everything signs on devnet.
  */
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useWallet } from '@solana/wallet-adapter-react'
+import { WalletReadyState } from '@solana/wallet-adapter-base'
+import { explicitBurnerRecent, readWalletChoice, saveWalletChoice } from './walletChoice'
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react'
 import { WalletAdapterNetwork, type Adapter, type WalletName } from '@solana/wallet-adapter-base'
 import { SolflareWalletAdapter } from '@solana/wallet-adapter-solflare'
@@ -76,11 +79,56 @@ export function walletClient(conn: Connection, w: SignerWallet) {
   return PmAmmClient.fromProvider(new AnchorProvider(conn, wrap as Wallet, { commitment: 'confirmed' }), PM_AMM_PROGRAM_ID, USDC_MINT)
 }
 
+
+/**
+ * Keeps the external wallet the user picked across visits. When a wallet connects, its name is remembered.
+ * On load (or when the tab comes back), if a wallet is remembered but not connected, select it so the
+ * provider's autoConnect reconnects it silently. Only "Use the burner instead" forgets it.
+ */
+function WalletChoiceKeeper() {
+  const { wallets, wallet, connected, connecting, select } = useWallet()
+  const connectedName = connected && wallet ? wallet.adapter.name : null
+  useEffect(() => {
+    if (connectedName) saveWalletChoice(connectedName)
+  }, [connectedName])
+
+  const selectRef = useRef(select)
+  selectRef.current = select
+  const stateRef = useRef({ wallets, wallet, connected, connecting })
+  stateRef.current = { wallets, wallet, connected, connecting }
+  const tried = useRef<string | null>(null)
+  useEffect(() => {
+    const attempt = () => {
+      const s = stateRef.current
+      const choice = readWalletChoice()
+      if (!choice || s.connected || s.connecting || explicitBurnerRecent()) return
+      const w = s.wallets.find((x) => x.adapter.name === choice)
+      if (!w || !(w.readyState === WalletReadyState.Installed || w.readyState === WalletReadyState.Loadable)) return
+      // One silent attempt per page view (reset when the tab becomes visible again), so a wallet that
+      // refuses or is slow cannot cause a select/connect loop. The remembered choice is kept either way.
+      if (tried.current === choice) return
+      tried.current = choice
+      if (s.wallet?.adapter.name === choice) {
+        // Selected but not connected (e.g. autoConnect ran before the wallet was ready).
+        s.wallet.adapter.autoConnect().catch(() => { /* stays on the burner for now */ })
+        return
+      }
+      selectRef.current(choice as WalletName)
+    }
+    attempt()
+    const onVisible = () => { if (document.visibilityState === 'visible') { tried.current = null; attempt() } }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('pageshow', onVisible)
+    return () => { document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pageshow', onVisible) }
+  }, [wallets, wallet, connected, connecting])
+  return null
+}
+
 export function WalletProviders({ children }: { children: ReactNode }) {
   const wallets = useMemo(() => walletsForProvider(), [])
   return (
     <ConnectionProvider endpoint={RPC_URL} config={{ commitment: 'confirmed', fetch: rpcFetch }}>
-      <WalletProvider wallets={wallets} autoConnect>{children}</WalletProvider>
+      <WalletProvider wallets={wallets} autoConnect><WalletChoiceKeeper />{children}</WalletProvider>
     </ConnectionProvider>
   )
 }
